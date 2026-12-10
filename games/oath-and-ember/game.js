@@ -504,8 +504,8 @@ function infoStat(label, icon, value, next = null) {
     (next !== null && next !== value ? '<b aria-label="Next level: ' + next + '">→ ' + next + '</b>' : '') + '</div>';
 }
 let evolutionOrigin;
-function details(id, deployed = null, fromReward = false, mirrored = true, offer = null) {
-  evolutionOrigin = { id, deployed, fromReward, mirrored, offer };
+function details(id, deployed = null, fromReward = false, mirrored = true, offer = null, evolutionFrom = null) {
+  if (!evolutionFrom) evolutionOrigin = { id, deployed, fromReward, mirrored, offer };
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
@@ -515,7 +515,7 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   const secondary = secondAbilities[id];
   const secondaryLocked = level < secondAbilityLevel;
   const capped = level >= maxLevel;
-  if (!deployed && entry.isNew) {
+  if (!deployed && !evolutionFrom && entry.isNew) {
     delete entry.isNew;
     persist();
     render();
@@ -531,7 +531,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
     const shopAction = offer && '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
       (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ' + currencyIcon('gems') + ' ' +
       offer.gems.toLocaleString('en-US') + ' gems</button><small>Balance · ' + save.gems + ' gems</small>';
-    progression = '<div class="info-progression">' + guildShardMeter(entry, false) + (shopAction || action) + '</div>';
+    progression = '<div class="info-progression">' + guildShardMeter(entry, false) +
+      (evolutionFrom ? '' : shopAction || action) + '</div>';
   }
   openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
     '"><span class="info-rarity ' + tiers[unit[1]] + '">' + tiers[unit[1]] + '</span><h2 id="unit-info-name">' + name(id) + '</h2>' +
@@ -539,7 +540,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
     '<div class="info-figure">' + portraitArtwork(id) + '</div><div class="info-power">Power <b>' +
     rosterScore(id, deployed?.level ?? entry.level) + '</b></div></div>' +
     '<div class="info-panel"><div class="info-panel-heading"><h3 class="info-level">' + levelLabel +
-    '</h3><button data-act="evolution" data-id="' + id + '">Evolution</button></div><div class="info-stats">' +
+    '</h3><button data-act="evolution" data-id="' + (evolutionFrom ?? id) + '">' +
+    (evolutionFrom ? '‹ Evolution' : 'Evolution') + '</button></div><div class="info-stats">' +
     infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
     infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
     '<div class="info-abilities">' + infoAbility(id, level, unit[6], { upgrade: upgradeAbility }) +
@@ -561,12 +563,13 @@ function evolutionQuote(id) {
     max < 1 ? 'Collect ' + evolutionRate + ' shards to make a conversion.' : '';
   return { line, next, max, reason };
 }
-function evolutionCard(id) {
+function evolutionCard(id, source) {
   const rarity = tiers[units[id][1]];
   const entry = save.collection[id];
-  return '<article class="evolution-card ' + portraitClass(id) + '">' + portraitArtwork(id) +
+  return '<button type="button" class="evolution-card ' + portraitClass(id) + '" data-act="evolution-inspect" data-id="' +
+    id + '" data-source="' + source + '" aria-label="View ' + name(id) + ' info">' + portraitArtwork(id) +
     '<small>' + rarity + '</small><strong>' + name(id) + '</strong><span>' + shardLabel(entry.shards) +
-    ' shards</span></article>';
+    ' shards</span></button>';
 }
 function showEvolution(id) {
   if (!evolutionOrigin || !Object.hasOwn(evolutionByUnit, id)) return;
@@ -574,14 +577,14 @@ function showEvolution(id) {
   const path = line.stages.map(stage => '<button data-act="evolution" data-id="' + stage + '"' +
     (stage === id ? ' aria-current="step"' : '') + '><small class="info-rarity ' + tiers[units[stage][1]] + '">' +
     tiers[units[stage][1]] + '</small><span>' + name(stage) + '</span></button>').join('');
-  const preview = next ? '<span class="evolution-arrow" aria-hidden="true">→</span>' + evolutionCard(next) : '';
+  const preview = next ? '<span class="evolution-arrow" aria-hidden="true">→</span>' + evolutionCard(next, id) : '';
   const exchange = reason ? '<p>' + reason + '</p>' : '<form data-evolution-source="' + id +
     '"><div class="evolution-quantity"><label>Shards to receive <input type="number" name="quantity" min="1" max="' +
     max + '" value="1" required></label><button type="button" data-act="evolution-max">Max</button></div>' +
     '<output>Spend 5 shards · Receive 1 shard</output><button class="primary" type="submit">Convert shards</button></form>';
   openDialog('<section class="evolution-view"><div class="row"><h2 id="unit-info-name">' + line.name +
     '</h2><button data-act="evolution-info">‹ Info</button></div><nav class="evolution-path" aria-label="Evolution stages">' +
-    path + '</nav><div class="evolution-preview">' + evolutionCard(id) + preview + '</div>' +
+    path + '</nav><div class="evolution-preview">' + evolutionCard(id, id) + preview + '</div>' +
     (next ? '<p class="evolution-rate">5 source shards → 1 ' + name(next) + ' shard · Up to ' + shardLabel(max) +
       ' from your balance</p>' : '') + exchange + '</section>', evolutionOrigin.fromReward, false, true);
 }
@@ -1875,6 +1878,11 @@ document.addEventListener('click', event => {
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
     case 'evolution': showEvolution(id); break;
+    case 'evolution-inspect':
+      if (evolutionOrigin && evolutionByUnit[id] && evolutionByUnit[id] === evolutionByUnit[button.dataset.source]) {
+        details(id, null, evolutionOrigin.fromReward, true, null, button.dataset.source);
+      }
+      break;
     case 'evolution-info':
       if (evolutionOrigin) {
         const { id, deployed, fromReward, mirrored, offer } = evolutionOrigin;
