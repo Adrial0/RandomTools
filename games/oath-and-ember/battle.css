@@ -19,6 +19,8 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .arena-chest-slot.waiting{opacity:1;border-color:#657f76;color:#d9e8df}
 .arena-chest-slot.waiting img{filter:brightness(.75) drop-shadow(0 3px 4px #0008)}
 .arena-chest-slot.ready{border-color:#deb875;background:radial-gradient(ellipse at 50% 15%,#725a2f,#382b1a 80%);color:#ffe2a3}
+.arena-chest-slot:not(.empty){border-color:var(--rarity,#c8cbbb)}
+.arena-chest-slot strong{color:var(--rarity,#c8cbbb);text-align:center}
 .arena-chest-slot.empty{align-content:center;gap:3px;border:1px dashed #65796a;color:#92ad9f}
 .arena-chest-slot.empty span{font-size:clamp(16px,4.4dvh,35px);line-height:1}
 .identity-tags{display:flex;flex-wrap:wrap;gap:5px}
@@ -123,7 +125,6 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .tavern-shard-tile strong{overflow-wrap:anywhere;font-size:clamp(9px,1.9dvh,14px)}
 .tavern-shard-tile small{font-size:clamp(8px,1.65dvh,12px);line-height:1.1}
 .tavern-shard-tile>b{color:var(--gold);font-size:clamp(9px,1.9dvh,14px)}
-.tavern-shard-offer p{margin:4px 0;font-size:12px}
 .loot-egg{background:radial-gradient(ellipse at 50% 43%,#585e87,#282d42 74%)}
 .loot-card img{position:absolute;inset:17% 21% 32%;width:58%;height:51%;object-fit:contain;filter:drop-shadow(0 3px 3px #0008)}
 .loot-card>span{position:absolute;inset:auto 2px 8%;display:grid;gap:2px;line-height:1.07;color:#fff0cd}

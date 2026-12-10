@@ -101,7 +101,8 @@ const legendaryChestChance = .005;
 const hirePrice = 50;
 const shardOffers = { 3: { amount: 5, gems: 400 }, 4: { amount: 5, gems: 1000 } };
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
-const arenaChestSeconds = 10 * 60;
+const arenaChestMinutes = [1, 2, 3, 5, 7, 10, 14, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+const arenaChestMultipliers = [1, 2, 3, 5, 10];
 const visibleArenaChestSlots = 4;
 const battlePassMilestones = [[5, 3], [15, 5], [30, 8], [60, 15]];
 function completeParty(ids, collection) {
@@ -443,7 +444,7 @@ function infoStat(label, icon, value, next = null) {
   return '<div class="info-stat"><span>' + label + '</span><strong><i aria-hidden="true">' + icon + '</i> ' + value + '</strong>' +
     (next !== null && next !== value ? '<b aria-label="Next level: ' + next + '">→ ' + next + '</b>' : '') + '</div>';
 }
-function details(id, deployed = null, fromReward = false, mirrored = true) {
+function details(id, deployed = null, fromReward = false, mirrored = true, offer = null) {
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
@@ -464,7 +465,10 @@ function details(id, deployed = null, fromReward = false, mirrored = true) {
       (fromReward ? ' data-from-reward' : '') + (canUpgrade ? '' : ' disabled') + '>Level up <span>· ' +
       goldCost(entry.level) + ' gold</span></button>' : '<small>' +
       (capped ? 'Maximum level reached' : 'Unlocks automatically at ' + shardCost(0) + ' shards') + '</small>';
-    progression = '<div class="info-progression">' + guildShardMeter(entry, false) + action + '</div>';
+    const shopAction = offer && '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
+      (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' +
+      offer.gems.toLocaleString('en-US') + '</button><small>Balance · ' + save.gems + ' gems</small>';
+    progression = '<div class="info-progression">' + guildShardMeter(entry, false) + (shopAction || action) + '</div>';
   }
   openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
     '"><span class="info-rarity ' + tiers[unit[1]] + '">' + tiers[unit[1]] + '</span><h2 id="unit-info-name">' + name(id) + '</h2>' +
@@ -1085,10 +1089,15 @@ function grantChest(chest) {
   save.chestsOpened++;
   const gold = 24 + chest.stage * 5 + (chest.arena ? 10 : 0);
   const rewards = {};
-  const legendary = Math.random() < legendaryChestChance;
+  const rarity = chest.rarity;
+  const legendary = rarity === undefined ? Math.random() < legendaryChestChance : rarity === 4;
   const bundles = legendary ? 1 : between(2, 3);
   for (let count = 0; count < bundles; count++) {
-    const id = drawUnit(legendary ? [0, 0, 0, 0, 1] : chestOdds, Object.keys(rewards));
+    const odds = rarity === undefined
+      ? (legendary ? [0, 0, 0, 0, 1] : chestOdds)
+      : count === 0 ? tiers.map((_, tier) => Number(tier === rarity)) : chestOdds.slice(0, rarity + 1);
+    const id = drawUnit(odds, Object.keys(rewards));
+    if (!id) break;
     rewards[id] = grantShards(id, dropShards(id));
   }
   const roll = Math.random();
@@ -1098,7 +1107,8 @@ function grantChest(chest) {
   save.gold += gold;
   const gems = Math.random() < (chest.arena ? .12 : .05) ? (chest.arena ? between(2, 4) : between(1, 3)) : 0;
   save.gems += gems;
-  return { gold, gems, rewards, egg };
+  const title = rarity === undefined ? undefined : tiers[rarity] + ' Arena chest';
+  return { gold, gems, rewards, egg, title };
 }
 function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' }, animate = false) {
   const freshReveal = animate;
@@ -1223,12 +1233,7 @@ function openShardOffer(id) {
   const tier = units[id]?.[1];
   const offer = shardOffers[tier];
   if (page !== 'Tavern' || !offer || !dailyShardOffers().includes(id)) return;
-  openDialog('<div class="tavern-shard-offer"><h2>' + name(id) + '</h2><div class="' + portraitClass(id) +
-    ' guild-card recruit-card">' + portraitContents(id, save.collection[id].level) + guildShardMeter(save.collection[id], false) +
-    '</div><div class="row">' +
-    '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
-    (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' + offer.gems.toLocaleString('en-US') +
-    '</button></div><p>Balance · ' + save.gems + ' gems</p></div>');
+  details(id, null, false, true, offer);
 }
 async function buyTavernShards(id, button) {
   const offer = shardOffers[units[id]?.[1]];
@@ -1279,13 +1284,29 @@ function hatchScreen() {
     '<p>Hatch your first egg to meet a companion.</p>') + '</section></div>';
 }
 const chestRemaining = (chest, now = Date.now()) => Math.max(0, Math.ceil((chest.ready - now) / 1000));
+function arenaChestBaseMinutes(league) {
+  return arenaChestMinutes[Math.min(30 - league, arenaChestMinutes.length - 1)];
+}
+function rollArenaChestRarity(league, roll = Math.random() * 100) {
+  const progress = (30 - league) / 29;
+  const chances = [0, 18 + progress, 5.5 + 1.5 * progress,
+    league <= 25 ? 1.4 + .6 * (25 - league) / 24 : 0,
+    league <= 20 ? .1 + .1 * (20 - league) / 19 : 0];
+  for (let rarity = chances.length - 1; rarity > 0; rarity--) {
+    if (roll < chances[rarity]) return rarity;
+    roll -= chances[rarity];
+  }
+  return 0;
+}
 function arenaChestSlots() {
   const now = Date.now();
   const slots = save.arenaChests.slice(0, visibleArenaChestSlots).map(chest => {
     const remaining = chestRemaining(chest, now);
-    return '<button class="arena-chest-slot' + (remaining ? ' waiting' : ' ready') + '" data-act="arena-chest" data-id="' +
+    const rarity = tiers[chest.rarity];
+    return '<button class="arena-chest-slot ' + (rarity ?? 'Common') + (remaining ? ' waiting' : ' ready') +
+      '" data-act="arena-chest" data-id="' +
       chest.id + '" data-ready="' + chest.ready + '"' + (remaining ? ' disabled' : '') + '>' +
-      '<img src="victory-chest.webp" alt=""><strong>Arena chest</strong><span>' +
+      '<img src="victory-chest.webp" alt=""><strong>' + (rarity ? rarity + ' chest' : 'Arena chest') + '</strong><span>' +
       (remaining ? hatchTime(remaining) : 'Open chest') + '</span></button>';
   });
   return slots.concat('<div class="arena-chest-slot empty"><span aria-hidden="true">◇</span><small>Empty slot</small></div>'
@@ -1300,7 +1321,7 @@ function arenaScreen() {
     (arenaPending ? 'Finding an opponent…' : 'Fight') + '</button>' + (save.leagueRewards.length ?
       '<button data-act="league-quests">League rewards (' + save.leagueRewards.length + ')</button>' : '') + '</div>' +
     '<section class="arena-chests"><div class="row"><h2>Arena chests</h2><small>' +
-    (queued ? queued + ' more in your queue' : 'Wins unlock chests in ' + arenaChestSeconds / 60 + ' minutes') +
+    (queued ? queued + ' more in your queue' : 'Common chest · ' + arenaChestBaseMinutes(save.bestLeague) + ' min') +
     '</small></div><div class="arena-slots">' + arenaChestSlots() + '</div></section></section>';
 }
 function updateArenaChestTimers() {
@@ -1329,9 +1350,9 @@ async function claimArenaChest(id) {
     if (page !== 'Arena' || battle) return null;
     const index = save.arenaChests.findIndex(chest => chest.id === id);
     if (index < 0 || chestRemaining(save.arenaChests[index])) return null;
-    save.arenaChests.splice(index, 1);
+    const [chest] = save.arenaChests.splice(index, 1);
     save.arenaChestClaims.push(id);
-    const gained = grantChest({ stage: 0, arena: true });
+    const gained = grantChest({ stage: 0, arena: true, rarity: chest.rarity });
     persist();
     return gained;
   });
@@ -1412,7 +1433,10 @@ async function finishArena(completed) {
         if (save.arenaChestClaims.includes(id) || save.arenaChests.some(chest => chest.id === id)) return false;
         save.arenaWins++;
         recordBattleWin();
-        save.arenaChests.push({ id, ready: Date.now() + arenaChestSeconds * 1000 });
+        const league = save.bestLeague;
+        const rarity = rollArenaChestRarity(league);
+        const minutes = arenaChestBaseMinutes(league) * arenaChestMultipliers[rarity];
+        save.arenaChests.push({ id, rarity, ready: Date.now() + minutes * 60_000 });
         persist();
         return true;
       });
