@@ -101,6 +101,14 @@ const initial = {
   collection: { ...lockedCollection, ...Object.fromEntries(starters.map(id => [id, { level: 1, shards: 0 }])) },
   chests: [], arenaChests: [], arenaChestClaims: [],
 };
+function unlockFromShards(entry) {
+  const required = shardCost(0);
+  if (entry.level || entry.shards < required) return false;
+  entry.shards -= required;
+  entry.level = 1;
+  entry.isNew = true;
+  return true;
+}
 function readSave(fallback) {
   try {
     const raw = localStorage.getItem(saveKey);
@@ -113,6 +121,7 @@ function readSave(fallback) {
       loaded.legacyZoneAccess = Math.min(oldWins, zones.length - 1);
     }
     loaded.collection = { ...structuredClone(lockedCollection), ...stored.collection };
+    for (const entry of Object.values(loaded.collection)) unlockFromShards(entry);
     loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
     for (const id of loaded.team) loaded.collection[id].level ||= 1;
     return loaded;
@@ -174,14 +183,16 @@ function stats(id, level) {
     atk: Math.round((attack + Math.floor((level - 1) / 2)) * scale),
   };
 }
-const rosterScore = (id, level) => (units[id][1] + 1) * 100 + level;
+const rosterScore = (id, level) => (units[id][1] + 1) * 1000 + level * 10;
 function compareRosterScore(first, second) {
   return rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
     name(first).localeCompare(name(second));
 }
-const shardCost = level => 5 * 2 ** level;
+function shardCost(level) {
+  return 5 * 2 ** level;
+}
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
-const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
+const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
 const maxLevel = 75;
 const abilityText = (id, level) => {
   const power = rank(level);
@@ -271,15 +282,20 @@ function details(id, deployed = null, fromReward = false, mirrored = true) {
       currentAttack(deployed) + ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>');
     return;
   }
+  if (entry.isNew) {
+    delete entry.isNew;
+    persist();
+    render();
+  }
   openDialog('<div class="detail-art">' + detailPortrait(unit[5]) + '</div>' + identity + '<h2>' + name(id) +
     '</h2><p>' + (entry.level ? 'Level ' + level : 'Undiscovered') + ' · ' + numbers.hp + ' HP · ' + numbers.atk +
     ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>' +
     (!capped && entry.level ? '<p>Next level · ' + next.hp + ' HP · ' + next.atk + ' Attack</p><p>Level ' + milestone + ' · ' + abilityText(id, milestone) + '</p>' : '') +
     '<p>' + (capped ? 'Maximum level reached' : shardLabel(entry.shards) + ' / ' + shardLabel(shardCost(entry.level)) +
-      ' shards · ' + goldCost(entry.level) + ' gold') + '</p>' +
-    (!capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' + (fromReward ? ' data-from-reward' : '') +
+      ' shards' + (entry.level ? ' · ' + goldCost(entry.level) + ' gold' : ' · Unlocks automatically')) + '</p>' +
+    (entry.level && !capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' + (fromReward ? ' data-from-reward' : '') +
     (entry.shards < shardCost(entry.level) || save.gold < goldCost(entry.level) ? ' disabled' : '') + '>' +
-    (entry.level ? 'Level up' : 'Unlock adventurer') + '</button></p>' : ''), fromReward);
+    'Level up</button></p>' : ''), fromReward);
 }
 
 function createSide(ids, levels, pet, heroHp) {
@@ -666,7 +682,7 @@ function guildShardMeter(entry) {
   const capped = entry.level >= maxLevel;
   const goal = capped ? null : shardCost(entry.level);
   const enoughShards = goal !== null && entry.shards >= goal;
-  const canUpgrade = enoughShards && save.gold >= goldCost(entry.level);
+  const canUpgrade = entry.level > 0 && enoughShards && save.gold >= goldCost(entry.level);
   const progress = goal ? Math.min(1, entry.shards / goal) : 1;
   const label = capped ? 'Max level' : shardLabel(entry.shards) + ' of ' + shardLabel(goal) + ' shards';
   const shortLabel = capped ? 'Max' : compactShards.format(entry.shards) + '/' + compactShards.format(goal);
@@ -675,8 +691,8 @@ function guildShardMeter(entry) {
     '" style="--shard-fill:' + progress * 100 + '%" role="img" aria-label="' + levelLabel + ', ' + label + '">' +
     '<span class="guild-level" aria-hidden="true">' + (entry.level || '–') + '</span>' +
     '<span class="guild-shard-total" aria-hidden="true">' + shortLabel + '</span></span>' +
-    (canUpgrade ? '<span class="upgrade-marker" aria-label="' + (entry.level ? 'Level up available' : 'Unlock available') +
-      '">!</span>' : '');
+    (canUpgrade ? '<span class="upgrade-marker" aria-label="Level up available">!</span>' : '') +
+    (entry.isNew ? '<span class="guild-new">NEW</span>' : '');
 }
 function battleScreen() {
   const b = battle;
@@ -776,8 +792,10 @@ function grantChest(chest) {
     const id = drawUnit(legendary ? [0, 0, 0, 0, 1] : chestOdds, Object.keys(rewards));
     const amount = dropShards(id);
     const entry = save.collection[id];
-    rewards[id] = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
+    const reward = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
     entry.shards += amount;
+    reward.unlocked = unlockFromShards(entry);
+    rewards[id] = reward;
   }
   const roll = Math.random();
   const tier = eggDropThresholds.findIndex(threshold => roll < threshold);
@@ -796,6 +814,7 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
     return '<button class="' + portraitClass(id) + ' reward-card" data-act="reward-details" data-id="' + id +
       '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
       tier + '</strong>' + portraitArtwork(id) +
+      (reward.unlocked ? '<span class="reward-unlock" aria-hidden="true"><strong>NEW</strong><small>Adventurer unlocked</small></span>' : '') +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
       'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
       '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
@@ -809,15 +828,24 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
     cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
   const startTime = performance.now();
   for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
-    const { amount, before, goal } = rewards[card.dataset.id];
+    const { amount, before, goal, unlocked } = rewards[card.dataset.id];
     const meter = card.querySelector('.reward-meter');
     const label = card.querySelector('.reward-total');
     const update = progress => {
-      const collected = before + Math.floor(amount * progress);
-      meter.style.setProperty('--fill', (goal ? Math.min(collected / goal, 1) * 100 : 100) + '%');
-      meter.classList.toggle('reward-ready', goal !== null && collected >= goal);
-      label.textContent = goal === null ? 'Max level' : shardLabel(collected) + ' / ' + shardLabel(goal);
-      meter.setAttribute('aria-valuenow', goal ? Math.min(collected, goal) : 1);
+      const total = before + Math.floor(amount * progress);
+      const justUnlocked = unlocked && total >= goal;
+      const target = justUnlocked ? shardCost(1) : goal;
+      const collected = justUnlocked ? total - goal : total;
+      if (justUnlocked && !card.classList.contains('reward-unlocked')) {
+        card.classList.add('reward-unlocked');
+        if (animate) card.classList.add('reward-unlock-burst');
+        card.setAttribute('aria-label', card.getAttribute('aria-label') + '. New adventurer unlocked.');
+      }
+      meter.style.setProperty('--fill', (target ? Math.min(collected / target, 1) * 100 : 100) + '%');
+      meter.classList.toggle('reward-ready', target !== null && collected >= target);
+      label.textContent = target === null ? 'Max level' : shardLabel(collected) + ' / ' + shardLabel(target);
+      meter.setAttribute('aria-valuemax', target ?? 1);
+      meter.setAttribute('aria-valuenow', target ? Math.min(collected, target) : 1);
       meter.setAttribute('aria-valuetext', label.textContent);
     };
     if (!animate) {
@@ -849,7 +877,10 @@ function recruit(payment) {
   const duplicate = entry.level ? dropShards(id) : 0;
   const reward = duplicate ? '+' + duplicate + ' adventurer shards' : 'New adventurer recruited';
   if (duplicate) entry.shards += duplicate;
-  else entry.level = 1;
+  else {
+    entry.level = 1;
+    entry.isNew = true;
+  }
   persist();
   render();
   openDialog('<h2>' + reward + '</h2><button class="' + portraitClass(id) + ' guild-card recruit-card" data-act="details" data-id="' + id +
@@ -1207,7 +1238,7 @@ document.addEventListener('click', event => {
       const entry = save.collection[id];
       const cost = shardCost(entry.level);
       const gold = goldCost(entry.level);
-      if (entry.level >= maxLevel || entry.shards < cost || save.gold < gold) return;
+      if (!entry.level || entry.level >= maxLevel || entry.shards < cost || save.gold < gold) return;
       entry.shards -= cost;
       save.gold -= gold;
       entry.level++;

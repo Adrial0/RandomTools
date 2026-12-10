@@ -95,6 +95,7 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .shards-ready .guild-level{background:#315a30}
 .guild-shard-total{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000,0 1px 3px #000}
 .upgrade-marker{position:absolute;right:2px;bottom:calc(max(13px,16%) + 3px);z-index:2;display:grid;place-items:center;width:clamp(10px,2.1dvh,17px);aspect-ratio:1;border:1px solid #ffdf92;border-radius:50%;background:#f9c34d;color:#30200e;font-size:clamp(8px,1.7dvh,14px);font-weight:900;line-height:1;box-shadow:0 1px 3px #000}
+.guild-new{position:absolute;z-index:2;left:50%;top:23%;transform:translateX(-50%);padding:2px 4px;border-radius:3px;background:#f9cb61;color:#251d0e;box-shadow:0 2px 5px #000a;font-size:clamp(7px,1.5dvh,11px);font-weight:900;line-height:1}
 .portrait-stats{position:absolute;display:flex;justify-content:space-between;inset:3% 3% auto;z-index:1;gap:1px;font-size:clamp(7px,1.25dvh,11px);line-height:1.15}
 .portrait-stats b{white-space:nowrap;border-radius:3px;background:#131e16e8;padding:1px 2px}
 .chest-dialog{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:clamp(10px,3dvh,28px);overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#4b5639 0%,#1d3228 27%,#101e1b 58%,#0c1516 100%)}
@@ -121,6 +122,15 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .reward-meter{position:absolute;inset:auto 3px 3px;height:16%;min-height:14px;overflow:hidden;border:1px solid #d0d6c46b;background:#151d18;border-radius:4px}
 .reward-fill{position:absolute;inset:0 auto 0 0;width:var(--fill,0%);background:linear-gradient(#879189,#5a645f)}
 .reward-ready .reward-fill{background:linear-gradient(#61b963,#327b46)}
+.reward-card.reward-unlocked{outline:2px solid #f5cc76;outline-offset:2px}
+.reward-unlock{display:none;position:absolute;z-index:3;inset:16% 2% auto;text-align:center;pointer-events:none}
+.reward-unlocked .reward-unlock{display:grid;justify-items:center;gap:2px}
+.reward-unlock strong{padding:2px 6px;border:1px solid #fff0a6;border-radius:4px;background:#fed16b;color:#2e200d;box-shadow:0 1px 12px #f4ba59ce;font-size:clamp(11px,3.6dvh,28px);font-weight:950;line-height:1}
+.reward-unlock small{padding:1px 2px;border-radius:3px;background:#211c16e6;color:#fff0b7;font-size:clamp(8px,1.5dvh,12px);line-height:1.12}
+.reward-unlock-burst .reward-unlock{animation:new-banner-pop 560ms cubic-bezier(.2,.8,.3,1) both}
+.reward-unlock-burst::after{content:'';position:absolute;z-index:2;inset:0;background:radial-gradient(circle at 50% 37%,#fff5b9 0%,#ffbe4c9e 32%,#ffffff00 72%);pointer-events:none;animation:new-card-flash 600ms ease-out both}
+@keyframes new-banner-pop{0%{transform:translateY(19px) scale(.55);opacity:0}38%{transform:translateY(-2px) scale(1.15);opacity:1}100%{transform:none;opacity:1}}
+@keyframes new-card-flash{0%{opacity:0}25%{opacity:.85}100%{opacity:0}}
 .reward-total{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;font-size:clamp(8px,2vw,11px);font-weight:800;line-height:1.05;text-shadow:0 1px 2px #000}
 .reward-revealing{animation:reveal-shard-card 360ms cubic-bezier(.2,.8,.3,1) var(--reveal-delay) both}
 @keyframes reveal-shard-card{from{opacity:0;transform:translateY(10px) scale(.88)}to{opacity:1;transform:none}}
