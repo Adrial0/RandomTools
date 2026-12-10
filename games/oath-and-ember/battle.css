@@ -171,6 +171,16 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .party-tools .best-party{padding:2px 8px;border-color:#bb9862;background:#493824;color:#ffe2a3;font-size:clamp(10px,1.6dvh,13px);font-weight:800}
 .party-tools .best-party:hover:not(:disabled){background:#634b2e;border-color:var(--gold)}
 .party-tools .best-party:disabled{background:#303633;border-color:#555f5a;color:#a1aaa4;opacity:1}
+.party-tools .hero-info-button{padding:2px 8px;border-color:#7f9669;color:#e4ecce;font-size:clamp(10px,1.6dvh,13px);font-weight:800}
+.hero-progression{display:grid;gap:clamp(4px,1.3dvh,10px);margin-bottom:8px}
+.hero-progression h2,.hero-progression h3,.hero-progression p,.hero-progression .info-level{margin:0}
+.hero-progression-summary{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+.hero-progression-summary img{width:clamp(49px,15dvh,94px);aspect-ratio:1;object-fit:contain;scale:-1 1}
+.hero-power-progress{position:relative;display:grid;place-items:center;height:24px;color:#fff0d1;text-shadow:0 1px 3px #08130a}
+.hero-power-progress progress{position:absolute;inset:0;width:100%;height:100%;appearance:none;border:1px solid #7b8769;border-radius:5px;overflow:hidden;background:#111f16}
+.hero-power-progress progress::-webkit-progress-bar{background:#111f16}
+.hero-power-progress progress::-webkit-progress-value{background:#4a814c}
+.hero-power-progress strong{position:relative}
 .party-cards,.collection-cards{display:grid;gap:clamp(2px,.58vw,8px);align-items:start}
 .roster-strip{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#758976 #18271f;padding:2px 2px 4px;scroll-padding-inline:2px;touch-action:pan-x}
 .party-cards{grid-template-columns:repeat(8,var(--party-size))}

@@ -11,29 +11,29 @@ const units = {
   thorn: ['Knight', 2, 'melee', 12, 5, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
   elder: ['Necromancer', 3, 'ranged', 8, 6, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
   chief: ['Warlord', 4, 'melee', 14, 7, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos', 'board'],
-  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages', 'Chaos'],
+  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages'],
   healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
   hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
   blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
-  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders', 'Soldiers'],
-  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt', 'Chaos', 'Mages'],
+  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders'],
+  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'fireball', 'Fireball', 'Chaos', 'Mages'],
   storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
   sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
   saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
   sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
   raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
   beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
-  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages', 'Undead'],
+  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages'],
   pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'heal', 'Blessing', 'Order', 'Clergy', 'Clergy'],
-  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'bane', 'Smite', 'Order', 'Soldiers', 'Undead'],
+  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'buff', 'Battle Cry', 'Order', 'Soldiers', 'Soldiers'],
   paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
-  hunter: ['Hunter', 0, 'ranged', 5, 5, 'roster/hunter', 'bane', 'Ambush', 'Wild', 'Scouts', 'Raiders'],
-  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids', 'Mages'],
+  hunter: ['Hunter', 0, 'ranged', 5, 5, 'roster/hunter', 'charge', 'Ambush', 'Wild', 'Scouts'],
+  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids'],
   harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'pierce', 'Gale', 'Wild', 'Beasts'],
   stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
-  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'weaken', 'Feint', 'Chaos', 'Raiders', 'Soldiers'],
+  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'weaken-front', 'Feint', 'Chaos', 'Raiders'],
   berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
-  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'bane', 'Charge', 'Chaos', 'Beasts', 'Order'],
+  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos', 'Beasts'],
   lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'buff', 'Raise the Banner', 'Chaos', 'Undead', 'Undead'],
 };
 const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
@@ -97,7 +97,7 @@ function completeParty(ids, collection) {
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
-  gold: 150, gems: 0, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
+  gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, eggs: [1,0,0,0,0],
   gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
   pets: [], activePet: null, hatch: null, team: starters.slice(),
@@ -229,6 +229,7 @@ function abilityPower(id, level) {
   const rank = 1 + Math.floor(level / 5);
   return units[id][1] === tiers.length - 1 ? rank * 2 + 1 : rank;
 }
+const chargeDamage = (id, level) => abilityPower(id, level) + units[id][1];
 function supportEffect(id, level) {
   const board = units[id][11] === 'board';
   const healing = units[id][6] === 'heal';
@@ -253,6 +254,13 @@ function rosterScore(id, level) {
   const [base, perLevel] = rarityPower[units[id][1]];
   return base + Math.max(0, level - 1) * perLevel;
 }
+const partyPower = () => save.team.reduce((total, id) => total + rosterScore(id, save.collection[id].level), 0);
+const maxHeroLevel = 20;
+const heroHealth = level => 100 + (level - 1) * 15;
+const heroPowerGoal = level => 1100 + (level - 1) * 250;
+function validHeroLevel(level) {
+  return Number.isInteger(level) ? Math.max(1, Math.min(maxHeroLevel, level)) : 1;
+}
 function compareRosterScore(first, second) {
   return rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
     name(first).localeCompare(name(second));
@@ -272,7 +280,6 @@ const maxLevel = 75;
 const abilityText = (id, level) => {
   const power = abilityPower(id, level);
   const tag = units[id][10];
-  const damageBonus = tag ? ' ' + tag + ' enemies take ' + power + ' extra damage.' : '';
   const support = supportEffect(id, level);
   const scope = support.board ? 'across the board' : 'in this row';
   const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
@@ -282,13 +289,16 @@ const abilityText = (id, level) => {
     kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
     heal: 'Start of turn · Heal other allies ' + scope + ' by ' + support.amount + ' HP.' +
       (tag ? ' ' + tag + ' allies heal for ' + support.bonus + ' more.' : '') + stacking,
-    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.' + damageBonus,
+    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.',
     thorns: 'When attacked · Deal ' + power + ' damage back, even on a lethal hit.',
     death: 'On death · Heal your hero by ' + (power + 2) + ' HP.',
     buff: 'Start of turn · Give other allies ' + scope + ' +' + support.amount + ' Attack this turn.' +
       (tag ? ' ' + tag + ' allies gain +' + support.bonus + ' more.' : '') + stacking,
-    bane: 'On attack · Deal ' + (power + 1) + ' extra damage to ' + tag + ' enemies.',
-    weaken: 'On deploy · Reduce Attack of all ' + tag + ' enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
+    charge: 'First attack · Deal ' + chargeDamage(id, level) + ' extra damage.',
+    fireball: 'On hitting an enemy · Deal ' + (power + 2) + ' additional fire damage to all surviving enemies in that row.',
+    weaken: 'On deploy · Reduce Attack of all enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
+    'weaken-front': 'On deploy · Reduce the nearest enemy’s Attack in this row by ' + power +
+      ' until the end of their next turn (minimum 1 Attack).',
   }[units[id][6]];
 };
 
@@ -347,7 +357,8 @@ function campaignScreen() {
         '</small></button>';
     }).join('') + '</div></div></section>';
 }
-const abilityIcons = { armor:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑', bane:'⚔', weaken:'↓' };
+const abilityIcons = { armor:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
+  charge:'⚔', fireball:'✹', weaken:'↓', 'weaken-front':'↓' };
 function infoAbility(id, level, preview = false) {
   const unit = units[id];
   const [trigger, description] = abilityText(id, level).split(' · ');
@@ -397,9 +408,9 @@ function details(id, deployed = null, fromReward = false, mirrored = true) {
     (next ? infoAbility(id, milestone, true) : '') + '</div>' + progression + '</div></section>', fromReward, false, true);
 }
 
-function createSide(ids, levels, pet, heroHp) {
+function createSide(ids, levels, pet, heroHp, heroLevel = null) {
   const health = heroHp + (pet === 'hare' ? 10 : 0);
-  const side = { ids, levels, pet, health, maxHealth: health, deck: shuffle(ids), hand: [], grid: Array(12).fill(null) };
+  const side = { ids, levels, pet, health, maxHealth: health, heroLevel, deck: shuffle(ids), hand: [], grid: Array(12).fill(null) };
   side.hand = side.deck.splice(0, Math.min(4, ids.length));
   return side;
 }
@@ -426,11 +437,15 @@ function start(stage, opponent = null) {
     Object.fromEntries(opponent.ids.map(id => [id, { level: opponent.levels[id] }]))) : campaignRoster;
   const cpuLevels = Object.fromEntries(cpuIds.map(id => [id,
     opponent ? opponent.levels[id] ?? 1 : 1 + zoneIndex * 2 + Math.floor(level / 3)]));
+  const ownHero = validHeroLevel(save.heroLevel);
+  const rivalHero = opponent ? validHeroLevel(opponent.heroLevel) : null;
   battle = {
     stage, mode: opponent ? 'Arena' : 'Campaign', zone, round: 1, selected: null, busy: false,
     line: 'Drag a card to deploy · Click a card for details', result: null, match: opponent?.match,
-    left: createSide(save.team.slice(), Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), save.activePet, 52),
-    right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null, opponent ? 52 : 29 + zoneIndex * 9 + level * 2),
+    left: createSide(save.team.slice(), Object.fromEntries(save.team.map(id => [id, save.collection[id].level])),
+      save.activePet, heroHealth(ownHero), ownHero),
+    right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null,
+      opponent ? heroHealth(rivalHero) : 65 + zoneIndex * 13 + level * 3, rivalHero),
   };
   render();
 }
@@ -504,15 +519,15 @@ async function deploy(side, enemy, slot, index, left) {
     const target = enemyIndex(enemy, rowOf(index), left);
     if (target !== undefined) {
       const power = abilityPower(id, level);
-      const bonus = hasTag(enemy.grid[target].id, unit[10]) ? power : 0;
-      await abilityDamage('spell', id, mark(left, index), enemy, !left, target, power + 1 + bonus);
+      await abilityDamage('spell', id, mark(left, index), enemy, !left, target, power + 1);
     }
   }
-  if (unit[6] === 'weaken') {
+  if (unit[6] === 'weaken' || unit[6] === 'weaken-front') {
     const targets = [];
-    for (const target of rowIndices(index)) {
+    const affected = unit[6] === 'weaken' ? rowIndices(index) : [enemyIndex(enemy, rowOf(index), left)];
+    for (const target of affected) {
       const opponent = enemy.grid[target];
-      if (!opponent || !hasTag(opponent.id, unit[10])) continue;
+      if (!opponent) continue;
       const weakened = opponent.weakened ?? 0;
       const reduction = Math.min(abilityPower(id, level), Math.max(0, opponent.attack - weakened - 1));
       if (!reduction) continue;
@@ -571,10 +586,11 @@ async function attackPhase(side, defender, left) {
     await delay(360);
     const ability = units[unit.id][6];
     const source = mark(left, index);
-    if (target && ability === 'bane' && hasTag(target.id, units[unit.id][10])) {
-      const bonus = abilityPower(unit.id, unit.level) + 1;
+    if (ability === 'charge' && !unit.charged) {
+      const bonus = chargeDamage(unit.id, unit.level);
+      unit.charged = true;
       damage += bonus;
-      await showAbility('spell', unit.id, source, [mark(!left, hit, '+' + bonus + ' DMG')]);
+      await showAbility('spell', unit.id, source, [mark(!left, hit ?? null, '+' + bonus + ' DMG')]);
     }
     const defense = target && units[target.id][6];
     if (defense === 'armor') {
@@ -598,6 +614,15 @@ async function attackPhase(side, defender, left) {
     const behind = hit + (left ? 1 : -1);
     if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
       await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level));
+    }
+    if (ability === 'fireball') {
+      const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
+      const flames = abilityPower(unit.id, unit.level) + 2;
+      if (spread.length) {
+        const defeated = spread.map(tile => damageUnit(defender, tile, flames));
+        await showAbility('spell', unit.id, source, spread.map(tile => mark(!left, tile, '−' + flames)));
+        for (const [spot, tile] of spread.entries()) await deathAbility(defender, !left, tile, defeated[spot]);
+      }
     }
     if (fallen && ability === 'kill') {
       const bonus = abilityPower(unit.id, unit.level);
@@ -669,7 +694,8 @@ function hero(side, left, title, portrait) {
   const hit = effect?.phase === 'impact' && effect.left !== left && effect.hit === undefined;
   return '<div class="hero' + (left ? ' player-hero' : '') + (hit ? ' hero-hit' : '') + '">' +
     (hit ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + abilityBadge(left, null) +
-    img('subclasses/' + portrait) + '<div>' + title + '</div><div class="hp"><i style="width:' +
+    img('subclasses/' + portrait) + '<div>' + title + '</div>' + (side.heroLevel ? '<small>Level ' + side.heroLevel + '</small>' : '') +
+    '<div class="hp"><i style="width:' +
     Math.max(0, side.health / side.maxHealth * 100) + '%"></i><span>' + side.health + ' / ' + side.maxHealth + '</span></div>' +
     (side.pet ? '<small>' + pets[side.pet][0] + '</small>' : '') + '</div>';
 }
@@ -824,6 +850,29 @@ function victoryScreen() {
     '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : next ? 'zone' : 'Campaign') +
     '</button>' + (next ? '<button class="primary" data-act="next-battle">Next battle</button>' : '') + '</div></section>';
 }
+function openHeroInfo() {
+  const level = validHeroLevel(save.heroLevel);
+  const power = partyPower();
+  const goal = heroPowerGoal(level);
+  const capped = level >= maxHeroLevel;
+  openDialog('<section class="hero-progression"><div class="row"><h2>Your Hero</h2><span class="info-level">Level ' + level +
+    '</span></div><div class="hero-progression-summary">' + img('subclasses/crusader') + infoStat('HP', '♥', heroHealth(level),
+    capped ? null : heroHealth(level + 1)) + '</div><h3>Party power</h3>' +
+    (capped ? '<p>Maximum level reached · ' + power.toLocaleString('en-US') + ' party power</p>' :
+      '<p>Increase the total power of your eight selected adventurers to level up your Hero.</p><div class="hero-power-progress">' +
+      '<progress aria-label="Party power toward the next Hero level" max="' + goal + '" value="' + Math.min(power, goal) +
+      '"></progress><strong>' + power.toLocaleString('en-US') + ' / ' + goal.toLocaleString('en-US') +
+      '</strong></div><button class="primary wide" data-act="hero-upgrade"' + (power < goal ? ' disabled' : '') +
+      '>Level up Hero</button>') + '</section>');
+}
+function upgradeHero() {
+  const level = validHeroLevel(save.heroLevel);
+  if (page !== 'Guild Hall' || battle || level >= maxHeroLevel || partyPower() < heroPowerGoal(level)) return;
+  save.heroLevel = level + 1;
+  persist();
+  render();
+  openHeroInfo();
+}
 function rosterSelect(key, label, values, current) {
   return '<select id="roster-' + key + '" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() +
     '</option>' + values.map(value => '<option' + (value === current ? ' selected' : '') + '>' + value + '</option>').join('') + '</select>';
@@ -855,7 +904,8 @@ function collectionScreen() {
   const locked = visible.filter(id => !save.collection[id].level);
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><div class="party-tools">' +
-    '<small>Drag an unlocked adventurer onto a party slot.</small><button class="best-party" data-act="best-party" ' +
+    '<small>Drag an unlocked adventurer onto a party slot.</small><button class="hero-info-button" data-act="hero-info">Hero Lv. ' +
+    validHeroLevel(save.heroLevel) + '</button><button class="best-party" data-act="best-party" ' +
     'title="Assign your eight highest-scoring adventurers"' + (canAssignBestParty(bestParty()) ? '' : ' disabled') +
     '><span aria-hidden="true">✦</span> Best</button></div></div>' +
     '<div class="party-cards roster-strip" role="region" aria-label="Party cards" tabindex="0">' +
@@ -1154,6 +1204,7 @@ async function findMatch() {
   try {
     const roster = {
       ids: save.team, levels: Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), pet: save.activePet,
+      heroLevel: validHeroLevel(save.heroLevel),
     };
     const result = await arenaRpc('oath_find_match', { roster });
     arenaRating = result.rating;
@@ -1341,6 +1392,8 @@ document.addEventListener('click', event => {
     case 'zone': if (zoneUnlocked(number)) navigate('Campaign', number); break;
     case 'world-map': navigate('Campaign'); break;
     case 'best-party': assignBestParty(); break;
+    case 'hero-info': if (page === 'Guild Hall' && !battle) openHeroInfo(); break;
+    case 'hero-upgrade': upgradeHero(); break;
     case 'gem-rewards': openGemRewards(); break;
     case 'claim-gems': void claimGemReward(id); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
