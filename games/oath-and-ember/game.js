@@ -3,27 +3,42 @@
 const art = '../guildmaster_dungeons/images/';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const units = {
-  guard: ['Iron Guard', 0, 'melee', 12, 3, 'classes/warrior', 'armor', 'Ironclad'],
-  bow: ['Briar Archer', 0, 'ranged', 6, 4, 'classes/ranger', 'pierce', 'Splinter Shot'],
-  rogue: ['Ash Knifeworker', 1, 'melee', 7, 6, 'classes/rogue', 'kill', 'Blood Rush'],
-  priest: ['Candle Keeper', 1, 'ranged', 7, 2, 'classes/priest', 'heal', 'Morning Rite'],
-  mage: ['Ember Adept', 2, 'ranged', 6, 5, 'classes/mage', 'deploy', 'Cinderfall'],
-  thorn: ['Thorn Knight', 2, 'melee', 10, 4, 'classes/paladin', 'thorns', 'Briar Mail'],
-  elder: ['Grave Oracle', 3, 'ranged', 8, 4, 'subclasses/oracle', 'death', 'Last Rites'],
-  chief: ['The Oathbreaker', 4, 'melee', 13, 6, 'subclasses/warlord', 'buff', 'War Cry'],
-  frost: ['Rime Scholar', 3, 'ranged', 8, 5, 'subclasses/frost-mage', 'deploy', 'Ice Shard'],
-  healer: ['Dawn Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak'],
-  hunt: ['Fox Warden', 1, 'ranged', 8, 3, 'subclasses/beastmaster', 'buff', 'Hunting Call'],
-  blade: ['Hollow Duelist', 2, 'melee', 8, 6, 'subclasses/duelist', 'kill', 'Riposte Stance'],
-  viper: ['Viperblade', 2, 'melee', 7, 7, 'subclasses/venomblade', 'deploy', 'Venom Cut'],
-  pyre: ['Pyre Caller', 3, 'ranged', 7, 6, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt'],
-  storm: ['Storm Herald', 4, 'ranged', 10, 5, 'subclasses/stormcaller', 'buff', 'Thunder Chant'],
-  sentinel: ['Oak Sentinel', 1, 'melee', 13, 2, 'subclasses/warden', 'thorns', 'Bark Spines'],
-  saint: ['Lantern Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'death', 'Vigil'],
-  sniper: ['Greywatch Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot'],
-  raider: ['Red Banner Raider', 1, 'melee', 8, 5, 'subclasses/berserker', 'kill', 'Frenzy'],
-  beacon: ['Sunward Beacon', 2, 'melee', 11, 3, 'subclasses/beacon', 'heal', 'Warm Light'],
+  guard: ['Warrior', 0, 'melee', 12, 3, 'classes/warrior', 'armor', 'Ironclad', 'Order', 'Soldiers'],
+  bow: ['Archer', 0, 'ranged', 6, 4, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild', 'Scouts'],
+  rogue: ['Rogue', 1, 'melee', 7, 6, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos', 'Raiders'],
+  priest: ['Priest', 1, 'ranged', 7, 2, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Clergy', 'Order'],
+  mage: ['Fire Mage', 2, 'ranged', 6, 5, 'classes/mage', 'deploy', 'Cinderfall', 'Order', 'Mages'],
+  thorn: ['Knight', 2, 'melee', 10, 4, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
+  elder: ['Necromancer', 3, 'ranged', 8, 4, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
+  chief: ['Warlord', 4, 'melee', 13, 6, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos'],
+  frost: ['Frost Witch', 3, 'ranged', 8, 5, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages', 'Chaos'],
+  healer: ['Grand Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order'],
+  hunt: ['Beastmaster', 1, 'ranged', 8, 3, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
+  blade: ['Duelist', 2, 'melee', 8, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
+  viper: ['Assassin', 2, 'melee', 7, 7, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders', 'Soldiers'],
+  pyre: ['Pyromancer', 3, 'ranged', 7, 6, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt', 'Chaos', 'Mages'],
+  storm: ['Stormcaller', 4, 'ranged', 10, 5, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
+  sentinel: ['Warden', 1, 'melee', 13, 2, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
+  saint: ['Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'death', 'Vigil', 'Order', 'Clergy'],
+  sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
+  raider: ['Raider', 1, 'melee', 8, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
+  beacon: ['Battle Priest', 2, 'melee', 11, 3, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
+  apprentice: ['Apprentice', 0, 'ranged', 6, 3, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages', 'Undead'],
+  pilgrim: ['Pilgrim', 0, 'melee', 9, 2, 'roster/pilgrim', 'heal', 'Blessing', 'Order', 'Clergy', 'Clergy'],
+  crusader: ['Crusader', 2, 'melee', 10, 5, 'roster/crusader', 'bane', 'Smite', 'Order', 'Soldiers', 'Undead'],
+  paladin: ['High Paladin', 4, 'melee', 13, 5, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
+  hunter: ['Hunter', 0, 'ranged', 6, 4, 'roster/hunter', 'bane', 'Ambush', 'Wild', 'Scouts', 'Raiders'],
+  gnome: ['Gnome', 1, 'ranged', 7, 3, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids', 'Mages'],
+  harpy: ['Harpy', 2, 'ranged', 8, 4, 'roster/harpy', 'pierce', 'Gale', 'Wild', 'Beasts'],
+  stagking: ['Stag King', 4, 'melee', 14, 4, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
+  bandit: ['Bandit', 0, 'melee', 7, 4, 'roster/bandit', 'weaken', 'Feint', 'Chaos', 'Raiders', 'Soldiers'],
+  berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
+  minotaur: ['Minotaur', 3, 'melee', 11, 5, 'roster/minotaur', 'bane', 'Charge', 'Chaos', 'Beasts', 'Order'],
+  lich: ['Lich King', 4, 'ranged', 10, 5, 'roster/lich', 'buff', 'Raise the Banner', 'Chaos', 'Undead', 'Undead'],
 };
+const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
+const factions = ['Order', 'Wild', 'Chaos'];
+const subgroups = [...new Set(Object.values(units).map(unit => unit[9]))].sort();
 const pets = {
   fox: ['Briar Fox', 'briar-fox', 'Your melee recruits deploy with +1 Attack.'],
   slime: ['Moss Slime', 'moss-slime', 'All recruits deploy with +2 HP.'],
@@ -34,11 +49,11 @@ const pets = {
 const eggPools = [['fox', 'slime'], ['fox', 'hawk'], ['slime', 'hawk', 'hare'], ['hawk', 'hare', 'bear'], ['bear', 'hare']];
 const eggTimes = [30, 90, 240, 600, 1200];
 const chapters = [
-  ['Greenwood Crossing', 'greenwood-forest', 'The Briar Company', 'guardian', ['guard','bow','rogue','hunt']],
-  ['Ironpeak Pass', 'ironpeak-mountains', 'The Mountain Watch', 'warden', ['thorn','bow','blade','hunt']],
-  ['The Hollow Vault', 'bone-crypt', 'The Pale Court', 'oracle', ['elder','priest','frost','rogue']],
-  ['Emberfall Citadel', 'emberfall-volcano', 'The Ash Banner', 'warlord', ['chief','mage','healer','thorn']],
-  ['The Last Oath', 'voidlands', 'The Riftbound', 'frost-mage', ['chief','elder','frost','healer','mage','blade']],
+  ['Greenwood Crossing', 'greenwood-forest', 'The Briar Company', 'guardian', ['guard','bow','hunter','hunt']],
+  ['Ironpeak Pass', 'ironpeak-mountains', 'The Mountain Watch', 'warden', ['thorn','gnome','crusader','harpy']],
+  ['The Hollow Vault', 'bone-crypt', 'The Pale Court', 'oracle', ['elder','lich','frost','bandit']],
+  ['Emberfall Citadel', 'emberfall-volcano', 'The Ash Banner', 'warlord', ['chief','berserker','minotaur','pyre']],
+  ['The Last Oath', 'voidlands', 'The Riftbound', 'frost-mage', ['lich','paladin','stagking','healer','storm','beacon']],
 ];
 
 const saveKey = 'oath-ember-v1';
@@ -84,6 +99,8 @@ let arenaPending = false;
 let arenaRating = null;
 let toastTimeout;
 let selectedPet = null;
+let rosterFaction = '';
+let rosterSubgroup = '';
 let cardDrag = null;
 let suppressCardClick = false;
 let chapterPage = Math.floor(save.maxStage / chapters.length);
@@ -96,10 +113,11 @@ function shuffle(ids) {
   }
   return deck;
 }
-const img = (key, alt = '') => '<img src="' + art + key + '.png" alt="' + alt + '">';
+const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key + '.webp' : art + key + '.png') + '" alt="' + alt + '">';
 const detailPortrait = key => img(key).replace('<img ', '<img class="detail-art adventurer-art" ');
 const name = id => units[id][0];
 const rank = level => 1 + Math.floor(level / 5);
+const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 const stats = (id, level) => ({ hp: units[id][3] + level - 1, atk: units[id][4] + Math.floor((level - 1) / 2) });
 const shardCost = level => level ? 5 * 2 ** (level - 1) : 12;
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
@@ -107,15 +125,21 @@ const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
 const maxLevel = 75;
 const abilityText = (id, level) => {
   const power = rank(level);
+  const tag = units[id][10];
+  const damageBonus = tag ? ' ' + tag + ' enemies take ' + power + ' extra damage.' : '';
   return {
     armor: 'Passive · Reduce incoming attack damage by ' + power + ' (minimum 1).',
     pierce: 'On attack · Deal ' + power + ' damage to the enemy directly behind the target.',
     kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
-    heal: 'Start of turn · Heal allies in this row by ' + (power + 1) + ' HP. Once per row for this adventurer.',
-    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.',
+    heal: 'Start of turn · Heal other allies in this row by ' + (power + 1) + ' HP.' +
+      (tag ? ' ' + tag + ' allies heal for ' + power + ' more.' : '') + ' Once per row for this adventurer.',
+    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.' + damageBonus,
     thorns: 'When attacked · Deal ' + power + ' damage back, even on a lethal hit.',
     death: 'On death · Heal your hero by ' + (power + 2) + ' HP.',
-    buff: 'Start of turn · Give allies in this row +' + power + ' Attack this turn. Once per row for this adventurer.',
+    buff: 'Start of turn · Give other allies in this row +' + power + ' Attack this turn.' +
+      (tag ? ' ' + tag + ' allies gain +' + power + ' more.' : '') + ' Once per row for this adventurer.',
+    bane: 'On attack · Deal ' + (power + 1) + ' extra damage to ' + tag + ' enemies.',
+    weaken: 'On deploy · Reduce Attack of all ' + tag + ' enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
   }[units[id][6]];
 };
 
@@ -177,15 +201,15 @@ function details(id, deployed = null, fromReward = false) {
   const next = stats(id, level + 1);
   const milestone = Math.max(5, Math.floor(level / 5) * 5 + 5);
   const capped = level >= maxLevel;
+  const identity = '<div class="eyebrow">' + [tiers[unit[1]], unit[2]].join(' · ') +
+    '</div><p class="identity-tags"><span class="faction-' + unit[8] + '">' + unit[8] + '</span><span>' + unit[9] + '</span></p>';
   if (deployed) {
-    openDialog(detailPortrait(unit[5]) +
-      '<div class="eyebrow">' + tiers[unit[1]] + ' · ' + unit[2] + '</div><h2>' + name(id) +
+    openDialog(detailPortrait(unit[5]) + identity + '<h2>' + name(id) +
       '</h2><p>Level ' + level + ' · ' + deployed.hp + '/' + deployed.maxHp + ' HP · ' +
-      (deployed.attack + deployed.buff) + ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>');
+      currentAttack(deployed) + ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>');
     return;
   }
-  openDialog('<div class="detail-art">' + detailPortrait(unit[5]) +
-    '</div><div class="eyebrow">' + tiers[unit[1]] + ' · ' + unit[2] + '</div><h2>' + name(id) +
+  openDialog('<div class="detail-art">' + detailPortrait(unit[5]) + '</div>' + identity + '<h2>' + name(id) +
     '</h2><p>' + (entry.level ? 'Level ' + level : 'Undiscovered') + ' · ' + numbers.hp + ' HP · ' + numbers.atk +
     ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>' +
     (!capped && entry.level ? '<p>Next level · ' + next.hp + ' HP · ' + next.atk + ' Attack</p><p>Level ' + milestone + ' · ' + abilityText(id, milestone) + '</p>' : '') +
@@ -294,10 +318,26 @@ async function deploy(side, enemy, slot, index, left) {
   battle.line = name(id) + (replaced ? ' replaces ' + name(replaced.id) : ' deploys in row ' + (rowOf(index) + 1)) + '.';
   render();
   await delay(340);
-  if (unit[6] !== 'deploy') return;
-  const target = enemyIndex(enemy, rowOf(index), left);
-  if (target !== undefined) {
-    await abilityDamage('spell', id, mark(left, index), enemy, !left, target, rank(level) + 1);
+  if (unit[6] === 'deploy') {
+    const target = enemyIndex(enemy, rowOf(index), left);
+    if (target !== undefined) {
+      const power = rank(level);
+      const bonus = hasTag(enemy.grid[target].id, unit[10]) ? power : 0;
+      await abilityDamage('spell', id, mark(left, index), enemy, !left, target, power + 1 + bonus);
+    }
+  }
+  if (unit[6] === 'weaken') {
+    const targets = [];
+    for (const target of rowIndices(index)) {
+      const opponent = enemy.grid[target];
+      if (!opponent || !hasTag(opponent.id, unit[10])) continue;
+      const weakened = opponent.weakened ?? 0;
+      const reduction = Math.min(rank(level), Math.max(0, opponent.attack - weakened - 1));
+      if (!reduction) continue;
+      opponent.weakened = weakened + reduction;
+      targets.push(mark(!left, target, '−' + reduction + ' ATK'));
+    }
+    if (targets.length) await showAbility('debuff', id, mark(left, index), targets);
   }
 }
 async function attackPhase(side, defender, left) {
@@ -321,13 +361,15 @@ async function attackPhase(side, defender, left) {
     for (const allyIndex of rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
+      const power = rank(unit.level);
+      const bonus = hasTag(ally.id, units[unit.id][10]) ? power : 0;
       if (ability === 'heal') {
-        const healed = Math.min(ally.maxHp - ally.hp, rank(unit.level) + 1);
+        const healed = Math.min(ally.maxHp - ally.hp, power + 1 + bonus);
         ally.hp += healed;
         if (healed) targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
       } else {
-        ally.buff += rank(unit.level);
-        targets.push(mark(left, allyIndex, '+' + rank(unit.level) + ' ATK'));
+        ally.buff += power + bonus;
+        targets.push(mark(left, allyIndex, '+' + (power + bonus) + ' ATK'));
       }
     }
     if (targets.length) await showAbility(ability, unit.id, mark(left, index), targets);
@@ -339,12 +381,19 @@ async function attackPhase(side, defender, left) {
     if (units[unit.id][2] === 'melee' && inFront) continue;
     const hit = enemyIndex(defender, rowOf(index), left);
     const target = defender.grid[hit];
-    let damage = unit.attack + unit.buff;
+    let damage = currentAttack(unit);
     const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
     battle.effect = { ...attack, phase: 'windup' };
     battle.line = name(unit.id) + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
     render();
     await delay(360);
+    const ability = units[unit.id][6];
+    const source = mark(left, index);
+    if (target && ability === 'bane' && hasTag(target.id, units[unit.id][10])) {
+      const bonus = rank(unit.level) + 1;
+      damage += bonus;
+      await showAbility('spell', unit.id, source, [mark(!left, hit, '+' + bonus + ' DMG')]);
+    }
     const defense = target && units[target.id][6];
     if (defense === 'armor') {
       const blocked = Math.min(damage - 1, rank(target.level));
@@ -364,8 +413,6 @@ async function attackPhase(side, defender, left) {
     if (ended) return;
     if (!target) continue;
     await deathAbility(defender, !left, hit, fallen);
-    const source = mark(left, index);
-    const ability = units[unit.id][6];
     const behind = hit + (left ? 1 : -1);
     if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
       await abilityDamage('pierce', unit.id, source, defender, !left, behind, rank(unit.level));
@@ -377,6 +424,9 @@ async function attackPhase(side, defender, left) {
     if (defense === 'thorns') {
       await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, rank(target.level));
     }
+  }
+  for (const unit of side.grid) {
+    if (unit) unit.weakened = 0;
   }
 }
 function cpuDeploy() {
@@ -491,7 +541,7 @@ function battlefield() {
       const label = (left ? 'Ally' : 'Enemy') + ' row ' + (row + 1) + ', column ' + (col % 3 + 1) +
         (unit ? ', ' + name(unit.id) + ', ' + unit.hp + ' HP' : ', empty');
       const content = (unit ? img(units[unit.id][5]) + '<span class="numbers"><b class="damage">' +
-        (unit.attack + unit.buff) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
+        currentAttack(unit) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
         (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + badge;
       const target = drop ? ' data-drop="' + index + '"' : '';
       const position = projectTile(row, col);
@@ -531,20 +581,28 @@ function battleScreen() {
     (b.result ? 'leave-battle' : 'resign') + '"' + (b.busy ? ' disabled' : '') + '>' +
     (b.result ? (arena ? 'Back to Arena' : 'Campaign map') : 'Resign') + '</button></div>' + battlefield() +
     '<div class="dock"><section class="hand-tray" aria-label="Deployment hand">' +
-    (b.result && !b.busy ? '<div class="result"><h2>' + ({victory:'Victory', defeat:'Defeat', draw:'Draw'})[b.result] +
-      '</h2><p>' + (b.result === 'victory' ? (b.reward ? 'Your chest rewards have been collected.' :
-        'Arena rewards could not be confirmed.') : 'Change your party or try another battle.') +
-      '</p><div class="compact">' + (b.reward ? '<button data-act="reward">View rewards</button> ' : '') +
-      (b.result === 'victory' && !arena ? '<button data-act="stage" data-id="' + (b.stage + 1) + '">Next stage</button>' :
-      arena ? '<button data-act="leave-battle">Find another opponent</button>' : '<button data-act="retry">Rematch</button>') +
+    (b.result && !b.busy ? '<div class="result"><h2>' + (b.result === 'draw' ? 'Draw' : 'Defeat') +
+      '</h2><p>Change your party or try another battle.</p><div class="compact">' +
+      (arena ? '<button data-act="leave-battle">Find another opponent</button>' : '<button data-act="retry">Rematch</button>') +
       (b.arenaReport ? '<p>' + b.arenaReport + '</p>' : '') + '</div></div>' : '<div class="hand">' + hand + '</div>') +
     '</section></div></section>';
+}
+function victoryScreen() {
+  const arena = battle.mode === 'Arena';
+  return '<section class="victory-screen"><h1>Victory</h1>' +
+    (battle.arenaReport ? '<p>' + battle.arenaReport + '</p>' : '') +
+    '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : 'Campaign') +
+    '</button><button class="primary" data-act="next-battle">Next battle</button></div></section>';
+}
+function rosterSelect(key, label, values, current) {
+  return '<select id="roster-' + key + '" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() +
+    '</option>' + values.map(value => '<option' + (value === current ? ' selected' : '') + '>' + value + '</option>').join('') + '</select>';
 }
 function collectionScreen() {
   const rosterCard = (id, slot = null) => {
     const entry = save.collection[id];
     const partySlot = slot !== null;
-    return '<div class="roster-slot"><button class="portrait-card ' + tiers[units[id][1]] +
+    return '<div class="roster-slot"><button class="portrait-card faction-' + units[id][8] + ' ' + tiers[units[id][1]] +
       (!entry.level ? ' muted-card' : '') + '" data-act="details" data-id="' + id + '"' +
       (entry.level ? ' data-roster-drag="' + id + '"' : '') +
       (partySlot ? ' data-party-slot="' + slot + '"' : '') + '>' +
@@ -552,11 +610,15 @@ function collectionScreen() {
         shardLabel(entry.shards) + '/' + shardLabel(shardCost(entry.level)) + ' shards') +
       '</button></div>';
   };
+  const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
+    (!rosterSubgroup || units[id][9] === rosterSubgroup));
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
     '<div class="party-cards">' + save.team.map((id, slot) => rosterCard(id, slot)).join('') +
-    '</div></section><section class="roster-shelf"><h2>Collection</h2><div class="collection-cards">' +
-    Object.keys(units).map(id => rosterCard(id)).join('') + '</div></section></section>';
+    '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
+    rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
+    '</div></div>' + (visible.length ? '<div class="collection-cards">' + visible.map(id => rosterCard(id)).join('') + '</div>' :
+      '<p>No adventurers match those filters.</p>') + '</section></section>';
 }
 function drawUnit(odds, excluded = []) {
   const available = Object.keys(units).filter(id => !excluded.includes(id) && odds[units[id][1]] > 0);
@@ -717,6 +779,10 @@ async function arenaRpc(name, parameters) {
   }
   const { data, error } = await arenaClient.rpc(name, parameters);
   if (error?.code === 'PGRST202') throw new Error('Oath & Ember’s arena database is awaiting deployment.');
+  if (name === 'oath_find_match' && error?.message === 'Invalid adventurer.' &&
+    parameters.roster.ids.some(id => units[id][5].startsWith('roster/'))) {
+    throw new Error('The Arena database needs the factions migration to accept the new adventurers.');
+  }
   if (error) throw error;
   return data;
 }
@@ -761,13 +827,15 @@ async function finishArena(completed) {
   }
 }
 function render() {
-  const locked = Boolean(battle && (battle.busy || !battle.result));
+  const victory = battle?.result === 'victory' && !battle.busy;
+  const locked = Boolean(battle && (battle.busy || !battle.result || victory));
   nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
     label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
   document.querySelector('.logo').disabled = locked;
   document.querySelector('#wallet').textContent = save.gold + ' gold · ' + save.seals + ' seals';
-  app.dataset.screen = battle ? 'battle' : page.toLowerCase();
-  if (battle) app.innerHTML = battleScreen();
+  app.dataset.screen = victory ? 'victory' : battle ? 'battle' : page.toLowerCase();
+  if (victory) app.innerHTML = victoryScreen();
+  else if (battle) app.innerHTML = battleScreen();
   else if (page === 'Town') app.innerHTML = townScreen();
   else if (page === 'Campaign') app.innerHTML = campaignScreen();
   else if (page === 'Guild Hall') app.innerHTML = collectionScreen();
@@ -863,6 +931,7 @@ app.addEventListener('keydown', event => {
 dialog.addEventListener('click', event => {
   if (dialog.classList.contains('chest-dialog') && !event.target.closest('button')) dialog.close();
 });
+dialog.addEventListener('close', () => app.querySelector('[data-act="next-battle"]')?.focus());
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
@@ -891,6 +960,13 @@ document.addEventListener('click', event => {
     case 'recruit': recruit(id); break;
     case 'fight': void findMatch(); break;
     case 'leave-battle': navigate(battle.mode); break;
+    case 'next-battle':
+      if (battle?.result !== 'victory' || battle.busy) break;
+      if (battle.mode === 'Arena') {
+        navigate('Arena');
+        void findMatch();
+      } else start(battle.stage + 1);
+      break;
     case 'resign':
       openDialog('<h2>Resign battle?</h2><p>Your party withdraws and earns no rewards.</p><p><button data-act="confirm-resign">Resign battle</button></p>');
       break;
@@ -940,6 +1016,14 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('change', event => {
+  const { id, value } = event.target;
+  if (id === 'roster-faction' || id === 'roster-subgroup') {
+    if (id === 'roster-faction') rosterFaction = value;
+    else rosterSubgroup = value;
+    render();
+    document.getElementById(id).focus();
+    return;
+  }
   if (event.target.id !== 'pet-picker' || !save.pets.includes(event.target.value)) return;
   selectedPet = event.target.value;
   render();
