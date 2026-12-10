@@ -125,8 +125,9 @@ function say(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => { notice.textContent = ''; }, 3500);
 }
-function openDialog(content) {
-  dialog.innerHTML = content + '<form method="dialog"><button class="wide">Close</button></form>';
+function openDialog(content, backToRewards = false) {
+  dialog.innerHTML = content + (backToRewards ? '<p><button class="wide" data-act="reward">Back to rewards</button></p>' : '') +
+    '<form method="dialog"><button class="wide">Close</button></form>';
   if (!dialog.open) dialog.showModal();
 }
 const destinations = [
@@ -166,7 +167,7 @@ function card(id, level, { selected = false, locked = false, extra = '' } = {}) 
     '</strong><small><span class="damage">⚔ ' + numbers.atk + '</span> &nbsp; <span class="life">♥ ' + numbers.hp +
     '</span> &nbsp; ' + unit[2] + '</small></button>' + extra + '</div>';
 }
-function details(id, deployed = null) {
+function details(id, deployed = null, fromReward = false) {
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
@@ -188,9 +189,9 @@ function details(id, deployed = null) {
     (!capped && entry.level ? '<p>Next level · ' + next.hp + ' HP · ' + next.atk + ' Attack</p><p>Level ' + milestone + ' · ' + abilityText(id, milestone) + '</p>' : '') +
     '<p>' + (capped ? 'Maximum level reached' : shardLabel(entry.shards) + ' / ' + shardLabel(shardCost(entry.level)) +
       ' shards · ' + goldCost(entry.level) + ' gold') + '</p>' +
-    (!capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' +
+    (!capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' + (fromReward ? ' data-from-reward' : '') +
     (entry.shards < shardCost(entry.level) || save.gold < goldCost(entry.level) ? ' disabled' : '') + '>' +
-    (entry.level ? 'Level up' : 'Unlock adventurer') + '</button></p>' : ''));
+    (entry.level ? 'Level up' : 'Unlock adventurer') + '</button></p>' : ''), fromReward);
 }
 
 function createSide(ids, levels, pet, heroHp) {
@@ -386,7 +387,7 @@ async function playRound(index, slot = battle?.selected) {
   if (battle.result && battle.match) await finishArena(battle);
   battle.busy = false;
   render();
-  if (battle.reward) showChest(battle.reward);
+  if (battle.reward) showChest(battle.reward, true);
 }
 
 function hero(side, left, title, portrait) {
@@ -529,8 +530,9 @@ function grantChest(chest) {
   for (let count = 0; count < bundles; count++) {
     const id = drawUnit(legendary ? [0, 0, 0, 0, 1] : chestOdds, Object.keys(rewards));
     const amount = dropShards(id);
-    save.collection[id].shards += amount;
-    rewards[id] = amount;
+    const entry = save.collection[id];
+    rewards[id] = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
+    entry.shards += amount;
   }
   const roll = Math.random();
   const egg = roll < .15 ? 0 : roll < .24 ? 1 : roll < .29 ? 2 : roll < .32 ? 3 : roll < .33 ? 4 : null;
@@ -540,10 +542,48 @@ function grantChest(chest) {
   save.seals += seals;
   return { gold, seals, rewards, egg };
 }
-function showChest({ gold, seals, rewards, egg }) {
-  openDialog('<h2>Victory chest opened</h2><p>+' + gold + ' gold · +' + seals +
-    ' recruitment seals</p>' + Object.entries(rewards).map(([id, amount]) => '<p>+' + amount + ' ' + name(id) +
-    ' shards</p>').join('') + (egg !== null ? '<p>+' + tiers[egg] + ' egg</p>' : ''));
+function showChest({ gold, seals, rewards, egg }, animate = false) {
+  animate = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cards = Object.entries(rewards).map(([id, reward]) => {
+    const unit = units[id];
+    const tier = tiers[unit[1]];
+    return '<button class="portrait-card reward-card ' + tier + '" data-act="reward-details" data-id="' + id +
+      '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded">' + img(unit[5]) +
+      '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
+      'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
+      '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
+  }).join('');
+  openDialog('<section class="chest-reveal"><h2>Victory chest</h2><div class="reward-cards">' +
+    cards + '</div><p>+' + gold + ' gold · +' + seals + ' recruitment seals' +
+    (egg !== null ? ' · +' + tiers[egg] + ' egg' : '') + '</p></section>');
+  const startTime = performance.now();
+  for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
+    const { amount, before, goal } = rewards[card.dataset.id];
+    const meter = card.querySelector('.reward-meter');
+    const label = card.querySelector('.reward-total');
+    const update = progress => {
+      const collected = before + Math.floor(amount * progress);
+      meter.style.setProperty('--fill', (goal ? Math.min(collected / goal, 1) * 100 : 100) + '%');
+      meter.classList.toggle('reward-ready', goal !== null && collected >= goal);
+      label.textContent = goal === null ? 'Max level' : shardLabel(collected) + ' / ' + shardLabel(goal);
+      meter.setAttribute('aria-valuenow', goal ? Math.min(collected, goal) : 1);
+      meter.setAttribute('aria-valuetext', label.textContent);
+    };
+    if (!animate) {
+      update(1);
+      continue;
+    }
+    card.style.setProperty('--reveal-delay', index * 150 + 'ms');
+    card.classList.add('reward-revealing');
+    update(0);
+    const tick = now => {
+      if (!dialog.open || !card.isConnected) return;
+      const progress = Math.min(1, Math.max(0, (now - startTime - 250 - index * 150) / 800));
+      update(progress);
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 }
 function recruit(payment) {
   if (payment === 'gold') {
@@ -783,6 +823,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'reward': if (battle?.reward) showChest(battle.reward); break;
+    case 'reward-details': details(id, null, true); break;
     case 'recruit': recruit(id); break;
     case 'fight': void findMatch(); break;
     case 'leave-battle': navigate(battle.mode); break;
@@ -800,7 +841,7 @@ document.addEventListener('click', event => {
       entry.level++;
       persist();
       render();
-      details(id);
+      details(id, null, button.hasAttribute('data-from-reward'));
       break;
     }
     case 'incubate':
