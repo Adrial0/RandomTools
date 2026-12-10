@@ -175,7 +175,7 @@ function stats(id, level) {
   };
 }
 const rosterScore = (id, level) => (units[id][1] + 1) * 100 + level;
-const shardCost = level => level ? 5 * 2 ** (level - 1) : 12;
+const shardCost = level => 5 * 2 ** level;
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
 const maxLevel = 75;
