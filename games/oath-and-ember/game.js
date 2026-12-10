@@ -375,7 +375,6 @@ const triggerHelp = {
   'Start of turn': 'Triggers before this side starts attacking.',
   'Enemy death': 'Triggers when any enemy adventurer is defeated, regardless of who lands the final hit.',
   'Ally block triggered': 'Triggers when another allied adventurer uses Block to reduce incoming damage.',
-  'On deploy': 'Triggers when this adventurer is placed on the board.',
   Passive: 'Works whenever its condition is met.',
   'When attacked': 'Triggers when an enemy attacks this adventurer.',
   'First attack': 'Triggers the first time this adventurer attacks after being deployed.',
@@ -397,12 +396,12 @@ function infoAbility(id, level, preview = false) {
   const stacking = description.match(/ Once per (side|row) for this adventurer\.$/);
   const effect = units[id][6];
   const triggerTag = '<button class="term-link" data-act="keyword" data-id="' + trigger + '">' + trigger + '</button>';
+  const heading = preview ? '<span>Upgrade at level ' + level + '</span>' : trigger === 'On deploy' ? '' : triggerTag;
   const descriptionTag = Object.hasOwn(keywordHelp, effect) ? '<button class="term-link term-keyword" data-act="keyword" data-id="' +
     effect + '">' + description + '</button>' : (stacking ? description.slice(0, stacking.index) : description);
   return '<article class="info-ability' + (preview ? ' info-ability-preview' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
-    abilityIcons[unit[6]] + '</span><div><div class="info-ability-heading">' +
-    (preview ? '<span>Upgrade at level ' + level + '</span>' : triggerTag) +
-    '</div><p>' + descriptionTag +
+    abilityIcons[unit[6]] + '</span><div>' +
+    (heading ? '<div class="info-ability-heading">' + heading + '</div>' : '') + '<p>' + descriptionTag +
     '</p>' + (stacking && !preview ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') + '</div></article>';
 }
 function infoStat(label, icon, value, next = null) {
