@@ -175,6 +175,10 @@ function stats(id, level) {
   };
 }
 const rosterScore = (id, level) => (units[id][1] + 1) * 100 + level;
+function compareRosterScore(first, second) {
+  return rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
+    name(first).localeCompare(name(second));
+}
 const shardCost = level => 5 * 2 ** level;
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
@@ -731,16 +735,13 @@ function collectionScreen() {
   };
   const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
     (!rosterSubgroup || units[id][9] === rosterSubgroup) && (!rosterRarity || tiers[units[id][1]] === rosterRarity))
-    .sort((first, second) => {
-      const firstLevel = save.collection[first].level;
-      const secondLevel = save.collection[second].level;
-      return rosterScore(second, secondLevel) - rosterScore(first, firstLevel) ||
-        name(first).localeCompare(name(second));
-    });
+    .sort(compareRosterScore);
   const owned = visible.filter(id => save.collection[id].level > 0);
   const locked = visible.filter(id => !save.collection[id].level);
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
-    '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
+    '<div class="row"><h2>Party <small>8/8</small></h2><div class="party-tools">' +
+    '<small>Drag an unlocked adventurer onto a party slot.</small><button class="best-party" data-act="best-party" ' +
+    'title="Assign your eight highest-scoring adventurers"><span aria-hidden="true">✦</span> Best</button></div></div>' +
     '<div class="party-cards roster-strip" role="region" aria-label="Party cards" tabindex="0">' +
     save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
@@ -1117,6 +1118,17 @@ function replacePartyMember(id, slot) {
   persist();
   render();
 }
+function assignBestParty() {
+  if (page !== 'Guild Hall' || battle) return;
+  const best = Object.keys(units).filter(id => save.collection[id].level > 0)
+    .sort(compareRosterScore).slice(0, partySize);
+  if (best.length !== partySize) return;
+  save.team = best;
+  persist();
+  render();
+  app.querySelector('.party-cards').scrollLeft = 0;
+  app.querySelector('[data-act="best-party"]').focus({ preventScroll: true });
+}
 document.addEventListener('pointerup', event => endDrag(event, true));
 document.addEventListener('pointercancel', event => endDrag(event, false));
 app.addEventListener('wheel', event => {
@@ -1156,6 +1168,7 @@ document.addEventListener('click', event => {
     case 'stage': start(number); break;
     case 'zone': if (zoneUnlocked(number)) navigate('Campaign', number); break;
     case 'world-map': navigate('Campaign'); break;
+    case 'best-party': assignBestParty(); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
