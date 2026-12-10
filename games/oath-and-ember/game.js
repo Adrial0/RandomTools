@@ -173,7 +173,10 @@ const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key +
 const detailPortrait = (key, mirrored = true) => img(key).replace('<img ',
   '<img class="detail-art' + (mirrored ? ' adventurer-art' : '') + '" ');
 const name = id => units[id][0];
-const rank = level => 1 + Math.floor(level / 5);
+function abilityPower(id, level) {
+  const rank = 1 + Math.floor(level / 5);
+  return units[id][1] === tiers.length - 1 ? rank * 2 + 1 : rank;
+}
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 function stats(id, level) {
   const [, rarity, , hp, attack] = units[id];
@@ -183,7 +186,11 @@ function stats(id, level) {
     atk: Math.round((attack + Math.floor((level - 1) / 2)) * scale),
   };
 }
-const rosterScore = (id, level) => (units[id][1] + 1) * 1000 + level * 10;
+const rarityPower = [[100, 10], [120, 15], [150, 20], [200, 25], [300, 35]];
+function rosterScore(id, level) {
+  const [base, perLevel] = rarityPower[units[id][1]];
+  return base + Math.max(0, level - 1) * perLevel;
+}
 function compareRosterScore(first, second) {
   return rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
     name(first).localeCompare(name(second));
@@ -195,7 +202,7 @@ const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
 const maxLevel = 75;
 const abilityText = (id, level) => {
-  const power = rank(level);
+  const power = abilityPower(id, level);
   const tag = units[id][10];
   const damageBonus = tag ? ' ' + tag + ' enemies take ' + power + ' extra damage.' : '';
   return {
@@ -378,7 +385,7 @@ async function showAbility(kind, id, source, targets) {
 }
 async function deathAbility(side, left, index, fallen) {
   if (!fallen || units[fallen.id][6] !== 'death') return;
-  const healed = Math.min(side.maxHealth - side.health, rank(fallen.level) + 2);
+  const healed = Math.min(side.maxHealth - side.health, abilityPower(fallen.id, fallen.level) + 2);
   if (!healed) return;
   side.health += healed;
   await showAbility('heal', fallen.id, mark(left, index), [mark(left, null, '+' + healed + ' HP')]);
@@ -406,7 +413,7 @@ async function deploy(side, enemy, slot, index, left) {
   if (unit[6] === 'deploy') {
     const target = enemyIndex(enemy, rowOf(index), left);
     if (target !== undefined) {
-      const power = rank(level);
+      const power = abilityPower(id, level);
       const bonus = hasTag(enemy.grid[target].id, unit[10]) ? power : 0;
       await abilityDamage('spell', id, mark(left, index), enemy, !left, target, power + 1 + bonus);
     }
@@ -417,7 +424,7 @@ async function deploy(side, enemy, slot, index, left) {
       const opponent = enemy.grid[target];
       if (!opponent || !hasTag(opponent.id, unit[10])) continue;
       const weakened = opponent.weakened ?? 0;
-      const reduction = Math.min(rank(level), Math.max(0, opponent.attack - weakened - 1));
+      const reduction = Math.min(abilityPower(id, level), Math.max(0, opponent.attack - weakened - 1));
       if (!reduction) continue;
       opponent.weakened = weakened + reduction;
       targets.push(mark(!left, target, '−' + reduction + ' ATK'));
@@ -446,7 +453,7 @@ async function attackPhase(side, defender, left) {
     for (const allyIndex of rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
-      const power = rank(unit.level);
+      const power = abilityPower(unit.id, unit.level);
       const bonus = hasTag(ally.id, units[unit.id][10]) ? power : 0;
       if (ability === 'heal') {
         const healed = Math.min(ally.maxHp - ally.hp, power + 1 + bonus);
@@ -475,13 +482,13 @@ async function attackPhase(side, defender, left) {
     const ability = units[unit.id][6];
     const source = mark(left, index);
     if (target && ability === 'bane' && hasTag(target.id, units[unit.id][10])) {
-      const bonus = rank(unit.level) + 1;
+      const bonus = abilityPower(unit.id, unit.level) + 1;
       damage += bonus;
       await showAbility('spell', unit.id, source, [mark(!left, hit, '+' + bonus + ' DMG')]);
     }
     const defense = target && units[target.id][6];
     if (defense === 'armor') {
-      const blocked = Math.min(damage - 1, rank(target.level));
+      const blocked = Math.min(damage - 1, abilityPower(target.id, target.level));
       if (blocked > 0) {
         damage -= blocked;
         const armor = mark(!left, hit, '−' + blocked + ' DMG');
@@ -500,14 +507,15 @@ async function attackPhase(side, defender, left) {
     await deathAbility(defender, !left, hit, fallen);
     const behind = hit + (left ? 1 : -1);
     if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
-      await abilityDamage('pierce', unit.id, source, defender, !left, behind, rank(unit.level));
+      await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level));
     }
     if (fallen && ability === 'kill') {
-      unit.attack += rank(unit.level);
-      await showAbility('buff', unit.id, source, [mark(left, index, '+' + rank(unit.level) + ' ATK')]);
+      const bonus = abilityPower(unit.id, unit.level);
+      unit.attack += bonus;
+      await showAbility('buff', unit.id, source, [mark(left, index, '+' + bonus + ' ATK')]);
     }
     if (defense === 'thorns') {
-      await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, rank(target.level));
+      await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level));
     }
   }
   for (const unit of side.grid) {
