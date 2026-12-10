@@ -63,6 +63,9 @@ const hireOdds = [72, 21, 5.5, 1.3, .2];
 const chestOdds = [74, 19, 6, 1];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
 const legendaryChestChance = .02;
+const eggDropThresholds = [.05, .07, .077, .0795, .08];
+const arenaChestSeconds = 10 * 60;
+const visibleArenaChestSlots = 4;
 function completeParty(ids, collection) {
   return [...new Set([...ids.filter(id => Object.hasOwn(units, id) && collection[id]?.level > 0), ...starters])]
     .slice(0, partySize);
@@ -71,17 +74,22 @@ const initial = {
   gold: 150, seals: 2, maxStage: 0, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
   pets: [], activePet: null, hatch: null, team: starters.slice(),
   collection: Object.fromEntries(Object.keys(units).map(id => [id, { level: Number(starters.includes(id)), shards: 0 }])),
-  chests: [],
+  chests: [], arenaChests: [], arenaChestClaims: [],
 };
-let save = structuredClone(initial);
-try {
-  const stored = localStorage.getItem(saveKey);
-  if (stored) {
-    save = JSON.parse(stored);
-    save.collection = { ...initial.collection, ...save.collection };
-    save.team = completeParty(Array.isArray(save.team) ? save.team : [], save.collection);
+function readSave(fallback) {
+  try {
+    const raw = localStorage.getItem(saveKey);
+    if (!raw) return fallback;
+    const stored = JSON.parse(raw);
+    const loaded = { ...structuredClone(initial), ...stored };
+    loaded.collection = { ...initial.collection, ...loaded.collection };
+    loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
+    return loaded;
+  } catch {
+    return fallback;
   }
-} catch {}
+}
+let save = readSave(structuredClone(initial));
 function persist() {
   try { localStorage.setItem(saveKey, JSON.stringify(save)); }
   catch { say('Progress could not be saved on this device.'); }
@@ -97,6 +105,7 @@ let arenaOpponent = null;
 let arenaClient;
 let arenaPending = false;
 let arenaRating = null;
+let revealedArenaChest = null;
 let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
@@ -591,6 +600,7 @@ function victoryScreen() {
   const arena = battle.mode === 'Arena';
   return '<section class="victory-screen"><h1>Victory</h1>' +
     (battle.arenaReport ? '<p>' + battle.arenaReport + '</p>' : '') +
+    (battle.arenaReward ? '<p>A chest is unlocking in the Arena.</p>' : '') +
     '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : 'Campaign') +
     '</button><button class="primary" data-act="next-battle">Next battle</button></div></section>';
 }
@@ -648,7 +658,8 @@ function grantChest(chest) {
     entry.shards += amount;
   }
   const roll = Math.random();
-  const egg = roll < .15 ? 0 : roll < .24 ? 1 : roll < .29 ? 2 : roll < .32 ? 3 : roll < .33 ? 4 : null;
+  const tier = eggDropThresholds.findIndex(threshold => roll < threshold);
+  const egg = tier >= 0 ? tier : null;
   if (egg !== null) save.eggs[egg]++;
   save.gold += gold;
   const seals = chest.arena ? 2 : 1;
@@ -753,12 +764,68 @@ function hatchScreen() {
     '">' + (save.activePet === selectedPet ? 'Unequip' : 'Equip') + '</button></div></div>' :
     '<p>Hatch your first egg to meet a companion.</p>') + '</section></div>';
 }
+const chestRemaining = (chest, now = Date.now()) => Math.max(0, Math.ceil((chest.ready - now) / 1000));
+function arenaChestSlots() {
+  const now = Date.now();
+  const slots = save.arenaChests.slice(0, visibleArenaChestSlots).map(chest => {
+    const remaining = chestRemaining(chest, now);
+    return '<button class="arena-chest-slot' + (remaining ? ' waiting' : ' ready') + '" data-act="arena-chest" data-id="' +
+      chest.id + '" data-ready="' + chest.ready + '"' + (remaining ? ' disabled' : '') + '>' +
+      '<img src="victory-chest.webp" alt=""><strong>Arena chest</strong><span>' +
+      (remaining ? hatchTime(remaining) : 'Open chest') + '</span></button>';
+  });
+  return slots.concat('<div class="arena-chest-slot empty"><span aria-hidden="true">◇</span><small>Empty slot</small></div>'
+    .repeat(visibleArenaChestSlots - slots.length)).join('');
+}
 function arenaScreen() {
-  return '<div class="heading"><div><div class="eyebrow">Online beta</div><h1>Arena</h1></div></div>' +
-    '<section class="panel"><h2>' + (arenaRating === null ? 'Rated matchmaking' : 'Rating ' + arenaRating) +
-    '</h2><p>Fight a player near your rating. Entering matchmaking also makes your current party available as a defense.</p>' +
-    '<button class="primary" data-act="fight"' + (arenaPending ? ' disabled' : '') + '>' +
-    (arenaPending ? 'Finding an opponent…' : 'Fight') + '</button></section>';
+  const queued = Math.max(0, save.arenaChests.length - visibleArenaChestSlots);
+  return '<section class="arena-screen"><div class="arena-matchmaking"><h1>Arena</h1>' +
+    '<div class="arena-rating"><span>' + (arenaRating === null ? 'Rated matchmaking' : 'Rating') + '</span>' +
+    (arenaRating === null ? '' : '<strong>' + arenaRating + '</strong>') + '</div>' +
+    '<p>Challenge a player near your rating.</p><button class="primary" data-act="fight"' + (arenaPending ? ' disabled' : '') + '>' +
+    (arenaPending ? 'Finding an opponent…' : 'Fight') + '</button></div>' +
+    '<section class="arena-chests"><div class="row"><h2>Arena chests</h2><small>' +
+    (queued ? queued + ' more in your queue' : 'Wins unlock chests in ' + arenaChestSeconds / 60 + ' minutes') +
+    '</small></div><div class="arena-slots">' + arenaChestSlots() + '</div></section></section>';
+}
+function updateArenaChestTimers() {
+  const now = Date.now();
+  for (const button of app.querySelectorAll('.arena-chest-slot.waiting')) {
+    const remaining = chestRemaining({ ready: Number(button.dataset.ready) }, now);
+    if (remaining) {
+      button.lastElementChild.textContent = hatchTime(remaining);
+    } else {
+      button.lastElementChild.textContent = 'Open chest';
+      button.classList.replace('waiting', 'ready');
+      button.disabled = false;
+    }
+  }
+}
+function withArenaSave(action) {
+  const update = () => {
+    save = readSave(save);
+    return action();
+  };
+  return navigator.locks ? navigator.locks.request(saveKey + '-arena', update) : Promise.resolve(update());
+}
+async function claimArenaChest(id) {
+  if (page !== 'Arena' || battle) return;
+  const reward = await withArenaSave(() => {
+    if (page !== 'Arena' || battle) return null;
+    const index = save.arenaChests.findIndex(chest => chest.id === id);
+    if (index < 0 || chestRemaining(save.arenaChests[index])) return null;
+    save.arenaChests.splice(index, 1);
+    save.arenaChestClaims.push(id);
+    const gained = grantChest({ stage: 0, arena: true });
+    persist();
+    return gained;
+  });
+  if (page !== 'Arena' || battle) return;
+  render();
+  if (reward) {
+    revealedArenaChest = reward;
+    showChest(reward, true);
+  }
 }
 async function arenaRpc(name, parameters) {
   if (!arenaClient) {
@@ -816,10 +883,14 @@ async function finishArena(completed) {
     arenaRating = report.rating;
     completed.arenaReport = 'Rating ' + report.rating + ' (' + (report.change >= 0 ? '+' : '') + report.change + ')';
     if (completed.result === 'victory') {
-      completed.arenaReward = true;
-      save.arenaWins++;
-      completed.reward = grantChest({ stage: 0, arena: true });
-      persist();
+      completed.arenaReward = await withArenaSave(() => {
+        const id = completed.match;
+        if (save.arenaChestClaims.includes(id) || save.arenaChests.some(chest => chest.id === id)) return false;
+        save.arenaWins++;
+        save.arenaChests.push({ id, ready: Date.now() + arenaChestSeconds * 1000 });
+        persist();
+        return true;
+      });
     }
   } catch (error) {
     completed.arenaReport = 'Arena result could not be recorded.';
@@ -848,6 +919,7 @@ function navigate(to) {
   if (battle?.mode === 'Campaign') chapterPage = Math.floor(save.maxStage / chapters.length);
   battle = null;
   page = to;
+  if (to === 'Arena') save = readSave(save);
   render();
 }
 async function resignBattle() {
@@ -955,8 +1027,13 @@ document.addEventListener('click', event => {
       if (deployed) details(deployed.id, deployed);
       break;
     }
-    case 'reward': if (battle?.reward) showChest(battle.reward); break;
+    case 'reward': {
+      const reward = battle?.reward ?? (page === 'Arena' && !battle ? revealedArenaChest : null);
+      if (reward) showChest(reward);
+      break;
+    }
     case 'reward-details': details(id, null, true); break;
+    case 'arena-chest': void claimArenaChest(id); break;
     case 'recruit': recruit(id); break;
     case 'fight': void findMatch(); break;
     case 'leave-battle': navigate(battle.mode); break;
@@ -1030,12 +1107,18 @@ document.addEventListener('change', event => {
   document.querySelector('#pet-picker').focus();
 });
 setInterval(() => {
+  if (page === 'Arena' && !battle) updateArenaChestTimers();
   const status = document.querySelector('#hatch-status');
   if (status && save.hatch) {
     const update = hatchStatus();
     if (status.innerHTML !== update) status.innerHTML = update;
   }
 }, 500);
+window.addEventListener('storage', event => {
+  if (event.key !== saveKey || page !== 'Arena' || battle) return;
+  save = readSave(save);
+  render();
+});
 if (save.chests?.length) {
   for (const chest of save.chests) grantChest(chest);
   save.chests = [];

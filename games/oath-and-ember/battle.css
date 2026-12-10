@@ -3,6 +3,24 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .victory-screen{display:grid;align-content:center;justify-items:center;gap:clamp(9px,3dvh,30px);height:100%;text-align:center;background:radial-gradient(ellipse at 50% 45%,#395238,#16291f 48%,transparent 78%)}
 .victory-screen h1{font-size:clamp(34px,10dvh,88px);color:var(--gold);text-shadow:0 5px 17px #08110c}
 .victory-screen .row{justify-content:center}
+.arena-screen{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:0;padding:clamp(5px,2vw,20px);gap:6px;border:1px solid #637472;border-radius:12px;background:linear-gradient(#1523267d,#18241ecc),url('../guildmaster_dungeons/images/backgrounds/ironpeak-mountains.png') center/cover;text-align:center}
+.arena-matchmaking{display:grid;align-content:center;justify-items:center;gap:clamp(3px,1.15dvh,11px)}
+.arena-matchmaking h1,.arena-matchmaking p,.arena-chests h2{margin:0}
+.arena-matchmaking p{color:#d7ded4}
+.arena-rating{display:grid;place-content:center;gap:2px;width:clamp(95px,22dvh,165px);max-height:27dvh;aspect-ratio:1.3;border:1px solid #e1c188;border-radius:43% 43% 48% 48%;background:radial-gradient(#485c47,#1c2d28);box-shadow:0 0 0 4px #1528209c,0 4px 20px #080f0aa6;color:var(--gold);font:700 clamp(11px,2.4dvh,21px) Cinzel,Georgia,serif}
+.arena-rating strong{color:#fff2d4;font-size:clamp(20px,5.5dvh,41px)}
+.arena-matchmaking button{min-width:min(100%,165px)}
+.arena-chests{background:#101e1cd9;border:1px solid #a4b39457;border-radius:8px;padding:clamp(4px,1.5dvh,13px);display:grid;gap:5px}
+.arena-chests .row{gap:3px}
+.arena-chests h2{font-size:clamp(13px,2.6dvh,22px)}
+.arena-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(3px,1vw,10px)}
+.arena-chest-slot{display:grid;place-items:center;min-width:0;min-height:clamp(54px,15dvh,120px);padding:3px;gap:1px;border-radius:7px;background:#132724c9;font-size:clamp(9px,1.65dvh,14px);line-height:1.15}
+.arena-chest-slot img{width:clamp(32px,7.2dvh,71px);height:clamp(22px,8dvh,65px);object-fit:contain;filter:drop-shadow(0 3px 4px #0008)}
+.arena-chest-slot.waiting{opacity:1;border-color:#657f76;color:#d9e8df}
+.arena-chest-slot.waiting img{filter:brightness(.75) drop-shadow(0 3px 4px #0008)}
+.arena-chest-slot.ready{border-color:#deb875;background:radial-gradient(ellipse at 50% 15%,#725a2f,#382b1a 80%);color:#ffe2a3}
+.arena-chest-slot.empty{align-content:center;gap:3px;border:1px dashed #65796a;color:#92ad9f}
+.arena-chest-slot.empty span{font-size:clamp(16px,4.4dvh,35px);line-height:1}
 .identity-tags{display:flex;flex-wrap:wrap;gap:5px}
 .identity-tags span{border:1px solid var(--identity-color,#526651);border-radius:4px;padding:1px 6px;color:var(--identity-color,var(--text));font-size:12px}
 .faction-Order{--identity-color:#a8cffc}
