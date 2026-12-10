@@ -3,6 +3,11 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .victory-screen{display:grid;align-content:center;justify-items:center;gap:clamp(9px,3dvh,30px);height:100%;text-align:center;background:radial-gradient(ellipse at 50% 45%,#395238,#16291f 48%,transparent 78%)}
 .victory-screen h1{font-size:clamp(34px,10dvh,88px);color:var(--gold);text-shadow:0 5px 17px #08110c}
 .victory-screen .row{justify-content:center}
+.victory-emblem{display:grid;place-items:center;width:clamp(36px,11dvh,96px);aspect-ratio:1;clip-path:polygon(50% 0,91% 23%,91% 68%,50% 100%,9% 68%,9% 23%);background:radial-gradient(ellipse,#98763b,#42371e 56%,#a28548 59%,#eac77a);color:#fff0ba;text-shadow:0 2px 6px #493111;font-size:clamp(22px,6dvh,54px)}
+.victory-screen h1,.victory-screen .victory-emblem{animation:victory-reveal 360ms ease-out both}
+.victory-screen .victory-actions,.victory-screen p{animation:victory-reveal 290ms 100ms ease-out both}
+@keyframes victory-reveal{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.victory-screen>*{animation:none!important}}
 .arena-screen{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:0;padding:clamp(5px,2vw,20px);gap:6px;border:1px solid #637472;border-radius:12px;background:linear-gradient(#1523267d,#18241ecc),url('../guildmaster_dungeons/images/backgrounds/ironpeak-mountains.png') center/cover;text-align:center}
 .arena-matchmaking{display:grid;align-content:center;justify-items:center;gap:clamp(3px,1.15dvh,11px)}
 .arena-matchmaking h1,.arena-matchmaking p,.arena-chests h2{margin:0}

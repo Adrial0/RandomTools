@@ -784,11 +784,20 @@ async function playRound(index, slot = battle?.selected) {
     } else battle.line = battle.left.grid.every(Boolean) ? 'Board full. Deploy over an ally to replace them.' :
       'Drag a card to deploy · Click a card for details';
   }
+  const victory = battle.result === 'victory';
+  const arenaResult = battle.result && battle.match ? finishArena(battle) : null;
+  if (victory) await Promise.all([arenaResult, delay(380)]);
+  else if (arenaResult) await arenaResult;
   battle.effect = null;
-  if (battle.result && battle.match) await finishArena(battle);
+  battle.revealingVictory = Boolean(battle.reward);
   battle.busy = false;
   render();
-  if (battle.reward) showChest(battle.reward, true);
+  if (battle.revealingVictory) {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await delay(450);
+    battle.revealingVictory = false;
+    app.querySelector('.victory-actions')?.removeAttribute('inert');
+    showChest(battle.reward, true);
+  }
 }
 
 function hero(side, left, title, portrait) {
@@ -947,10 +956,11 @@ function battleScreen() {
 function victoryScreen() {
   const arena = battle.mode === 'Arena';
   const next = arena || stageUnlocked(battle.stage + 1);
-  return '<section class="victory-screen"><h1>Victory</h1>' +
+  return '<section class="victory-screen"><span class="victory-emblem" aria-hidden="true">✦</span><h1>Victory</h1>' +
     (battle.arenaReport ? '<p>' + battle.arenaReport + '</p>' : '') +
     (battle.arenaReward ? '<p>A chest is unlocking in the Arena.</p>' : '') +
-    '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : next ? 'zone' : 'Campaign') +
+    '<div class="row victory-actions"' + (battle.revealingVictory ? ' inert' : '') +
+    '><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : next ? 'zone' : 'Campaign') +
     '</button>' + (next ? '<button class="primary" data-act="next-battle">Next battle</button>' : '') + '</div></section>';
 }
 function openHeroInfo() {
