@@ -3,38 +3,38 @@
 const art = '../guildmaster_dungeons/images/';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const units = {
-  guard: ['Warrior', 0, 'melee', 12, 3, 'classes/warrior', 'armor', 'Ironclad', 'Order', 'Soldiers'],
-  bow: ['Archer', 0, 'ranged', 6, 4, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild', 'Scouts'],
-  rogue: ['Rogue', 1, 'melee', 7, 6, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos', 'Raiders'],
-  priest: ['Priest', 1, 'ranged', 7, 2, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Clergy', 'Order'],
-  mage: ['Fire Mage', 2, 'ranged', 6, 5, 'classes/mage', 'deploy', 'Cinderfall', 'Order', 'Mages'],
-  thorn: ['Knight', 2, 'melee', 10, 4, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
-  elder: ['Necromancer', 3, 'ranged', 8, 4, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
-  chief: ['Warlord', 4, 'melee', 13, 6, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos', 'board'],
-  frost: ['Frost Witch', 3, 'ranged', 8, 5, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages', 'Chaos'],
-  healer: ['Grand Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
-  hunt: ['Beastmaster', 1, 'ranged', 8, 3, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
-  blade: ['Duelist', 2, 'melee', 8, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
-  viper: ['Assassin', 2, 'melee', 7, 7, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders', 'Soldiers'],
-  pyre: ['Pyromancer', 3, 'ranged', 7, 6, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt', 'Chaos', 'Mages'],
-  storm: ['Stormcaller', 4, 'ranged', 10, 5, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
-  sentinel: ['Warden', 1, 'melee', 13, 2, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
-  saint: ['Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
+  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'armor', 'Ironclad', 'Order', 'Soldiers'],
+  bow: ['Archer', 0, 'ranged', 2, 7, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild', 'Scouts'],
+  rogue: ['Rogue', 1, 'melee', 9, 5, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos', 'Raiders'],
+  priest: ['Priest', 1, 'ranged', 7, 4, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Clergy', 'Order'],
+  mage: ['Fire Mage', 2, 'ranged', 6, 6, 'classes/mage', 'deploy', 'Cinderfall', 'Order', 'Mages'],
+  thorn: ['Knight', 2, 'melee', 12, 5, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
+  elder: ['Necromancer', 3, 'ranged', 8, 6, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
+  chief: ['Warlord', 4, 'melee', 14, 7, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos', 'board'],
+  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages', 'Chaos'],
+  healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
+  hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
+  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
+  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders', 'Soldiers'],
+  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt', 'Chaos', 'Mages'],
+  storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
+  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
+  saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
   sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
-  raider: ['Raider', 1, 'melee', 8, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
-  beacon: ['Battle Priest', 2, 'melee', 11, 3, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
-  apprentice: ['Apprentice', 0, 'ranged', 6, 3, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages', 'Undead'],
-  pilgrim: ['Pilgrim', 0, 'melee', 9, 2, 'roster/pilgrim', 'heal', 'Blessing', 'Order', 'Clergy', 'Clergy'],
-  crusader: ['Crusader', 2, 'melee', 10, 5, 'roster/crusader', 'bane', 'Smite', 'Order', 'Soldiers', 'Undead'],
-  paladin: ['High Paladin', 4, 'melee', 13, 5, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
-  hunter: ['Hunter', 0, 'ranged', 6, 4, 'roster/hunter', 'bane', 'Ambush', 'Wild', 'Scouts', 'Raiders'],
-  gnome: ['Gnome', 1, 'ranged', 7, 3, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids', 'Mages'],
-  harpy: ['Harpy', 2, 'ranged', 8, 4, 'roster/harpy', 'pierce', 'Gale', 'Wild', 'Beasts'],
-  stagking: ['Stag King', 4, 'melee', 14, 4, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
-  bandit: ['Bandit', 0, 'melee', 7, 4, 'roster/bandit', 'weaken', 'Feint', 'Chaos', 'Raiders', 'Soldiers'],
+  raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
+  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
+  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages', 'Undead'],
+  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'heal', 'Blessing', 'Order', 'Clergy', 'Clergy'],
+  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'bane', 'Smite', 'Order', 'Soldiers', 'Undead'],
+  paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
+  hunter: ['Hunter', 0, 'ranged', 5, 5, 'roster/hunter', 'bane', 'Ambush', 'Wild', 'Scouts', 'Raiders'],
+  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids', 'Mages'],
+  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'pierce', 'Gale', 'Wild', 'Beasts'],
+  stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
+  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'weaken', 'Feint', 'Chaos', 'Raiders', 'Soldiers'],
   berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
-  minotaur: ['Minotaur', 3, 'melee', 11, 5, 'roster/minotaur', 'bane', 'Charge', 'Chaos', 'Beasts', 'Order'],
-  lich: ['Lich King', 4, 'ranged', 10, 5, 'roster/lich', 'buff', 'Raise the Banner', 'Chaos', 'Undead', 'Undead'],
+  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'bane', 'Charge', 'Chaos', 'Beasts', 'Order'],
+  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'buff', 'Raise the Banner', 'Chaos', 'Undead', 'Undead'],
 };
 const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
 const factions = ['Order', 'Wild', 'Chaos'];
@@ -88,6 +88,7 @@ const legendaryChestChance = .02;
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestSeconds = 10 * 60;
 const visibleArenaChestSlots = 4;
+const battlePassMilestones = [[5, 3], [15, 5], [30, 8], [60, 15]];
 function completeParty(ids, collection) {
   const owned = Object.keys(units).filter(id => collection[id]?.level > 0);
   const roster = [...ids, ...starters, ...owned].filter(id => owned.includes(id));
@@ -95,7 +96,8 @@ function completeParty(ids, collection) {
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
-  gold: 150, seals: 2, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
+  gold: 150, gems: 0, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
+  gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
   pets: [], activePet: null, hatch: null, team: starters.slice(),
   collection: { ...lockedCollection, ...Object.fromEntries(starters.map(id => [id, { level: 1, shards: 0 }])) },
@@ -113,8 +115,9 @@ function readSave(fallback) {
   try {
     const raw = localStorage.getItem(saveKey);
     if (!raw) return fallback;
-    const { maxStage, ...stored } = JSON.parse(raw);
+    const { maxStage, seals, ...stored } = JSON.parse(raw);
     const loaded = { ...structuredClone(initial), ...stored };
+    if (stored.gems === undefined && Number.isFinite(seals)) loaded.gems = Math.max(0, seals);
     if (!Array.isArray(stored.campaignProgress)) {
       const oldWins = Math.max(0, Math.floor(Number(maxStage) || 0));
       loaded.campaignProgress = zones.map((_, index) => Number(oldWins > index));
@@ -133,6 +136,54 @@ let save = readSave(structuredClone(initial));
 function persist() {
   try { localStorage.setItem(saveKey, JSON.stringify(save)); }
   catch { say('Progress could not be saved on this device.'); }
+}
+function dailyGemQuest() {
+  const date = new Date().toLocaleDateString('sv-SE');
+  return save.dailyGemQuest.date === date ? save.dailyGemQuest : { date, wins: 0, claimed: false };
+}
+function recordBattleWin() {
+  save.wins++;
+  const daily = dailyGemQuest();
+  daily.wins++;
+  save.dailyGemQuest = daily;
+}
+function gemRewardOptions() {
+  const daily = dailyGemQuest();
+  const cleared = save.campaignProgress.reduce((total, progress) => total + progress, 0);
+  const quests = [
+    { id: 'campaign-quest', title: 'Clear 3 campaign levels', progress: cleared, goal: 3, gems: 4 },
+    { id: 'arena-quest', title: 'Win an Arena match', progress: save.arenaWins, goal: 1, gems: 3 },
+    { id: 'daily', title: 'Daily quest · Win 3 battles', progress: daily.wins, goal: 3, gems: 2 },
+  ];
+  const milestone = battlePassMilestones.find(([wins]) => !save.gemClaims.includes('pass-' + wins));
+  if (milestone) {
+    const [goal, gems] = milestone;
+    quests.push({ id: 'pass-' + goal, title: 'Free Battle Pass', progress: save.wins, goal, gems });
+  }
+  return quests.map(quest => ({
+    ...quest, claimed: quest.id === 'daily' ? daily.claimed : save.gemClaims.includes(quest.id),
+  }));
+}
+function openGemRewards() {
+  const cards = gemRewardOptions().map(quest => '<div class="gem-quest"><div><strong>' + quest.title +
+    '</strong><small>' + Math.min(quest.progress, quest.goal) + ' / ' + quest.goal + '</small></div>' +
+    (quest.claimed ? '<small>Claimed</small>' : '<button data-act="claim-gems" data-id="' + quest.id + '"' +
+      (quest.progress < quest.goal ? ' disabled' : '') + '>Claim ◆ ' + quest.gems + '</button>') + '</div>').join('');
+  openDialog('<h2>Gem rewards</h2><div class="gem-quests">' + cards + '</div>');
+}
+async function claimGemReward(id) {
+  if (!dialog.querySelector('.gem-quests')) return;
+  const claimed = await withRewardSave(() => {
+    const quest = gemRewardOptions().find(option => option.id === id);
+    if (!quest || quest.claimed || quest.progress < quest.goal) return false;
+    if (id === 'daily') save.dailyGemQuest = { ...dailyGemQuest(), claimed: true };
+    else save.gemClaims.push(id);
+    save.gems += quest.gems;
+    persist();
+    return true;
+  });
+  if (claimed) render();
+  if (dialog.open && dialog.querySelector('.gem-quests')) openGemRewards();
 }
 
 const app = document.querySelector('#app');
@@ -186,11 +237,14 @@ function supportEffect(id, level) {
 }
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 function stats(id, level) {
-  const [, rarity, , hp, attack] = units[id];
+  const [, rarity, reach, hp, attack] = units[id];
   const scale = rarityStrength[rarity];
+  const levels = level - 1;
+  const ranged = reach === 'ranged';
+  const fragile = ranged && attack > hp * 1.5;
   return {
-    hp: Math.round((hp + level - 1) * scale),
-    atk: Math.round((attack + Math.floor((level - 1) / 2)) * scale),
+    hp: Math.round((hp + (fragile ? Math.floor(levels / 2) : levels)) * scale),
+    atk: Math.round((attack + (ranged ? levels : Math.floor(levels / 2))) * scale),
   };
 }
 const rarityPower = [[100, 10], [120, 15], [150, 20], [200, 25], [300, 35]];
@@ -364,13 +418,11 @@ function enemyIndex(defender, row, attackingLeft) {
 function endCheck() {
   if (battle.left.health > 0 && battle.right.health > 0) return false;
   battle.result = battle.left.health <= 0 ? 'defeat' : 'victory';
-  if (battle.result === 'victory') {
-    save.wins++;
-    if (battle.mode === 'Campaign') {
-      const zone = stageZone(battle.stage);
-      save.campaignProgress[zone] = Math.max(save.campaignProgress[zone], stageLevel(battle.stage) + 1);
-      battle.reward = grantChest({ stage: battle.stage, arena: false });
-    }
+  if (battle.result === 'victory' && battle.mode === 'Campaign') {
+    recordBattleWin();
+    const zone = stageZone(battle.stage);
+    save.campaignProgress[zone] = Math.max(save.campaignProgress[zone], stageLevel(battle.stage) + 1);
+    battle.reward = grantChest({ stage: battle.stage, arena: false });
     persist();
   }
   return true;
@@ -820,11 +872,11 @@ function grantChest(chest) {
   const egg = tier >= 0 ? tier : null;
   if (egg !== null) save.eggs[egg]++;
   save.gold += gold;
-  const seals = chest.arena ? 2 : 1;
-  save.seals += seals;
-  return { gold, seals, rewards, egg };
+  const gems = Math.random() < (chest.arena ? .12 : .05) ? (chest.arena ? between(2, 4) : between(1, 3)) : 0;
+  save.gems += gems;
+  return { gold, gems, rewards, egg };
 }
-function showChest({ gold, seals, rewards, egg }, animate = false) {
+function showChest({ gold, gems, rewards, egg }, animate = false) {
   animate = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cards = Object.entries(rewards).map(([id, reward]) => {
     const unit = units[id];
@@ -840,7 +892,7 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
   const lootCard = (style, image, label, amount) => '<div class="portrait-card loot-card loot-' + style + '">' +
     image + '<span><b>+' + amount + '</b><small>' + label + '</small></span></div>';
   const loot = lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) +
-    lootCard('seal', img('items/accessories/vanguard-seal'), 'Recruitment seals', seals) +
+    (gems ? lootCard('gems', img('items/accessories/rimeglass-shard'), 'Gems', gems) : '') +
     (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
   openDialog('<section class="chest-reveal"><h2>Victory chest</h2><div class="reward-cards">' +
     cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
@@ -887,8 +939,8 @@ function recruit(payment) {
     if (save.gold < 90) return;
     save.gold -= 90;
   } else {
-    if (save.seals < 3) return;
-    save.seals -= 3;
+    if (save.gems < 3) return;
+    save.gems -= 3;
   }
   const id = drawUnit(hireOdds);
   const entry = save.collection[id];
@@ -908,8 +960,8 @@ function tavernScreen() {
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
     '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
     '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
-    '<button class="primary" data-act="recruit" data-id="seals"' + (save.seals < 3 ? ' disabled' : '') +
-    '>Post notice · 3 seals</button><button data-act="recruit" data-id="gold"' + (save.gold < 90 ? ' disabled' : '') +
+    '<button class="primary" data-act="recruit" data-id="gems"' + (save.gems < 3 ? ' disabled' : '') +
+    '>Post notice · 3 gems</button><button data-act="recruit" data-id="gold"' + (save.gold < 90 ? ' disabled' : '') +
     '>Post notice · 90 gold</button></div></div></section>';
 }
 function hatchTime(seconds) {
@@ -973,16 +1025,16 @@ function updateArenaChestTimers() {
     }
   }
 }
-function withArenaSave(action) {
+function withRewardSave(action) {
   const update = () => {
     save = readSave(save);
     return action();
   };
-  return navigator.locks ? navigator.locks.request(saveKey + '-arena', update) : Promise.resolve(update());
+  return navigator.locks ? navigator.locks.request(saveKey + '-rewards', update) : Promise.resolve(update());
 }
 async function claimArenaChest(id) {
   if (page !== 'Arena' || battle) return;
-  const reward = await withArenaSave(() => {
+  const reward = await withRewardSave(() => {
     if (page !== 'Arena' || battle) return null;
     const index = save.arenaChests.findIndex(chest => chest.id === id);
     if (index < 0 || chestRemaining(save.arenaChests[index])) return null;
@@ -1055,10 +1107,11 @@ async function finishArena(completed) {
     arenaRating = report.rating;
     completed.arenaReport = 'Rating ' + report.rating + ' (' + (report.change >= 0 ? '+' : '') + report.change + ')';
     if (completed.result === 'victory') {
-      completed.arenaReward = await withArenaSave(() => {
+      completed.arenaReward = await withRewardSave(() => {
         const id = completed.match;
         if (save.arenaChestClaims.includes(id) || save.arenaChests.some(chest => chest.id === id)) return false;
         save.arenaWins++;
+        recordBattleWin();
         save.arenaChests.push({ id, ready: Date.now() + arenaChestSeconds * 1000 });
         persist();
         return true;
@@ -1075,7 +1128,8 @@ function render() {
   nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
     label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
   document.querySelector('.logo').disabled = locked;
-  document.querySelector('#wallet').textContent = save.gold + ' gold · ' + save.seals + ' seals';
+  document.querySelector('#wallet').innerHTML = '<span>' + save.gold + ' gold</span><button class="wallet-gems" data-act="gem-rewards"' +
+    (locked ? ' disabled' : '') + ' aria-label="' + save.gems + ' gems. View gem rewards.">◆ ' + save.gems + ' gems</button>';
   app.dataset.screen = victory ? 'victory' : battle ? 'battle' : page.toLowerCase();
   if (victory) app.innerHTML = victoryScreen();
   else if (battle) app.innerHTML = battleScreen();
@@ -1218,6 +1272,8 @@ document.addEventListener('click', event => {
     case 'zone': if (zoneUnlocked(number)) navigate('Campaign', number); break;
     case 'world-map': navigate('Campaign'); break;
     case 'best-party': assignBestParty(); break;
+    case 'gem-rewards': openGemRewards(); break;
+    case 'claim-gems': void claimGemReward(id); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;

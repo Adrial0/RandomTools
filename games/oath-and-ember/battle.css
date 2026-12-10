@@ -108,7 +108,13 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .reward-rarity{position:absolute;inset:5% 0 auto;font:700 clamp(9px,1.3vw,15px) Cinzel,Georgia,serif;color:var(--rarity);text-shadow:0 1px 4px #000}
 .reward-card .portrait-window{inset:19% 4% 29%}
 .loot-card{--rarity:#edc584;background:radial-gradient(ellipse at 50% 43%,#76512b,#382719 74%)}
-.loot-seal{--rarity:#b2d5a9;background:radial-gradient(ellipse at 50% 43%,#49785a,#1c3829 74%)}
+.loot-gems{--rarity:#a1ddda;background:radial-gradient(ellipse at 50% 43%,#376e74,#1b3338 74%)}
+#wallet{display:flex;align-items:center;gap:clamp(4px,1vw,10px);font-size:clamp(10px,2.7vw,14px)}
+.wallet-gems{color:#bcece5;border-color:#63938a;background:#233b37;font-weight:800;padding:.25rem .42rem;white-space:nowrap}
+.gem-quests{display:grid;gap:4px;margin:7px 0}
+.gem-quest{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:clamp(3px,1.1dvh,9px);border:1px solid #537366;background:#1d3128;border-radius:5px}
+.gem-quest strong,.gem-quest small{display:block;font-size:clamp(10px,2.2dvh,14px)}
+.gem-quest button{padding:3px 6px;white-space:nowrap;color:#bcece5}
 .loot-egg{background:radial-gradient(ellipse at 50% 43%,#585e87,#282d42 74%)}
 .loot-card img{position:absolute;inset:17% 21% 32%;width:58%;height:51%;object-fit:contain;filter:drop-shadow(0 3px 3px #0008)}
 .loot-card>span{position:absolute;inset:auto 2px 8%;display:grid;gap:2px;line-height:1.07;color:#fff0cd}
