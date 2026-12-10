@@ -660,6 +660,11 @@ function rosterSelect(key, label, values, current) {
   return '<select id="roster-' + key + '" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() +
     '</option>' + values.map(value => '<option' + (value === current ? ' selected' : '') + '>' + value + '</option>').join('') + '</select>';
 }
+function collectionGap(ownedCount, lockedCount, rows, size) {
+  const remaining = (rows - ownedCount % rows) % rows;
+  return lockedCount && remaining ? '<span class="collection-gap collection-gap-' + size +
+    '" style="grid-row:span ' + remaining + '" aria-hidden="true"></span>' : '';
+}
 function collectionScreen() {
   const rosterCard = (id, slot = null) => {
     const entry = save.collection[id];
@@ -680,17 +685,20 @@ function collectionScreen() {
     .sort((first, second) => {
       const firstLevel = save.collection[first].level;
       const secondLevel = save.collection[second].level;
-      return Number(secondLevel > 0) - Number(firstLevel > 0) ||
-        rosterScore(second, secondLevel) - rosterScore(first, firstLevel) ||
+      return rosterScore(second, secondLevel) - rosterScore(first, firstLevel) ||
         name(first).localeCompare(name(second));
     });
+  const owned = visible.filter(id => save.collection[id].level > 0);
+  const locked = visible.filter(id => !save.collection[id].level);
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
     '<div class="party-cards">' + save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
     rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('rarity', 'Rarities', tiers.slice().reverse(), rosterRarity) +
     rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
-    '</div></div>' + (visible.length ? '<div class="collection-cards">' + visible.map(id => rosterCard(id)).join('') + '</div>' :
+    '</div></div>' + (visible.length ? '<div class="collection-cards">' + owned.map(id => rosterCard(id)).join('') +
+      collectionGap(owned.length, locked.length, 3, 'wide') + collectionGap(owned.length, locked.length, 4, 'narrow') +
+      locked.map(id => rosterCard(id)).join('') + '</div>' :
       '<p>No adventurers match those filters.</p>') + '</section></section>';
 }
 function drawUnit(odds, excluded = []) {
