@@ -49,7 +49,7 @@ function socialScreen() {
       candidates.map(player => socialPlayer(player, action, action === 'friend-invite' ? 'Invite' : 'Accept')).join('') :
       '<p>' + (friendTab === 'Suggested' ? 'No nearby players to suggest yet.' : 'No ' + friendTab.toLowerCase() + ' yet.') + '</p>') +
       '</div><p>Your player ID <strong>' + htmlText(socialData.me.code) + '</strong></p>' +
-      '<form class="social-form" data-social-form="invite"><input name="value" aria-label="Friend player ID" placeholder="Enter player ID" maxlength="12" required><button class="primary">Add friend</button></form>',
+      '<form class="social-form" data-social-form="invite"><input name="value" aria-label="Friend player ID" placeholder="Enter 6-character ID" maxlength="12" required><button class="primary">Add friend</button></form>',
       screenTabs(['Friends', 'Suggested', 'Requests'], friendTab, 'friend-tab'));
   }
   const guild = socialData.guild;
@@ -64,7 +64,7 @@ function socialScreen() {
       htmlText(group.id) + '">Join</button></div>').join('') : '<p>No guilds yet.</p>') + '</div>');
 }
 function renderSocialPage() {
-  if (!socialPages.includes(page) || battle) return;
+  if ((!socialPages.includes(page) && page !== 'Profile') || battle) return;
   const active = document.activeElement;
   if (active?.closest('#app') && active.tagName === 'INPUT') return;
   const previous = document.querySelector('#chat-feed');
@@ -90,7 +90,7 @@ async function refreshSocial(action = 'status', payload = {}) {
     else renderSocialPage();
   } catch (error) {
     socialError = error.code === 'PGRST202' ? 'This server needs the social and leagues migration.' : error.message;
-    if (socialPages.includes(page)) {
+    if (socialPages.includes(page) || page === 'Profile') {
       if (socialData) say(socialError);
       else if (!battle) render();
     }

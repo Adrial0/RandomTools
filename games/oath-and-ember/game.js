@@ -112,7 +112,7 @@ function completeParty(ids, collection) {
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
   gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, bestLeague: 30, lastRating: 1000, eggs: [1,0,0,0,0],
-  leagueRewards: [],
+  leagueRewards: [], promoReceipts: [], chestsOpened: 0,
   gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
   pets: [], activePet: null, hatch: null, team: starters.slice(),
@@ -140,7 +140,9 @@ function readSave(fallback) {
       loaded.legacyZoneAccess = Math.min(oldWins, zones.length - 1);
     }
     loaded.collection = { ...structuredClone(lockedCollection), ...stored.collection };
-    for (const entry of Object.values(loaded.collection)) unlockFromShards(entry);
+    for (const [id, entry] of Object.entries(loaded.collection)) {
+      if ((unitLeague[id] ?? 30) >= loaded.bestLeague) unlockFromShards(entry);
+    }
     loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
     for (const id of loaded.team) loaded.collection[id].level ||= 1;
     return loaded;
@@ -224,6 +226,9 @@ function recordLeagueRating(rating) {
   const league = leagueForRating(rating);
   for (let promoted = save.bestLeague - 1; promoted >= league; promoted--) save.leagueRewards.push(promoted);
   save.bestLeague = Math.min(save.bestLeague, league);
+  for (const [id, entry] of Object.entries(save.collection)) {
+    if (availableAdventurer(id)) unlockFromShards(entry);
+  }
 }
 const stageZone = stage => Math.floor(stage / levelsPerZone);
 const stageLevel = stage => stage % levelsPerZone;
@@ -354,7 +359,8 @@ const destinations = [
   ['Roster', 'Manage your party'],
 ];
 function townScreen() {
-  return '<section class="town"><div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
+  return '<section class="town"><button class="town-profile" data-act="page" data-id="Profile"><b aria-hidden="true">✦</b> Profile</button>' +
+    '<div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
     '<div class="town-map">' + destinations.map(([title, description], index) => '<button class="town-stop stop-' + index +
     '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong><small>' + description +
     '</small></button>').join('') + '</div><nav class="town-actions" aria-label="Town shortcuts">' +
@@ -736,6 +742,7 @@ async function strikeWithUnit(side, defender, left, index, unit) {
   if (!target) defender.health = Math.max(0, defender.health - damage);
   battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
   battle.effect = { ...attack, phase: 'impact', damage };
+  if (typeof playCombatSound === 'function') playCombatSound();
   const ended = endCheck();
   render();
   await delay(570);
@@ -1070,10 +1077,12 @@ function grantShards(id, amount) {
   const entry = save.collection[id];
   const reward = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
   entry.shards += amount;
-  reward.unlocked = unlockFromShards(entry);
+  reward.unlocked = availableAdventurer(id) && unlockFromShards(entry);
+  if (!availableAdventurer(id)) reward.league = unitLeague[id];
   return reward;
 }
 function grantChest(chest) {
+  save.chestsOpened++;
   const gold = 24 + chest.stage * 5 + (chest.arena ? 10 : 0);
   const rewards = {};
   const legendary = Math.random() < legendaryChestChance;
@@ -1100,6 +1109,7 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' },
       '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
       tier + '</strong>' + portraitArtwork(id) +
       (reward.unlocked ? '<span class="reward-unlock" aria-hidden="true"><strong>NEW</strong><small>Adventurer unlocked</small></span>' : '') +
+      (reward.league ? '<span class="reward-rarity">Unlocks at League ' + reward.league + '</span>' : '') +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
       'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
       '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
@@ -1317,7 +1327,7 @@ async function claimArenaChest(id) {
     showChest(reward, true);
   }
 }
-async function arenaRpc(name, parameters) {
+async function getArenaClient() {
   if (!arenaClient) {
     if (!globalThis.supabase) throw new Error('Arena client is unavailable.');
     const response = await fetch('../guildmaster/data/online.json');
@@ -1325,17 +1335,26 @@ async function arenaRpc(name, parameters) {
     const settings = await response.json();
     if (!settings.enabled) throw new Error('Online Arena is unavailable.');
     arenaClient = globalThis.supabase.createClient(settings.supabaseUrl, settings.publishableKey, {
-      auth: { storageKey: 'oath-and-ember-arena-session', detectSessionInUrl: false },
+      auth: { storageKey: 'oath-and-ember-arena-session', detectSessionInUrl: true },
     });
   }
-  const session = await arenaClient.auth.getSession();
+  return arenaClient;
+}
+async function ensureArenaSession(client) {
+  const session = await client.auth.getSession();
   if (session.error) throw session.error;
-  if (!session.data.session) {
-    const signIn = await arenaClient.auth.signInAnonymously();
-    if (signIn.error) throw signIn.error;
+  if (session.data.session) return session.data.session;
+  const signIn = await client.auth.signInAnonymously();
+  if (signIn.error) throw signIn.error;
+  return signIn.data.session;
+}
+async function arenaRpc(name, parameters) {
+  const client = await getArenaClient();
+  await ensureArenaSession(client);
+  const { data, error } = await client.rpc(name, parameters);
+  if (error?.code === 'PGRST202' && name !== 'oath_social' && name !== 'oath_account') {
+    throw new Error('Oath & Ember’s arena database is awaiting deployment.');
   }
-  const { data, error } = await arenaClient.rpc(name, parameters);
-  if (error?.code === 'PGRST202' && name !== 'oath_social') throw new Error('Oath & Ember’s arena database is awaiting deployment.');
   if (name === 'oath_find_match' && error?.message === 'Invalid adventurer.') {
     throw new Error('The Arena database needs the latest Oath & Ember migration to accept this roster.');
   }
@@ -1395,7 +1414,9 @@ function render() {
     label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
   document.querySelector('.logo').disabled = locked;
   document.querySelector('#wallet').innerHTML = '<span>' + save.gold + ' gold</span><button class="wallet-gems" data-act="gem-rewards"' +
-    (locked ? ' disabled' : '') + ' aria-label="' + save.gems + ' gems. View gem rewards.">◆ ' + save.gems + ' gems</button>';
+    (locked ? ' disabled' : '') + ' aria-label="' + save.gems + ' gems. View gem rewards.">◆ ' + save.gems +
+    ' gems</button><button class="game-settings" data-act="settings" aria-label="Settings"' +
+    (locked ? ' disabled' : '') + '>⚙</button>';
   app.dataset.screen = victory ? 'victory' : battle ? 'battle' : page.toLowerCase();
   if (victory) app.innerHTML = victoryScreen();
   else if (battle) app.innerHTML = battleScreen();
@@ -1409,6 +1430,7 @@ function render() {
   else if (page === 'Tavern') app.innerHTML = tavernScreen();
   else if (page === 'Hatchery') app.innerHTML = hatchScreen();
   else if (page === 'Quests') app.innerHTML = questScreen();
+  else if (page === 'Profile') app.innerHTML = profileScreen();
   else if (['Chat', 'Friends', 'Guild Hall'].includes(page)) app.innerHTML = socialScreen();
   else app.innerHTML = arenaScreen();
 }
@@ -1420,7 +1442,7 @@ function navigate(to, zone = null) {
   selectedZone = to === 'Campaign' ? zone : null;
   if (to === 'Arena') save = readSave(save);
   render();
-  if (['Chat', 'Friends', 'Guild Hall', 'Arena'].includes(to)) void refreshSocial();
+  if (['Chat', 'Friends', 'Guild Hall', 'Arena', 'Profile'].includes(to)) void refreshSocial();
 }
 async function resignBattle() {
   if (!battle || battle.busy || battle.result) return;
@@ -1563,7 +1585,7 @@ document.addEventListener('click', event => {
     }
     case 'reward': {
       const reward = battle?.reward ?? (page === 'Arena' ? revealedArenaChest : page === 'Tavern' ? revealedTavernShards :
-        page === 'Quests' ? revealedQuestReward : null);
+        page === 'Quests' ? revealedQuestReward : page === 'Profile' ? revealedPromoReward : null);
       if (reward) showChest(reward);
       break;
     }

@@ -35,3 +35,35 @@
   .town .town-actions{display:flex}
   .town-stop small{display:none}
 }
+.game-settings{padding:2px 6px;color:#eada9e;font-size:clamp(12px,2dvh,18px);line-height:1.2}
+.town-profile{position:absolute;z-index:1;top:clamp(5px,1.7dvh,15px);left:clamp(5px,2vw,20px);padding:4px 8px;background:#152921e8;color:#ffe2a4;border-color:#a3986e;font-size:clamp(10px,2dvh,15px)}
+.town-profile b{color:#c4e6bb}
+.profile-layout{display:grid;grid-template-columns:minmax(160px,2fr) minmax(0,3fr);gap:6px;flex:1;min-height:0}
+.profile-identity,.profile-panel{background:#182c23e8;border:1px solid #657b65;border-radius:9px;padding:clamp(5px,1.6dvh,15px);min-width:0}
+.profile-identity{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;text-align:center;align-items:center;justify-items:center;gap:4px;background:linear-gradient(#19281da8,#18291ef2),url('../guildmaster/images/backgrounds/guildhall.png') center/cover}
+.profile-identity>img{max-width:min(100%,220px);max-height:100%;width:100%;height:100%;min-height:0;object-fit:contain;scale:-1 1;image-rendering:pixelated;filter:drop-shadow(0 5px 6px #000)}
+.profile-name,.profile-pills{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+.profile-name h2{overflow-wrap:anywhere;text-align:center}
+.profile-name button,.profile-identity p button{padding:2px 5px}
+.profile-pills span,.profile-stats>div{background:#102018b8;border:1px solid #63765c;border-radius:5px;padding:2px 5px}
+.profile-pills span{font-size:clamp(9px,1.6dvh,13px)}
+.profile-pills b,.profile-stats dd{color:var(--gold)}
+.profile-panel{display:flex;flex-direction:column;gap:5px;overflow:auto}
+.profile-lineup{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;gap:5px}
+.profile-lineup .portrait-card{width:min(100%,clamp(37px,16dvh,110px))}
+.profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+.profile-stats dt{font-size:clamp(9px,1.6dvh,13px)}
+.profile-stats dd{font-size:clamp(13px,2.5dvh,20px);margin:0;font-weight:800}
+.game-settings-panel,.account-form{display:grid;gap:5px;margin-bottom:5px}
+.game-settings-panel h2,.game-settings-panel h3,.game-settings-panel p{margin:0}
+.volume-setting{display:grid;grid-template-columns:78px minmax(0,1fr) 36px;align-items:center;gap:4px}
+.volume-setting input{padding:0;accent-color:#acad70}
+.volume-setting output{text-align:right;font-size:11px}
+.game-settings-panel button,.profile-form button{padding:4px 8px}
+@media(max-width:620px){
+  .profile-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .profile-identity{grid-template-columns:minmax(0,1fr) minmax(60px,26%);grid-template-rows:repeat(4,auto);min-height:0;justify-items:start;text-align:left}
+  .profile-identity>img{grid-column:2;grid-row:1/5;height:clamp(58px,15dvh,105px)}
+  .profile-pills{justify-content:flex-start}
+  .profile-lineup .portrait-card{width:min(100%,clamp(33px,12dvh,80px))}
+}
