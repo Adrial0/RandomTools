@@ -579,11 +579,35 @@ function battlefield() {
 
 const portraitClass = id => 'portrait-card faction-' + units[id][8] + ' ' + tiers[units[id][1]];
 const cardLabel = id => 'Inspect ' + tiers[units[id][1]] + ' ' + units[id][8] + ' adventurer';
+// Visible sprite bounds in pixels, measured on the original 182 × 136 artwork.
+const legacyPortraitBounds = {
+  guard: [25, 6, 127, 117], bow: [37, 0, 94, 122], rogue: [25, 11, 123, 104],
+  priest: [32, 6, 107, 108], mage: [27, 12, 108, 110], thorn: [23, 12, 131, 105],
+  elder: [28, 9, 117, 106], chief: [17, 8, 144, 117], frost: [20, 11, 147, 111],
+  healer: [17, 12, 145, 105], hunt: [21, 0, 154, 122], blade: [26, 12, 127, 101],
+  viper: [28, 13, 135, 100], pyre: [24, 0, 135, 122], storm: [19, 0, 145, 121],
+  sentinel: [25, 10, 123, 112], saint: [20, 6, 144, 108], sniper: [34, 0, 119, 123],
+  raider: [13, 9, 149, 117], beacon: [17, 9, 147, 108],
+};
+function portraitArtwork(id) {
+  const key = units[id][5];
+  const bounds = legacyPortraitBounds[id];
+  if (!bounds) {
+    return '<span class="portrait-window">' + img(key).replace('<img ', '<img draggable="false" ') + '</span>';
+  }
+  const [left, top, visibleWidth, visibleHeight] = bounds;
+  const margin = 3;
+  const width = visibleWidth + margin * 2;
+  const height = visibleHeight + margin * 2;
+  const style = 'left:' + (margin - left) / width * 100 + '%;top:' + (margin - top) / height * 100 +
+    '%;width:' + 182 / width * 100 + '%;height:' + 136 / height * 100 + '%';
+  return '<span class="portrait-window"><span class="portrait-crop" style="--portrait-ratio:' + width / height +
+    '">' + img(key).replace('<img ', '<img draggable="false" style="' + style + '" ') + '</span></span>';
+}
 function portraitContents(id, level) {
-  const unit = units[id];
   const numbers = stats(id, Math.max(1, level));
   return '<span class="portrait-stats"><b class="damage">⚔ ' + numbers.atk + '</b><b class="life">♥ ' +
-    numbers.hp + '</b></span>' + img(unit[5]).replace('<img ', '<img draggable="false" ');
+    numbers.hp + '</b></span>' + portraitArtwork(id);
 }
 const compactShards = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 function guildShardMeter(entry) {
@@ -707,7 +731,7 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
     const tier = tiers[unit[1]];
     return '<button class="' + portraitClass(id) + ' reward-card" data-act="reward-details" data-id="' + id +
       '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
-      tier + '</strong>' + img(unit[5]) +
+      tier + '</strong>' + portraitArtwork(id) +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
       'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
       '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
