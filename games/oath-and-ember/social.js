@@ -120,33 +120,16 @@ async function claimLeagueReward(league) {
   showChest(gained, true);
 }
 let revealedQuestReward = null;
-function questScreen() {
-  const tabs = screenTabs(['Daily', 'Quests', 'Battle Pass', 'League'], questTab, 'quest-tab');
-  if (questTab === 'League') {
-    const league = leagueForRating(arenaRating ?? save.lastRating);
-    const rows = save.leagueRewards.map(number => {
-      const reward = leagueReward(number);
-      return '<div class="quest-row"><strong>League ' + number + ' promotion</strong><small>' +
-        reward.gold + ' gold · ' + reward.gems + ' gems · ' + reward.shards + ' shards</small><button class="primary" data-act="claim-league" data-id="' +
-        number + '">Claim</button></div>';
-    }).join('');
-    return socialFrame('Quests', '<div class="quest-summary"><strong>League ' + league + '</strong><span>Best League ' + save.bestLeague +
-      '</span></div><div class="social-list">' + (rows || '<p>Win rated Arena matches to reach the next league.</p>') + '</div>', tabs);
-  }
-  const quests = gemRewardOptions().filter(quest => questTab === 'Daily' ? quest.id === 'daily' :
-    questTab === 'Battle Pass' ? quest.id.startsWith('pass-') : quest.id.endsWith('-quest'));
-  const milestones = questTab === 'Battle Pass' ? battlePassMilestones.map(([wins]) => [wins, save.wins]) :
-    questTab === 'Daily' ? [1, 2, 3].map(wins => [wins, dailyGemQuest().wins]) : [[1, save.arenaWins], [3, save.campaignProgress.reduce((a,b)=>a+b,0)]];
-  const track = '<div class="quest-track">' + milestones.map(([goal, progress]) => '<span class="' +
-    (progress >= goal ? 'done' : '') + '"><img src="victory-chest.webp" alt="">' + goal +
-    (progress >= goal ? ' ✓' : '') + '</span>').join('') + '</div>';
-  const rows = quests.map(quest => '<div class="quest-row"><div><strong>' + quest.title + '</strong><div class="quest-meter">' +
-    '<progress aria-label="Quest progress" value="' + Math.min(quest.progress, quest.goal) + '" max="' + quest.goal + '"></progress><span>' +
-    Math.min(quest.progress, quest.goal) + ' / ' + quest.goal + '</span></div></div><b>◆ ' + quest.gems + '</b>' +
-    (quest.claimed ? '<small>Claimed</small>' : quest.progress >= quest.goal ?
-      '<button class="primary" data-act="claim-gems" data-id="' + quest.id + '">Claim</button>' :
-      '<button data-act="page" data-id="' + (quest.id === 'arena-quest' ? 'Arena' : 'Campaign') + '">Go</button>') + '</div>').join('');
-  return socialFrame('Quests', track + '<div class="social-list">' + (rows || '<p>All rewards claimed.</p>') + '</div>', tabs);
+function leagueQuestScreen() {
+  const league = leagueForRating(arenaRating ?? save.lastRating);
+  const rows = save.leagueRewards.map(number => {
+    const reward = leagueReward(number);
+    return '<div class="quest-row"><strong>League ' + number + ' promotion</strong><small>' +
+      reward.gold + ' gold · ' + reward.gems + ' gems · ' + reward.shards + ' shards</small><button class="primary" data-act="claim-league" data-id="' +
+      number + '">Claim</button></div>';
+  }).join('');
+  return '<div class="quest-summary"><strong>League ' + league + '</strong><span>Best League ' + save.bestLeague +
+    '</span></div><div class="social-list">' + (rows || '<p>Win rated Arena matches to reach the next league.</p>') + '</div>';
 }
 
 document.addEventListener('click', event => {
@@ -157,6 +140,9 @@ document.addEventListener('click', event => {
   else if (act === 'friend-tab') { friendTab = id; renderSocialPage(); void refreshSocial(); }
   else if (act === 'guild-chat') { chatChannel = 'Guild'; navigate('Chat'); }
   else if (act === 'quest-tab') { questTab = id; render(); }
+  else if (['quest-task', 'quest-chest', 'campaign-trophy', 'season-trophy'].includes(act)) {
+    void claimQuestProgress(act, id, questTab, button.dataset.periodKey);
+  }
   else if (act === 'league-quests') { questTab = 'League'; navigate('Quests'); }
   else if (act === 'claim-league') void claimLeagueReward(Number(id));
   else if (act === 'friend-invite') void refreshSocial('invite', { code: id });

@@ -104,7 +104,6 @@ const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestMinutes = [1, 2, 3, 5, 7, 10, 14, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 const arenaChestMultipliers = [1, 2, 3, 5, 10];
 const visibleArenaChestSlots = 4;
-const battlePassMilestones = [[5, 3], [15, 5], [30, 8], [60, 15]];
 function completeParty(ids, collection) {
   const owned = Object.keys(units).filter(id => collection[id]?.level > 0);
   const roster = [...ids, ...starters, ...owned].filter(id => owned.includes(id));
@@ -156,45 +155,9 @@ function persist() {
   try { localStorage.setItem(saveKey, JSON.stringify(save)); }
   catch { say('Progress could not be saved on this device.'); }
 }
-function dailyGemQuest() {
-  const date = new Date().toLocaleDateString('sv-SE');
-  return save.dailyGemQuest.date === date ? save.dailyGemQuest : { date, wins: 0, claimed: false };
-}
-function recordBattleWin() {
+function recordBattleWin(mode) {
   save.wins++;
-  const daily = dailyGemQuest();
-  daily.wins++;
-  save.dailyGemQuest = daily;
-}
-function gemRewardOptions() {
-  const daily = dailyGemQuest();
-  const cleared = save.campaignProgress.reduce((total, progress) => total + progress, 0);
-  const quests = [
-    { id: 'campaign-quest', title: 'Clear 3 campaign levels', progress: cleared, goal: 3, gems: 4 },
-    { id: 'arena-quest', title: 'Win an Arena match', progress: save.arenaWins, goal: 1, gems: 3 },
-    { id: 'daily', title: 'Daily quest · Win 3 battles', progress: daily.wins, goal: 3, gems: 2 },
-  ];
-  const milestone = battlePassMilestones.find(([wins]) => !save.gemClaims.includes('pass-' + wins));
-  if (milestone) {
-    const [goal, gems] = milestone;
-    quests.push({ id: 'pass-' + goal, title: 'Free Battle Pass', progress: save.wins, goal, gems });
-  }
-  return quests.map(quest => ({
-    ...quest, claimed: quest.id === 'daily' ? daily.claimed : save.gemClaims.includes(quest.id),
-  }));
-}
-async function claimGemReward(id) {
-  if (page !== 'Quests') return;
-  const claimed = await withRewardSave(() => {
-    const quest = gemRewardOptions().find(option => option.id === id);
-    if (!quest || quest.claimed || quest.progress < quest.goal) return false;
-    if (id === 'daily') save.dailyGemQuest = { ...dailyGemQuest(), claimed: true };
-    else save.gemClaims.push(id);
-    save.gems += quest.gems;
-    persist();
-    return true;
-  });
-  if (claimed) render();
+  recordQuestWin(mode);
 }
 
 const app = document.querySelector('#app');
@@ -538,7 +501,7 @@ function endCheck() {
   if (battle.left.health > 0 && battle.right.health > 0) return false;
   battle.result = battle.left.health <= 0 ? 'defeat' : 'victory';
   if (battle.result === 'victory' && battle.mode === 'Campaign') {
-    recordBattleWin();
+    recordBattleWin('campaign');
     const zone = stageZone(battle.stage);
     save.campaignProgress[zone] = Math.max(save.campaignProgress[zone], stageLevel(battle.stage) + 1);
     battle.reward = grantChest({ stage: battle.stage, arena: false });
@@ -1432,7 +1395,7 @@ async function finishArena(completed) {
         const id = completed.match;
         if (save.arenaChestClaims.includes(id) || save.arenaChests.some(chest => chest.id === id)) return false;
         save.arenaWins++;
-        recordBattleWin();
+        recordBattleWin('arena');
         const league = save.bestLeague;
         const rarity = rollArenaChestRarity(league);
         const minutes = arenaChestBaseMinutes(league) * arenaChestMultipliers[rarity];
@@ -1612,7 +1575,6 @@ document.addEventListener('click', event => {
     case 'keyword': showKeyword(id); break;
     case 'close-keyword': keywordWindow.hidePopover(); break;
     case 'gem-rewards': navigate('Quests'); break;
-    case 'claim-gems': void claimGemReward(id); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
