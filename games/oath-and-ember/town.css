@@ -42,15 +42,15 @@ h1{font-size:clamp(21px,3.5vh,35px)}
 .town-title p{color:var(--text);margin:0}
 .town-map{position:absolute;inset:0;container-type:size;pointer-events:none}
 /* Anchor the labels to landmarks on the 2:1 artwork, including when cover crops the image. */
-.town-stop{--stop-width:clamp(90px,14vw,165px);position:absolute;left:clamp(calc(var(--stop-width)/2 + 4px),calc(50% + var(--map-x)*max(100cqw,200cqh)),calc(100% - var(--stop-width)/2 - 4px));top:calc(50% + var(--map-y)*max(50cqw,100cqh));transform:translate(-50%,-50%);width:var(--stop-width);pointer-events:auto;text-align:center;background:#18271ee8;border-color:#b2b186;border-radius:9px;padding:clamp(4px,1.1vh,12px);display:grid;gap:3px;box-shadow:0 6px 18px #0007}
-.town-stop::before{content:'✦';font-size:clamp(14px,3.8vh,34px);color:var(--gold);line-height:1}
-.town-stop strong{font-family:Cinzel,Georgia,serif;color:var(--gold)}
-.town-stop small{line-height:1.15}
-.stop-0{--map-x:-.28;--map-y:-.13}.stop-0::before{content:'♨'}
-.stop-1{--map-x:-.045;--map-y:-.24}.stop-1::before{content:'♜'}
-.stop-2{--map-x:.19;--map-y:-.22}.stop-2::before{content:'◈'}
-.stop-3{--map-x:.19;--map-y:.055}.stop-3::before{content:'⚔'}
-.stop-4{--map-x:.455;--map-y:-.045}.stop-4::before{content:'⚑'}
+.town-stop{--stop-width:clamp(85px,12vw,148px);position:absolute;left:clamp(calc(var(--stop-width)/2 + 4px),calc(50% + var(--map-x)*max(100cqw,200cqh)),calc(100% - var(--stop-width)/2 - 4px));top:calc(50% + var(--map-y)*max(50cqw,100cqh));transform:translate(-50%,-50%);width:var(--stop-width);min-height:36px;pointer-events:auto;display:grid;place-items:center;border:0;padding:0;background:none}
+.town-stop strong{width:100%;padding:4px 7px;background:linear-gradient(90deg,transparent,#101910dc 21%,#101910dc 79%,transparent);color:#fff1c9;text-shadow:0 1px 3px #000;font:800 clamp(11px,1.8vw,17px)/1.2 Cinzel,Georgia,serif;white-space:nowrap}
+.town-stop:hover:not(:disabled),.town-stop:focus-visible{background:none}
+.town-stop:hover strong,.town-stop:focus-visible strong{color:#ffdb87;background:linear-gradient(90deg,transparent,#332711f5 21%,#332711f5 79%,transparent)}
+.stop-0{--map-x:-.28;--map-y:-.13}
+.stop-1{--map-x:-.045;--map-y:-.24}
+.stop-2{--map-x:.19;--map-y:-.22}
+.stop-3{--map-x:.19;--map-y:.055}
+.stop-4{--map-x:.455;--map-y:-.045}
 .tavern{display:flex;align-items:flex-end;padding:clamp(8px,2vw,22px);background:linear-gradient(transparent,#101814b8),url('../guildmaster/images/backgrounds/guildhall.png') center/cover}
 .tavern .panel{background:#17231bef;width:min(100%,505px)}
 [data-screen="hatchery"] .subgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -66,7 +66,6 @@ dialog{max-height:100dvh;overflow:hidden}
   nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
   nav button{font-size:clamp(9px,2.5vw,13px);padding:.35rem .1rem}
   .hand .card strong,.hand .card small{font-size:9px}
-  .town-stop strong{font-size:11px}.town-stop small{font-size:9px}
 }
 @media(max-height:520px){
   header{padding-block:3px}

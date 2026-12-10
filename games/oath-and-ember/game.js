@@ -349,22 +349,15 @@ function openDialog(content, backToRewards = false, chest = false, unitInfo = fa
     else dialog.showModal();
   }
 }
-const destinations = [
-  ['Tavern', 'Recruit adventurers'],
-  ['Guild Hall', 'Manage your guild'],
-  ['Hatchery', 'Raise companions'],
-  ['Arena', 'Find a rival'],
-  ['Campaign', 'Set out on an expedition'],
-  ['Roster', 'Manage your party'],
-];
+const townLandmarks = ['Tavern', 'Guild Hall', 'Hatchery', 'Arena', 'Campaign'];
 function townScreen() {
   return '<section class="town"><button class="town-profile" data-act="page" data-id="Profile"><b aria-hidden="true">✦</b> Profile</button>' +
     '<div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
-    '<div class="town-map">' + destinations.filter(([title]) => title !== 'Roster').map(([title, description], index) => '<button class="town-stop stop-' + index +
-    '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong><small>' + description +
-    '</small></button>').join('') + '</div><nav class="town-actions" aria-label="Town shortcuts">' +
+    '<div class="town-map">' + townLandmarks.map((title, index) => '<button class="town-stop stop-' + index +
+    '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong></button>').join('') +
+    '</div><nav class="town-actions" aria-label="Town shortcuts">' +
     [['Roster','⚔'],['Chat','◈'],['Friends','♟'],['Quests','▤']].map(([title, icon]) => '<button data-act="page" data-id="' + title +
-      '"><b aria-hidden="true">' + icon + '</b>' + title + '</button>').join('') + '</nav></section>';
+      '"><b aria-hidden="true">' + icon + '</b><span>' + title + '</span></button>').join('') + '</nav></section>';
 }
 function campaignScreen() {
   if (campaignTrophiesOpen) return campaignTrophyScreen();
@@ -1556,7 +1549,7 @@ function render() {
   const trophyOffset = trophyStrip?.scrollLeft;
   const victory = battle?.result === 'victory' && !battle.busy;
   const locked = Boolean(battle && (battle.busy || !battle.result || victory));
-  nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
+  nav.innerHTML = ['Town', ...townLandmarks, 'Roster'].map(label => '<button data-act="page" data-id="' +
     label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
   document.querySelector('.logo').disabled = locked;
   document.querySelector('#wallet').innerHTML = '<span>' + currencyIcon('gold') + ' ' + save.gold + ' gold</span><button class="wallet-gems" data-act="gem-rewards"' +

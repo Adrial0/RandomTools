@@ -1,7 +1,10 @@
 .town{grid-template-rows:auto minmax(0,1fr) auto}
 .town .town-actions{position:relative;z-index:1;grid-row:3;pointer-events:none;justify-content:center;gap:clamp(7px,3vw,22px);order:initial}
-.town-actions button{display:grid;pointer-events:auto;justify-items:center;gap:2px;background:#142720df;color:#ffe2a4;border-color:#9c9869;padding:4px clamp(4px,1.6vw,10px);min-width:clamp(50px,17vw,65px)}
-.town-actions b{font-size:clamp(12px,3dvh,25px);color:#b9e1cb}
+.town-actions button{display:grid;pointer-events:auto;justify-items:center;gap:3px;background:none;color:#fff1cf;border:0;padding:3px;min-width:54px;text-shadow:0 1px 4px #000}
+.town-actions button:hover:not(:disabled),.town-actions button:focus-visible{background:none}
+.town-actions b{display:grid;place-items:center;width:clamp(32px,7.2dvh,62px);aspect-ratio:1;border-radius:50%;border:2px solid #c39b57;background:radial-gradient(circle at 40% 18%,#3f6b62,#142b2a 78%);box-shadow:0 2px 7px #0009;color:#d4efc8;font-size:clamp(15px,3.4dvh,29px)}
+.town-actions button:hover b,.town-actions button:focus-visible b{border-color:#ffe0a0;background:radial-gradient(circle at 40% 18%,#557f70,#204039 78%)}
+.town-actions span{padding:1px 6px;background:linear-gradient(90deg,transparent,#0e1912d9 16%,#0e1912d9 84%,transparent);font-weight:750}
 .social-screen{display:flex;flex-direction:column;gap:clamp(4px,1.3dvh,12px);height:100%;min-height:0;padding:clamp(6px,1.6dvh,16px);background:radial-gradient(ellipse at 60% 10%,#324a3b,#17271f 80%);border:1px solid #667965;border-radius:12px}
 .social-screen .heading,.social-screen h1,.social-screen h2,.social-screen p{margin:0}
 .screen-tabs{display:flex;gap:4px;flex-wrap:wrap}
@@ -60,7 +63,6 @@
 @media(max-width:620px){
   header nav{grid-template-columns:repeat(7,minmax(0,1fr))}
   .town .town-actions{display:flex}
-  .town-stop small{display:none}
 }
 .game-settings{padding:2px 6px;color:#eada9e;font-size:clamp(12px,2dvh,18px);line-height:1.2}
 .town-profile{position:absolute;z-index:1;top:clamp(5px,1.7dvh,15px);left:clamp(5px,2vw,20px);padding:4px 8px;background:#152921e8;color:#ffe2a4;border-color:#a3986e;font-size:clamp(10px,2dvh,15px)}
