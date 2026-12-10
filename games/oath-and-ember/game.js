@@ -57,8 +57,9 @@ const chapters = [
 ];
 
 const saveKey = 'oath-ember-v1';
-const starters = ['guard', 'bow', 'rogue', 'priest', 'mage', 'thorn', 'hunt', 'blade'];
+const starters = ['guard', 'bow', 'rogue', 'priest', 'hunt', 'sentinel', 'sniper', 'raider'];
 const partySize = starters.length;
+const rarityStrength = [1, 1.15, 1.35, 1.65, 2];
 const hireOdds = [72, 21, 5.5, 1.3, .2];
 const chestOdds = [74, 19, 6, 1];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
@@ -67,13 +68,15 @@ const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestSeconds = 10 * 60;
 const visibleArenaChestSlots = 4;
 function completeParty(ids, collection) {
-  return [...new Set([...ids.filter(id => Object.hasOwn(units, id) && collection[id]?.level > 0), ...starters])]
-    .slice(0, partySize);
+  const owned = Object.keys(units).filter(id => collection[id]?.level > 0);
+  const roster = [...ids, ...starters, ...owned].filter(id => owned.includes(id));
+  return [...new Set([...roster, ...starters])].slice(0, partySize);
 }
+const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
   gold: 150, seals: 2, maxStage: 0, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
   pets: [], activePet: null, hatch: null, team: starters.slice(),
-  collection: Object.fromEntries(Object.keys(units).map(id => [id, { level: Number(starters.includes(id)), shards: 0 }])),
+  collection: { ...lockedCollection, ...Object.fromEntries(starters.map(id => [id, { level: 1, shards: 0 }])) },
   chests: [], arenaChests: [], arenaChestClaims: [],
 };
 function readSave(fallback) {
@@ -82,8 +85,9 @@ function readSave(fallback) {
     if (!raw) return fallback;
     const stored = JSON.parse(raw);
     const loaded = { ...structuredClone(initial), ...stored };
-    loaded.collection = { ...initial.collection, ...loaded.collection };
+    loaded.collection = { ...structuredClone(lockedCollection), ...stored.collection };
     loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
+    for (const id of loaded.team) loaded.collection[id].level ||= 1;
     return loaded;
   } catch {
     return fallback;
@@ -110,6 +114,7 @@ let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
 let rosterSubgroup = '';
+let rosterRarity = '';
 let cardDrag = null;
 let suppressCardClick = false;
 let chapterPage = Math.floor(save.maxStage / chapters.length);
@@ -128,7 +133,15 @@ const detailPortrait = (key, mirrored = true) => img(key).replace('<img ',
 const name = id => units[id][0];
 const rank = level => 1 + Math.floor(level / 5);
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
-const stats = (id, level) => ({ hp: units[id][3] + level - 1, atk: units[id][4] + Math.floor((level - 1) / 2) });
+function stats(id, level) {
+  const [, rarity, , hp, attack] = units[id];
+  const scale = rarityStrength[rarity];
+  return {
+    hp: Math.round((hp + level - 1) * scale),
+    atk: Math.round((attack + Math.floor((level - 1) / 2)) * scale),
+  };
+}
+const rosterScore = (id, level) => (units[id][1] + 1) * 100 + level;
 const shardCost = level => level ? 5 * 2 ** (level - 1) : 12;
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
@@ -204,7 +217,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true) {
   const milestone = Math.max(5, Math.floor(level / 5) * 5 + 5);
   const capped = level >= maxLevel;
   const identity = '<div class="eyebrow">' + [tiers[unit[1]], unit[2]].join(' · ') +
-    '</div><p class="identity-tags"><span class="faction-' + unit[8] + '">' + unit[8] + '</span><span>' + unit[9] + '</span></p>';
+    '</div><p class="identity-tags"><span class="faction-' + unit[8] + '">' + unit[8] + '</span><span>' + unit[9] +
+    '</span><span>Roster score ' + rosterScore(id, deployed?.level ?? entry.level) + '</span></p>';
   if (deployed) {
     openDialog(detailPortrait(unit[5], mirrored) + identity + '<h2>' + name(id) +
       '</h2><p>Level ' + level + ' · ' + deployed.hp + '/' + deployed.maxHp + ' HP · ' +
@@ -626,21 +640,27 @@ function collectionScreen() {
   const rosterCard = (id, slot = null) => {
     const entry = save.collection[id];
     const partySlot = slot !== null;
+    const inParty = !partySlot && save.team.includes(id);
     return '<div class="roster-slot"><button class="' + portraitClass(id) + ' guild-card' +
-      (!entry.level ? ' muted-card' : '') + '" data-act="details" data-id="' + id + '"' +
+      (!entry.level ? ' muted-card' : '') + (inParty ? ' in-party' : '') + '" data-act="details" data-id="' + id + '"' +
       (entry.level ? ' data-roster-drag="' + id + '"' : '') +
       (partySlot ? ' data-party-slot="' + slot + '"' : '') + '>' +
       '<span class="visually-hidden">' + cardLabel(id) + '</span>' +
-      portraitContents(id, entry.level) + guildShardMeter(entry) +
+      portraitContents(id, entry.level) + (!partySlot ? '<span class="roster-score" aria-label="Roster score ' +
+        rosterScore(id, entry.level) + '">' + rosterScore(id, entry.level) + '</span>' : '') + guildShardMeter(entry) +
+      (inParty ? '<span class="party-check" aria-hidden="true">✓</span><span class="visually-hidden">In your party</span>' : '') +
       '</button></div>';
   };
   const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
-    (!rosterSubgroup || units[id][9] === rosterSubgroup));
+    (!rosterSubgroup || units[id][9] === rosterSubgroup) && (!rosterRarity || tiers[units[id][1]] === rosterRarity))
+    .sort((first, second) => rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
+      name(first).localeCompare(name(second)));
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
     '<div class="party-cards">' + save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
-    rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
+    rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('rarity', 'Rarities', tiers.slice().reverse(), rosterRarity) +
+    rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
     '</div></div>' + (visible.length ? '<div class="collection-cards">' + visible.map(id => rosterCard(id)).join('') + '</div>' :
       '<p>No adventurers match those filters.</p>') + '</section></section>';
 }
@@ -1110,8 +1130,9 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const { id, value } = event.target;
-  if (id === 'roster-faction' || id === 'roster-subgroup') {
+  if (id === 'roster-faction' || id === 'roster-subgroup' || id === 'roster-rarity') {
     if (id === 'roster-faction') rosterFaction = value;
+    else if (id === 'roster-rarity') rosterRarity = value;
     else rosterSubgroup = value;
     render();
     document.getElementById(id).focus();

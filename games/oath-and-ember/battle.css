@@ -28,6 +28,9 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .faction-Chaos{--identity-color:#f1a5a5;--faction-face:#94465b;--faction-shadow:#3e1b2b}
 .roster-filters{display:flex;gap:4px}
 .roster-filters select{background:#101a14;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px;font:inherit;font-size:clamp(10px,1.55dvh,13px);max-width:120px}
+.roster-score{position:absolute;left:2px;bottom:calc(max(13px,16%) + 3px);padding:1px 2px;border-radius:3px;background:#101b17d9;color:#e4e3c6;font-size:clamp(7px,1.4dvh,11px);font-weight:800;line-height:1}
+.guild-card.in-party img{filter:brightness(.78) drop-shadow(0 3px 3px #0008)}
+.party-check{position:absolute;z-index:1;left:50%;top:47%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(14px,4.2dvh,30px);aspect-ratio:1;background:#18392cd9;color:#e6ffdc;border:1px solid #a9d89a;border-radius:50%;font-size:clamp(10px,2.8dvh,22px);font-weight:900;line-height:1;box-shadow:0 2px 7px #0008;pointer-events:none}
 .battle-screen .heading{margin:0;align-items:center}
 .battle-screen .heading h1{font-size:clamp(18px,3.3vh,34px);margin:0}
 .battle-screen .heading .eyebrow{margin:0 0 2px}
@@ -162,6 +165,8 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
   .compact-roster{--party-size:min(clamp(29px,8.3dvh,50px),23.5%);--collection-size:min(clamp(24px,6.4dvh,39px),11.7%);gap:4px}
   .roster-shelf{padding:4px;gap:3px}
   .roster-shelf .row>small{font-size:9px}
+  .roster-filters{gap:2px}
+  .roster-filters select{font-size:9px;padding:2px;max-width:70px}
 }
 @media(max-height:450px){
   body:has([data-screen=battle]) header{padding-block:2px}
