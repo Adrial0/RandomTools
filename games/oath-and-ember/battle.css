@@ -234,7 +234,14 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
   .battle-screen .battletext{min-height:0}
 }
 .unit-info h2{overflow-wrap:anywhere}
-dialog.unit-dialog{width:min(840px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 10px);padding:0;border:1px solid #89946d;border-radius:13px;overflow:auto;background:#14231b}
+dialog.unit-dialog{position:fixed;inset:0;z-index:5;margin:auto;height:fit-content;width:min(840px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 10px);padding:0;border:1px solid #89946d;border-radius:13px;overflow:auto;background:#14231b;box-shadow:0 10px 45px #000c}
+.term-link{padding:0 2px;background:none;border:0;border-radius:2px;color:#dcbd7d;text-decoration:underline;text-underline-offset:2px;font-size:.85em}
+.term-link.term-keyword{font-size:1em;font-weight:750;color:#a9e5d1}
+#keyword-window{position:fixed;inset:auto 10px 10px auto;margin:0;width:min(285px,calc(100vw - 20px));padding:10px;border:1px solid #96aa83;border-radius:9px;color:var(--text);background:#162820;box-shadow:0 5px 25px #000b}
+#keyword-window h2,#keyword-window p{margin:0}
+#keyword-window h2{font-size:16px;color:var(--gold)}
+#keyword-window p{margin-top:4px}
+#keyword-window button{padding:1px 6px}
 .unit-info{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 .unit-showcase{--showcase-art:url('../guildmaster_dungeons/images/backgrounds/ironpeak-mountains.png');display:grid;grid-template-rows:auto auto auto minmax(92px,1fr) auto;gap:4px;justify-items:center;align-items:center;min-height:0;position:relative;isolation:isolate;padding:clamp(7px,2.5dvh,22px);text-align:center;background:radial-gradient(ellipse at 50% 63%,transparent 5%,var(--faction-shadow) 92%),linear-gradient(#14251b52,#14251bc9),var(--showcase-art) center/cover}
 .unit-showcase.faction-Wild{--showcase-art:url('../guildmaster_dungeons/images/backgrounds/greenwood-forest.png')}

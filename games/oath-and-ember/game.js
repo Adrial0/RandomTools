@@ -3,7 +3,7 @@
 const art = '../guildmaster_dungeons/images/';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const units = {
-  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'armor', 'Ironclad', 'Order', 'Soldiers'],
+  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'block', 'Ironclad', 'Order', 'Soldiers'],
   bow: ['Archer', 0, 'ranged', 2, 7, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild', 'Scouts'],
   rogue: ['Rogue', 1, 'melee', 9, 5, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos', 'Raiders'],
   priest: ['Priest', 1, 'ranged', 7, 4, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Clergy', 'Order'],
@@ -14,27 +14,27 @@ const units = {
   frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages'],
   healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
   hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
-  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
-  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders'],
+  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'extra-attack', 'Twin Blades', 'Order', 'Soldiers'],
+  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'lifesteal', 'Blood Blade', 'Chaos', 'Raiders'],
   pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'fireball', 'Fireball', 'Chaos', 'Mages'],
   storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
-  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
+  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'block', 'Barkskin', 'Wild', 'Druids'],
   saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
   sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
   raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
-  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
-  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'deploy', 'Spark', 'Order', 'Mages'],
-  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'heal', 'Blessing', 'Order', 'Clergy', 'Clergy'],
-  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'buff', 'Battle Cry', 'Order', 'Soldiers', 'Soldiers'],
+  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'ally-aid', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
+  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'ally-arrives', 'Welcome', 'Order', 'Mages'],
+  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'regeneration', 'Blessing', 'Order', 'Clergy'],
+  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'ally-block', 'Shield Prayer', 'Order', 'Soldiers'],
   paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
-  hunter: ['Hunter', 0, 'ranged', 5, 5, 'roster/hunter', 'charge', 'Ambush', 'Wild', 'Scouts'],
+  hunter: ['Hunter', 0, 'ranged', 5, 4, 'roster/hunter', 'extra-attack', 'Quick Shot', 'Wild', 'Scouts'],
   gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids'],
-  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'pierce', 'Gale', 'Wild', 'Beasts'],
+  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'regeneration', 'Second Wind', 'Wild', 'Beasts'],
   stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
-  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'weaken-front', 'Feint', 'Chaos', 'Raiders'],
+  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'lifesteal', 'Bloodlust', 'Chaos', 'Raiders'],
   berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
   minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos', 'Beasts'],
-  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'buff', 'Raise the Banner', 'Chaos', 'Undead', 'Undead'],
+  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'enemy-death', 'Soul Harvest', 'Chaos', 'Undead'],
 };
 const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
 const factions = ['Order', 'Wild', 'Chaos'];
@@ -191,6 +191,7 @@ async function claimGemReward(id) {
 const app = document.querySelector('#app');
 const nav = document.querySelector('#nav');
 const dialog = document.querySelector('#dialog');
+const keywordWindow = document.querySelector('#keyword-window');
 const notice = document.querySelector('#notice');
 let page = 'Town';
 let battle = null;
@@ -256,7 +257,7 @@ function rosterScore(id, level) {
 }
 const partyPower = () => save.team.reduce((total, id) => total + rosterScore(id, save.collection[id].level), 0);
 const maxHeroLevel = 20;
-const heroHealth = level => 100 + (level - 1) * 15;
+const heroHealth = level => 100 + (level - 1) * 5;
 const heroPowerGoal = level => 1100 + (level - 1) * 250;
 function validHeroLevel(level) {
   return Number.isInteger(level) ? Math.max(1, Math.min(maxHeroLevel, level)) : 1;
@@ -284,21 +285,26 @@ const abilityText = (id, level) => {
   const scope = support.board ? 'across the board' : 'in this row';
   const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
   return {
-    armor: 'Passive · Reduce incoming attack damage by ' + power + ' (minimum 1).',
-    pierce: 'On attack · Deal ' + power + ' damage to the enemy directly behind the target.',
+    block: 'Passive · Block ' + power,
+    pierce: 'Attacks · Pierce ' + power,
+    'extra-attack': 'Attacks · Extra attack',
+    lifesteal: 'Attacks · Lifesteal ' + (power + 1),
+    regeneration: 'End of turn · Regeneration ' + (power + 1),
     kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
     heal: 'Start of turn · Heal other allies ' + scope + ' by ' + support.amount + ' HP.' +
       (tag ? ' ' + tag + ' allies heal for ' + support.bonus + ' more.' : '') + stacking,
     deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.',
     thorns: 'When attacked · Deal ' + power + ' damage back, even on a lethal hit.',
-    death: 'On death · Heal your hero by ' + (power + 2) + ' HP.',
+    death: 'Death · Heal your hero by ' + (power + 2) + ' HP.',
     buff: 'Start of turn · Give other allies ' + scope + ' +' + support.amount + ' Attack this turn.' +
       (tag ? ' ' + tag + ' allies gain +' + support.bonus + ' more.' : '') + stacking,
     charge: 'First attack · Deal ' + chargeDamage(id, level) + ' extra damage.',
-    fireball: 'On hitting an enemy · Deal ' + (power + 2) + ' additional fire damage to all surviving enemies in that row.',
+    fireball: 'Attacks · Deal ' + (power + 2) + ' extra fire damage to all surviving enemies in the target’s row.',
     weaken: 'On deploy · Reduce Attack of all enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
-    'weaken-front': 'On deploy · Reduce the nearest enemy’s Attack in this row by ' + power +
-      ' until the end of their next turn (minimum 1 Attack).',
+    'ally-arrives': 'Ally appears · Give the new ally +' + power + ' Attack until the end of this turn.',
+    'ally-aid': 'Ally attacked · Heal the ally for ' + power + ' HP if they survive and are in this row. Soldiers heal for ' + (power * 2) + ' HP.',
+    'ally-block': 'Ally block triggered · Heal the blocking ally for ' + (power + 1) + ' HP if they survive.',
+    'enemy-death': 'Enemy death · Heal your hero for ' + power + ' HP.',
   }[units[id][6]];
 };
 
@@ -309,6 +315,7 @@ function say(message) {
   toastTimeout = setTimeout(() => { notice.textContent = ''; }, 3500);
 }
 function openDialog(content, backToRewards = false, chest = false, unitInfo = false) {
+  if (dialog.open && dialog.matches(':modal') === unitInfo) dialog.close();
   dialog.classList.toggle('chest-dialog', chest);
   dialog.classList.toggle('unit-dialog', unitInfo);
   if (unitInfo) dialog.setAttribute('aria-labelledby', 'unit-info-name');
@@ -317,7 +324,10 @@ function openDialog(content, backToRewards = false, chest = false, unitInfo = fa
     (backToRewards ? '<button class="wide" data-act="reward">Back to rewards</button>' : '') +
     '<form method="dialog"><button class="' + (chest ? 'primary' : 'wide') + '">' +
     (chest ? 'Continue' : 'Close') + '</button></form></div>';
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    if (unitInfo) dialog.show();
+    else dialog.showModal();
+  }
 }
 const destinations = [
   ['Tavern', 'Recruit adventurers'],
@@ -357,16 +367,51 @@ function campaignScreen() {
         '</small></button>';
     }).join('') + '</div></div></section>';
 }
-const abilityIcons = { armor:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
-  charge:'⚔', fireball:'✹', weaken:'↓', 'weaken-front':'↓' };
+const keywordHelp = {
+  block: ['Block', 'Reduce each hit against this unit by the Block number, down to zero damage.'],
+  pierce: ['Pierce', 'Deal damage equal to the Pierce number to the enemy one tile directly behind the attack target.'],
+  'extra-attack': ['Extra attack', 'Attack twice in a row. The second attack picks a target again and requires the unit to survive the first attack.'],
+  lifesteal: ['Lifesteal', 'Heal this unit by the Lifesteal number after it attacks. Healing stops at maximum HP.'],
+  regeneration: ['Regeneration', 'Heal this unit by the Regeneration number when its trigger occurs. Healing stops at maximum HP.'],
+};
+const triggerHelp = {
+  'On kill': 'Triggers when this adventurer lands the final hit on an enemy adventurer.',
+  Attacks: 'Triggers when this adventurer attacks. Each extra attack counts separately.',
+  Death: 'Triggers when this adventurer is defeated.',
+  'Ally appears': 'Triggers when another allied adventurer is deployed.',
+  'Ally attacked': 'Triggers when an enemy attack hits another allied adventurer.',
+  'End of turn': 'Triggers after this side finishes attacking.',
+  'Start of turn': 'Triggers before this side starts attacking.',
+  'Enemy death': 'Triggers when any enemy adventurer is defeated, regardless of who lands the final hit.',
+  'Ally block triggered': 'Triggers when another allied adventurer uses Block to reduce incoming damage.',
+  'On deploy': 'Triggers when this adventurer is placed on the board.',
+  Passive: 'Works whenever its condition is met.',
+  'When attacked': 'Triggers when an enemy attacks this adventurer.',
+  'First attack': 'Triggers the first time this adventurer attacks after being deployed.',
+};
+function showKeyword(id) {
+  const explanation = keywordHelp[id] ?? (Object.hasOwn(triggerHelp, id) ? [id, triggerHelp[id]] : null);
+  if (!explanation) return;
+  const [title, description] = explanation;
+  keywordWindow.innerHTML = '<div class="row"><h2>' + title +
+    '</h2><button data-act="close-keyword" aria-label="Close explanation">×</button></div><p>' + description + '</p>';
+  if (!keywordWindow.matches(':popover-open')) keywordWindow.showPopover();
+}
+const abilityIcons = { block:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
+  charge:'⚔', fireball:'✹', weaken:'↓', 'extra-attack':'⚔', lifesteal:'♥', regeneration:'✚', 'ally-arrives':'↑',
+  'ally-aid':'✚', 'ally-block':'⬟', 'enemy-death':'✦' };
 function infoAbility(id, level, preview = false) {
   const unit = units[id];
   const [trigger, description] = abilityText(id, level).split(' · ');
   const stacking = description.match(/ Once per (side|row) for this adventurer\.$/);
+  const effect = units[id][6];
+  const triggerTag = '<button class="term-link" data-act="keyword" data-id="' + trigger + '">' + trigger + '</button>';
+  const descriptionTag = Object.hasOwn(keywordHelp, effect) ? '<button class="term-link term-keyword" data-act="keyword" data-id="' +
+    effect + '">' + description + '</button>' : (stacking ? description.slice(0, stacking.index) : description);
   return '<article class="info-ability' + (preview ? ' info-ability-preview' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
     abilityIcons[unit[6]] + '</span><div><div class="info-ability-heading"><strong>' +
-    (preview ? 'Ability upgrade' : unit[7]) + '</strong><span>' + (preview ? 'Level ' + level : trigger) +
-    '</span></div><p>' + (stacking ? description.slice(0, stacking.index) : description) +
+    (preview ? 'Ability upgrade' : unit[7]) + '</strong>' + (preview ? '<span>Level ' + level + '</span>' : triggerTag) +
+    '</div><p>' + descriptionTag +
     '</p>' + (stacking && !preview ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') + '</div></article>';
 }
 function infoStat(label, icon, value, next = null) {
@@ -405,7 +450,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true) {
     infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
     infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
     '<div class="info-abilities">' + infoAbility(id, level) +
-    (next ? infoAbility(id, milestone, true) : '') + '</div>' + progression + '</div></section>', fromReward, false, true);
+    (next && unit[6] !== 'extra-attack' ? infoAbility(id, milestone, true) : '') +
+    '</div>' + progression + '</div></section>', fromReward, false, true);
 }
 
 function createSide(ids, levels, pet, heroHp, heroLevel = null) {
@@ -427,6 +473,7 @@ function refill(side, slot) {
 }
 function start(stage, opponent = null) {
   if ((battle && !battle.result) || (!opponent && !stageUnlocked(stage))) return;
+  if (dialog.open && dialog.classList.contains('unit-dialog')) dialog.close();
   const zoneIndex = stageZone(stage);
   const level = stageLevel(stage);
   const zone = zones[zoneIndex];
@@ -483,22 +530,73 @@ const mark = (left, index, text) => ({ left, index, text });
 async function showAbility(kind, id, source, targets) {
   battle.effect = null;
   battle.ability = { kind, source, targets };
-  battle.line = (source.left ? 'Ally' : 'Enemy') + ' · ' + units[id][7];
+  battle.line = (source.left ? 'Ally' : 'Enemy') + ' · ' + (keywordHelp[units[id][6]]?.[0] ?? units[id][7]);
   render();
   await delay(550);
   battle.ability = null;
 }
-async function deathAbility(side, left, index, fallen) {
-  if (!fallen || units[fallen.id][6] !== 'death') return;
-  const healed = Math.min(side.maxHealth - side.health, abilityPower(fallen.id, fallen.level) + 2);
+async function healHero(side, left, sourceIndex, unit, amount) {
+  const healed = Math.min(side.maxHealth - side.health, amount);
   if (!healed) return;
   side.health += healed;
-  await showAbility('heal', fallen.id, mark(left, index), [mark(left, null, '+' + healed + ' HP')]);
+  await showAbility('heal', unit.id, mark(left, sourceIndex), [mark(left, null, '+' + healed + ' HP')]);
+}
+async function healUnit(side, left, sourceIndex, targetIndex, source, amount) {
+  const target = side.grid[targetIndex];
+  if (!target) return;
+  const healed = Math.min(target.maxHp - target.hp, amount);
+  if (!healed) return;
+  target.hp += healed;
+  await showAbility('heal', source.id, mark(left, sourceIndex), [mark(left, targetIndex, '+' + healed + ' HP')]);
+}
+async function reactToCombat(trigger, side, left, targetIndex = null) {
+  const target = side.grid[targetIndex];
+  for (const [index, unit] of side.grid.entries()) {
+    if (!unit || unit === target || units[unit.id][6] !== trigger) continue;
+    const power = abilityPower(unit.id, unit.level);
+    if (trigger === 'enemy-death') await healHero(side, left, index, unit, power);
+    else if (!target) continue;
+    else if (trigger === 'ally-arrives') {
+      target.arrivalBuff = (target.arrivalBuff ?? 0) + power;
+      await showAbility('buff', unit.id, mark(left, index), [mark(left, targetIndex, '+' + power + ' ATK')]);
+    } else if (trigger === 'ally-block') {
+      await healUnit(side, left, index, targetIndex, unit, power + 1);
+    } else if (trigger === 'ally-aid' && rowOf(index) === rowOf(targetIndex)) {
+      const bonus = hasTag(target.id, units[unit.id][10]) ? power : 0;
+      await healUnit(side, left, index, targetIndex, unit, power + bonus);
+    }
+  }
+}
+async function defeatedUnit(side, left, index, fallen, source) {
+  if (!fallen) return;
+  if (units[fallen.id][6] === 'death') {
+    await healHero(side, left, index, fallen, abilityPower(fallen.id, fallen.level) + 2);
+  }
+  const attackerSide = left ? battle.right : battle.left;
+  const attacker = attackerSide.grid[source.index];
+  if (attacker && units[attacker.id][6] === 'kill') {
+    const bonus = abilityPower(attacker.id, attacker.level);
+    attacker.attack += bonus;
+    await showAbility('buff', attacker.id, source, [mark(!left, source.index, '+' + bonus + ' ATK')]);
+  }
+  await reactToCombat('enemy-death', attackerSide, !left);
+}
+async function applyBlock(side, left, index, amount) {
+  const target = side.grid[index];
+  if (!target || units[target.id][6] !== 'block') return 0;
+  const blocked = Math.min(amount, abilityPower(target.id, target.level));
+  if (blocked) {
+    const position = mark(left, index, '−' + blocked + ' DMG');
+    await showAbility('armor', target.id, position, [position]);
+  }
+  return blocked;
 }
 async function abilityDamage(kind, id, source, side, left, index, amount) {
-  const fallen = damageUnit(side, index, amount);
-  await showAbility(kind, id, source, [mark(left, index, '−' + amount)]);
-  await deathAbility(side, left, index, fallen);
+  const blocked = await applyBlock(side, left, index, amount);
+  const fallen = damageUnit(side, index, amount - blocked);
+  if (amount > blocked) await showAbility(kind, id, source, [mark(left, index, '−' + (amount - blocked))]);
+  await defeatedUnit(side, left, index, fallen, source);
+  if (blocked) await reactToCombat('ally-block', side, left, index);
 }
 async function deploy(side, enemy, slot, index, left) {
   const id = side.hand[slot];
@@ -515,6 +613,7 @@ async function deploy(side, enemy, slot, index, left) {
     ' in row ' + (rowOf(index) + 1) + '.';
   render();
   await delay(340);
+  await reactToCombat('ally-arrives', side, left, index);
   if (unit[6] === 'deploy') {
     const target = enemyIndex(enemy, rowOf(index), left);
     if (target !== undefined) {
@@ -522,10 +621,9 @@ async function deploy(side, enemy, slot, index, left) {
       await abilityDamage('spell', id, mark(left, index), enemy, !left, target, power + 1);
     }
   }
-  if (unit[6] === 'weaken' || unit[6] === 'weaken-front') {
+  if (unit[6] === 'weaken') {
     const targets = [];
-    const affected = unit[6] === 'weaken' ? rowIndices(index) : [enemyIndex(enemy, rowOf(index), left)];
-    for (const target of affected) {
+    for (const target of rowIndices(index)) {
       const opponent = enemy.grid[target];
       if (!opponent) continue;
       const weakened = opponent.weakened ?? 0;
@@ -544,7 +642,10 @@ async function attackPhase(side, defender, left) {
     return left ? row.reverse() : row;
   });
   for (const unit of side.grid) {
-    if (unit) unit.buff = 0;
+    if (unit) {
+      unit.buff = unit.arrivalBuff ?? 0;
+      unit.arrivalBuff = 0;
+    }
   }
   for (const index of order) {
     const unit = side.grid[index];
@@ -576,66 +677,79 @@ async function attackPhase(side, defender, left) {
     if (!unit) continue;
     const inFront = rowIndices(index).some(other => (left ? other > index : other < index) && side.grid[other]);
     if (units[unit.id][2] === 'melee' && inFront) continue;
-    const hit = enemyIndex(defender, rowOf(index), left);
-    const target = defender.grid[hit];
-    let damage = currentAttack(unit);
-    const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
-    battle.effect = { ...attack, phase: 'windup' };
-    battle.line = (left ? 'An ally' : 'An enemy') + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
-    render();
-    await delay(360);
-    const ability = units[unit.id][6];
-    const source = mark(left, index);
-    if (ability === 'charge' && !unit.charged) {
-      const bonus = chargeDamage(unit.id, unit.level);
-      unit.charged = true;
-      damage += bonus;
-      await showAbility('spell', unit.id, source, [mark(!left, hit ?? null, '+' + bonus + ' DMG')]);
-    }
-    const defense = target && units[target.id][6];
-    if (defense === 'armor') {
-      const blocked = Math.min(damage - 1, abilityPower(target.id, target.level));
-      if (blocked > 0) {
-        damage -= blocked;
-        const armor = mark(!left, hit, '−' + blocked + ' DMG');
-        await showAbility('armor', target.id, armor, [armor]);
-      }
-    }
-    const fallen = target ? damageUnit(defender, hit, damage) : null;
-    if (!target) defender.health = Math.max(0, defender.health - damage);
-    battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
-    battle.effect = { ...attack, phase: 'impact', damage };
-    const ended = endCheck();
-    render();
-    await delay(570);
-    if (ended) return;
-    if (!target) continue;
-    await deathAbility(defender, !left, hit, fallen);
-    const behind = hit + (left ? 1 : -1);
-    if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
-      await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level));
-    }
-    if (ability === 'fireball') {
-      const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
-      const flames = abilityPower(unit.id, unit.level) + 2;
-      if (spread.length) {
-        const defeated = spread.map(tile => damageUnit(defender, tile, flames));
-        await showAbility('spell', unit.id, source, spread.map(tile => mark(!left, tile, '−' + flames)));
-        for (const [spot, tile] of spread.entries()) await deathAbility(defender, !left, tile, defeated[spot]);
-      }
-    }
-    if (fallen && ability === 'kill') {
-      const bonus = abilityPower(unit.id, unit.level);
-      unit.attack += bonus;
-      await showAbility('buff', unit.id, source, [mark(left, index, '+' + bonus + ' ATK')]);
-    }
-    if (defense === 'thorns') {
-      await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level));
+    const strikes = units[unit.id][6] === 'extra-attack' ? 2 : 1;
+    for (let strike = 0; strike < strikes && side.grid[index] === unit; strike++) {
+      if (strike) await showAbility('buff', unit.id, mark(left, index), [mark(left, index, 'Extra attack')]);
+      if (await strikeWithUnit(side, defender, left, index, unit)) return;
     }
   }
-  for (const unit of side.grid) {
-    if (unit) unit.weakened = 0;
+  for (const index of order) {
+    const unit = side.grid[index];
+    if (!unit) continue;
+    if (units[unit.id][6] === 'regeneration') {
+      await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level) + 1);
+    }
+    unit.buff = 0;
+    unit.weakened = 0;
   }
+}
+async function strikeWithUnit(side, defender, left, index, unit) {
+  const hit = enemyIndex(defender, rowOf(index), left);
+  const target = defender.grid[hit];
+  let damage = currentAttack(unit);
+  const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
+  battle.effect = { ...attack, phase: 'windup' };
+  battle.line = (left ? 'An ally' : 'An enemy') + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
+  render();
+  await delay(360);
+  const ability = units[unit.id][6];
+  const source = mark(left, index);
+  if (ability === 'charge' && !unit.charged) {
+    const bonus = chargeDamage(unit.id, unit.level);
+    unit.charged = true;
+    damage += bonus;
+    await showAbility('spell', unit.id, source, [mark(!left, hit ?? null, '+' + bonus + ' DMG')]);
+  }
+  const defense = target && units[target.id][6];
+  const blocked = target ? await applyBlock(defender, !left, hit, damage) : 0;
+  damage -= blocked;
+  const fallen = target ? damageUnit(defender, hit, damage) : null;
+  if (!target) defender.health = Math.max(0, defender.health - damage);
+  battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
+  battle.effect = { ...attack, phase: 'impact', damage };
+  const ended = endCheck();
+  render();
+  await delay(570);
+  if (ended) return true;
+  if (ability === 'lifesteal') await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level) + 1);
+  if (!target) return false;
+  await defeatedUnit(defender, !left, hit, fallen, source);
+  if (blocked) await reactToCombat('ally-block', defender, !left, hit);
+  await reactToCombat('ally-aid', defender, !left, hit);
+  const behind = hit + (left ? 1 : -1);
+  if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
+    await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level));
+  }
+  if (ability === 'fireball') {
+    const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
+    const flames = abilityPower(unit.id, unit.level) + 2;
+    if (spread.length) {
+      const impacts = [];
+      for (const tile of spread) {
+        const shield = await applyBlock(defender, !left, tile, flames);
+        impacts.push({ tile, shield, fallen: damageUnit(defender, tile, flames - shield) });
+      }
+      await showAbility('spell', unit.id, source, impacts.map(({ tile, shield }) => mark(!left, tile, '−' + (flames - shield))));
+      for (const { tile, shield, fallen } of impacts) {
+        await defeatedUnit(defender, !left, tile, fallen, source);
+        if (shield) await reactToCombat('ally-block', defender, !left, tile);
+      }
+    }
+  }
+  if (defense === 'thorns') {
+    await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level));
+  }
+  return false;
 }
 function cpuDeploy() {
   const options = [];
@@ -1279,6 +1393,7 @@ function render() {
 }
 function navigate(to, zone = null) {
   if (battle && (battle.busy || !battle.result)) return;
+  if (dialog.open && dialog.classList.contains('unit-dialog')) dialog.close();
   battle = null;
   page = to;
   selectedZone = to === 'Campaign' ? zone : null;
@@ -1386,7 +1501,12 @@ app.addEventListener('keydown', event => {
 dialog.addEventListener('click', event => {
   if (dialog.classList.contains('chest-dialog') && !event.target.closest('button')) dialog.close();
 });
-dialog.addEventListener('close', () => app.querySelector('[data-act="next-battle"]')?.focus());
+dialog.addEventListener('close', () => {
+  if (!dialog.open) app.querySelector('[data-act="next-battle"]')?.focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && keywordWindow.matches(':popover-open')) keywordWindow.hidePopover();
+});
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
@@ -1406,6 +1526,8 @@ document.addEventListener('click', event => {
     case 'best-party': assignBestParty(); break;
     case 'hero-info': if (page === 'Guild Hall' && !battle) openHeroInfo(); break;
     case 'hero-upgrade': upgradeHero(); break;
+    case 'keyword': showKeyword(id); break;
+    case 'close-keyword': keywordWindow.hidePopover(); break;
     case 'gem-rewards': openGemRewards(); break;
     case 'claim-gems': void claimGemReward(id); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
