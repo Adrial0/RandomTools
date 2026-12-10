@@ -12,8 +12,6 @@ const audioSettings = readLocal(audioKey, { music: .18, effects: .4 });
 const soundtrack = new Audio('../guildmaster_dungeons/MainTheme.mp3');
 soundtrack.loop = true;
 soundtrack.volume = audioSettings.music;
-const clickSound = new Audio('../guildmaster/audio/sound%20effects/button%20select.mp3');
-clickSound.preload = 'none';
 let audioContext;
 
 function readLocal(key, fallback) {
@@ -22,19 +20,44 @@ function readLocal(key, fallback) {
 function writeLocal(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
-function playCombatSound() {
-  if (!audioContext || !audioSettings.effects) return;
+function soundTone(type, frequency, endFrequency, start, duration, strength) {
   const tone = audioContext.createOscillator();
   const volume = audioContext.createGain();
-  const now = audioContext.currentTime;
-  tone.type = 'triangle';
-  tone.frequency.setValueAtTime(145, now);
-  tone.frequency.exponentialRampToValueAtTime(65, now + .13);
-  volume.gain.setValueAtTime(audioSettings.effects * .13, now);
-  volume.gain.exponentialRampToValueAtTime(.001, now + .14);
+  tone.type = type;
+  tone.frequency.setValueAtTime(frequency, start);
+  tone.frequency.exponentialRampToValueAtTime(endFrequency, start + duration);
+  volume.gain.setValueAtTime(.0001, start);
+  volume.gain.linearRampToValueAtTime(audioSettings.effects * strength, start + .006);
+  volume.gain.exponentialRampToValueAtTime(.0001, start + duration);
   tone.connect(volume).connect(audioContext.destination);
-  tone.start(now);
-  tone.stop(now + .15);
+  tone.start(start);
+  tone.stop(start + duration);
+}
+function playGameSound(kind, progress = 0, offset = 0) {
+  if (!audioContext || audioContext.state !== 'running' || !audioSettings.effects) return;
+  const now = audioContext.currentTime + offset;
+  if (kind === 'shard') {
+    const pitch = 760 * 2 ** (progress * .75);
+    soundTone('sine', pitch, pitch, now, .095, .09);
+    soundTone('sine', pitch * 2.5, pitch * 2.5, now, .045, .025);
+  } else if (kind === 'chest' || kind === 'unlock') {
+    const chest = kind === 'chest';
+    if (chest) {
+      soundTone('triangle', 155, 52, now, .23, .25);
+      soundTone('square', 240, 85, now, .055, .03);
+    }
+    const notes = chest ? [262, 392, 523, 659] : [523, 659, 784, 1047];
+    notes.forEach((pitch, index) => {
+      const start = now + (chest ? .08 : 0) + index * .055;
+      soundTone('triangle', pitch, pitch, start, .26, .09);
+      soundTone('sine', pitch * 2, pitch * 2, start, .18, .035);
+    });
+  } else if (kind === 'melee') {
+    soundTone('triangle', 155, 62, now, .145, .16);
+    soundTone('square', 330, 109, now, .042, .025);
+  } else if (kind === 'ranged') {
+    soundTone('triangle', 420, 120, now, .09, .095);
+  }
 }
 function profileScreen() {
   const me = socialData?.me;
@@ -192,11 +215,13 @@ async function resetProgress() {
   say('Progress reset.');
 }
 
-document.addEventListener('pointerdown', () => {
+function startGameAudio() {
   if (!audioContext && globalThis.AudioContext) audioContext = new AudioContext();
   if (audioContext?.state === 'suspended') void audioContext.resume();
   if (soundtrack.paused && audioSettings.music) void soundtrack.play().catch(() => {});
-}, { passive: true });
+}
+document.addEventListener('pointerdown', startGameAudio, { passive: true });
+document.addEventListener('keydown', startGameAudio);
 document.addEventListener('input', event => {
   const kind = event.target.dataset.volume;
   if (kind !== 'music' && kind !== 'effects') return;
@@ -212,11 +237,6 @@ document.addEventListener('input', event => {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
-  if (audioSettings.effects) {
-    clickSound.volume = audioSettings.effects;
-    clickSound.currentTime = 0;
-    void clickSound.play().catch(() => {});
-  }
   const act = button.dataset.act;
   if (act === 'profile-tab') { profileTab = button.dataset.id; render(); }
   else if (act === 'rename-profile') openRenameProfile();

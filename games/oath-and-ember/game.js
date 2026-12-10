@@ -637,7 +637,7 @@ async function deploy(side, enemy, slot, index, left) {
   battle.line = (left ? 'Your side' : 'The enemy') + (replaced ? ' replaces an adventurer' : ' deploys an adventurer') +
     ' in row ' + (rowOf(index) + 1) + '.';
   render();
-  await delay(340);
+  await delay(540);
   await reactToCombat('ally-arrives', side, left, index);
   if (unit[6] === 'deploy') {
     const target = enemyIndex(enemy, rowOf(index), left);
@@ -742,7 +742,7 @@ async function strikeWithUnit(side, defender, left, index, unit) {
   if (!target) defender.health = Math.max(0, defender.health - damage);
   battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
   battle.effect = { ...attack, phase: 'impact', damage };
-  if (typeof playCombatSound === 'function') playCombatSound();
+  if (typeof playGameSound === 'function') playGameSound(attack.ranged ? 'ranged' : 'melee');
   const ended = endCheck();
   render();
   await delay(570);
@@ -1101,6 +1101,7 @@ function grantChest(chest) {
   return { gold, gems, rewards, egg };
 }
 function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' }, animate = false) {
+  const freshReveal = animate;
   animate = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cards = Object.entries(rewards).map(([id, reward]) => {
     const unit = units[id];
@@ -1121,19 +1122,33 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' },
     (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
   openDialog('<section class="chest-reveal"><h2>' + title + '</h2><div class="reward-cards">' +
     cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
+  if (freshReveal && typeof playGameSound === 'function') playGameSound('chest');
   const startTime = performance.now();
   for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
     const { amount, before, goal, unlocked } = rewards[card.dataset.id];
     const meter = card.querySelector('.reward-meter');
     const label = card.querySelector('.reward-total');
+    let counted = 0;
     const update = progress => {
-      const total = before + Math.floor(amount * progress);
+      const received = Math.floor(amount * progress);
+      if (typeof playGameSound === 'function') {
+        if (animate) {
+          for (let shard = counted + 1; shard <= received; shard++) {
+            playGameSound('shard', shard / amount, Math.min(.14, (shard - counted - 1) * .018));
+          }
+        } else if (freshReveal && received > 0) {
+          playGameSound('shard', 1, .32 + index * .07);
+        }
+      }
+      counted = received;
+      const total = before + received;
       const justUnlocked = unlocked && total >= goal;
       const target = justUnlocked ? shardCost(1) : goal;
       const collected = justUnlocked ? total - goal : total;
       if (justUnlocked && !card.classList.contains('reward-unlocked')) {
         card.classList.add('reward-unlocked');
         if (animate) card.classList.add('reward-unlock-burst');
+        if (freshReveal && typeof playGameSound === 'function') playGameSound('unlock', 0, animate ? 0 : .42);
         card.setAttribute('aria-label', card.getAttribute('aria-label') + '. New adventurer unlocked.');
       }
       meter.style.setProperty('--fill', (target ? Math.min(collected / target, 1) * 100 : 100) + '%');
