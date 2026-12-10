@@ -48,12 +48,33 @@ const pets = {
 };
 const eggPools = [['fox', 'slime'], ['fox', 'hawk'], ['slime', 'hawk', 'hare'], ['hawk', 'hare', 'bear'], ['bear', 'hare']];
 const eggTimes = [30, 90, 240, 600, 1200];
-const chapters = [
-  ['Greenwood Crossing', 'greenwood-forest', 'The Briar Company', 'guardian', ['guard','bow','hunter','hunt']],
-  ['Ironpeak Pass', 'ironpeak-mountains', 'The Mountain Watch', 'warden', ['thorn','gnome','crusader','harpy']],
-  ['The Hollow Vault', 'bone-crypt', 'The Pale Court', 'oracle', ['elder','lich','frost','bandit']],
-  ['Emberfall Citadel', 'emberfall-volcano', 'The Ash Banner', 'warlord', ['chief','berserker','minotaur','pyre']],
-  ['The Last Oath', 'voidlands', 'The Riftbound', 'frost-mage', ['lich','paladin','stagking','healer','storm','beacon']],
+const levelsPerZone = 10;
+const zones = [
+  {
+    name: 'Greenwood Crossing', background: 'greenwood-forest', rival: 'The Briar Company', portrait: 'guardian',
+    roster: ['guard', 'bow', 'hunter', 'hunt', 'sentinel', 'bandit'],
+    levels: ['Forest Gate', 'Old Bridge', 'Hunter’s Trail', 'Briar Camp', 'Watchtower', 'Fox Den', 'Fallen Oak', 'Mosswood', 'Deep Grove', 'Briar Keep'],
+  },
+  {
+    name: 'Ironpeak Pass', background: 'ironpeak-mountains', rival: 'The Mountain Watch', portrait: 'warden',
+    roster: ['thorn', 'gnome', 'crusader', 'harpy', 'sniper', 'frost'],
+    levels: ['Foothills', 'Pine Ridge', 'Stone Steps', 'Cold Forge', 'Eagle’s Nest', 'Snowfield', 'Ice Cave', 'Summit Road', 'High Wall', 'Ironpeak Keep'],
+  },
+  {
+    name: 'The Hollow Vault', background: 'bone-crypt', rival: 'The Pale Court', portrait: 'oracle',
+    roster: ['elder', 'bandit', 'rogue', 'viper', 'frost', 'lich'],
+    levels: ['Graveyard', 'Broken Chapel', 'Watch Crypt', 'Bone Hall', 'Sunken Tomb', 'Charnel Pit', 'Secret Passage', 'Pale Court', 'Royal Tomb', 'Vault of Kings'],
+  },
+  {
+    name: 'Emberfall Citadel', background: 'emberfall-volcano', rival: 'The Ash Banner', portrait: 'warlord',
+    roster: ['chief', 'berserker', 'minotaur', 'pyre', 'mage', 'raider', 'blade'],
+    levels: ['Ash Road', 'Burned Fort', 'Cinder Mine', 'Fire Bridge', 'Iron Gate', 'War Camp', 'Furnace Hall', 'Lava Walk', 'Citadel Wall', 'Ember Throne'],
+  },
+  {
+    name: 'The Last Oath', background: 'voidlands', rival: 'The Riftbound', portrait: 'frost-mage',
+    roster: ['lich', 'paladin', 'stagking', 'healer', 'storm', 'beacon', 'elder', 'chief'],
+    levels: ['Rift Gate', 'Shadow Road', 'Lost Shrine', 'Silent Ridge', 'Void Camp', 'Dark Crossing', 'Broken Spire', 'Rift Court', 'Last Stand', 'The Oath'],
+  },
 ];
 
 const saveKey = 'oath-ember-v1';
@@ -74,7 +95,8 @@ function completeParty(ids, collection) {
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
-  gold: 150, seals: 2, maxStage: 0, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
+  gold: 150, seals: 2, wins: 0, arenaWins: 0, eggs: [1,0,0,0,0],
+  campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
   pets: [], activePet: null, hatch: null, team: starters.slice(),
   collection: { ...lockedCollection, ...Object.fromEntries(starters.map(id => [id, { level: 1, shards: 0 }])) },
   chests: [], arenaChests: [], arenaChestClaims: [],
@@ -83,8 +105,13 @@ function readSave(fallback) {
   try {
     const raw = localStorage.getItem(saveKey);
     if (!raw) return fallback;
-    const stored = JSON.parse(raw);
+    const { maxStage, ...stored } = JSON.parse(raw);
     const loaded = { ...structuredClone(initial), ...stored };
+    if (!Array.isArray(stored.campaignProgress)) {
+      const oldWins = Math.max(0, Math.floor(Number(maxStage) || 0));
+      loaded.campaignProgress = zones.map((_, index) => Number(oldWins > index));
+      loaded.legacyZoneAccess = Math.min(oldWins, zones.length - 1);
+    }
     loaded.collection = { ...structuredClone(lockedCollection), ...stored.collection };
     loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
     for (const id of loaded.team) loaded.collection[id].level ||= 1;
@@ -117,7 +144,13 @@ let rosterSubgroup = '';
 let rosterRarity = '';
 let cardDrag = null;
 let suppressCardClick = false;
-let chapterPage = Math.floor(save.maxStage / chapters.length);
+let selectedZone = null;
+const stageZone = stage => Math.floor(stage / levelsPerZone);
+const stageLevel = stage => stage % levelsPerZone;
+const zoneUnlocked = zone => zone >= 0 && zone < zones.length &&
+  (zone <= save.legacyZoneAccess || save.campaignProgress[zone - 1] === levelsPerZone);
+const stageUnlocked = stage => Number.isInteger(stage) && stage >= 0 && zoneUnlocked(stageZone(stage)) &&
+  stageLevel(stage) <= save.campaignProgress[stageZone(stage)];
 const pick = array => array[Math.floor(Math.random() * array.length)];
 function shuffle(ids) {
   const deck = ids.slice();
@@ -193,18 +226,27 @@ function townScreen() {
     '</small></button>').join('') + '</div></section>';
 }
 function campaignScreen() {
-  const count = chapters.length;
-  const latest = Math.floor(save.maxStage / count);
-  return '<section class="screen"><div class="heading"><h1>Campaign</h1><div class="row"><button data-act="chapter" data-id="-1"' +
-    (!chapterPage ? ' disabled' : '') + '>←</button><strong>Act ' + (chapterPage + 1) +
-    '</strong><button data-act="chapter" data-id="1"' + (chapterPage >= latest ? ' disabled' : '') +
-    '>→</button></div></div><div class="campaign-map"><div class="campaign-route">' +
+  if (selectedZone !== null && zoneUnlocked(selectedZone)) {
+    const zone = zones[selectedZone];
+    const cleared = save.campaignProgress[selectedZone];
+    return '<section class="screen"><div class="heading"><div><h1>' + zone.name + '</h1><p>' + cleared +
+      ' / ' + levelsPerZone + ' levels cleared</p></div><button data-act="world-map">World map</button></div>' +
+      '<div class="campaign-map"><div class="zone-stages" style="--zone-art:url(' + art + 'backgrounds/' +
+      zone.background + '.png)">' + zone.levels.map((title, index) => {
+        const stage = selectedZone * levelsPerZone + index;
+        return '<button class="zone-stage" data-act="stage" data-id="' + stage + '"' + (stageUnlocked(stage) ? '' : ' disabled') +
+          '><strong>' + (index + 1) + ' · ' + title + '</strong><small>' +
+          (index < cleared ? 'Cleared' : index === cleared ? 'Ready' : 'Locked') + '</small></button>';
+      }).join('') + '</div></div></section>';
+  }
+  return '<section class="screen"><div class="heading"><h1>Campaign</h1></div><div class="campaign-map"><div class="campaign-route">' +
     '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="20,69 26,22 48,51 73,22 89,40"/></svg>' +
-    chapters.map(([title, background], index) => {
-      const stage = chapterPage * count + index;
-      return '<button class="campaign-stop" style="--stage-art:url(' + art + 'backgrounds/' + background +
-        '.png)" data-act="stage" data-id="' + stage + '"' + (stage > save.maxStage ? ' disabled' : '') +
-        '><strong>' + (index + 1) + ' · ' + title + '</strong><small>' + (stage < save.maxStage ? 'Cleared' : stage === save.maxStage ? 'Ready' : 'Locked') +
+    zones.map((zone, index) => {
+      const unlocked = zoneUnlocked(index);
+      return '<button class="campaign-stop" style="--stage-art:url(' + art + 'backgrounds/' + zone.background +
+        '.png)" data-act="zone" data-id="' + index + '"' + (unlocked ? '' : ' disabled') +
+        '><strong>' + (index + 1) + ' · ' + zone.name + '</strong><small>' +
+        (unlocked ? save.campaignProgress[index] + ' / ' + levelsPerZone + ' cleared' : 'Locked') +
         '</small></button>';
     }).join('') + '</div></div></section>';
 }
@@ -254,17 +296,22 @@ function refill(side, slot) {
   side.hand[slot] = side.deck.shift();
 }
 function start(stage, opponent = null) {
-  if (battle && !battle.result) return;
-  const chapter = chapters[stage % chapters.length];
-  const act = Math.floor(stage / chapters.length);
+  if ((battle && !battle.result) || (!opponent && !stageUnlocked(stage))) return;
+  const zoneIndex = stageZone(stage);
+  const level = stageLevel(stage);
+  const zone = zones[zoneIndex];
+  const offset = level % zone.roster.length;
+  const campaignRoster = [...zone.roster.slice(offset), ...zone.roster.slice(0, offset)]
+    .slice(0, level === levelsPerZone - 1 ? zone.roster.length : 4 + Math.floor(level / 3));
   const cpuIds = opponent ? completeParty(opponent.ids,
-    Object.fromEntries(opponent.ids.map(id => [id, { level: opponent.levels[id] }]))) : chapter[4];
-  const cpuLevels = Object.fromEntries(cpuIds.map(id => [id, opponent ? opponent.levels[id] ?? 1 : 1 + Math.floor(stage / 2)]));
+    Object.fromEntries(opponent.ids.map(id => [id, { level: opponent.levels[id] }]))) : campaignRoster;
+  const cpuLevels = Object.fromEntries(cpuIds.map(id => [id,
+    opponent ? opponent.levels[id] ?? 1 : 1 + zoneIndex * 2 + Math.floor(level / 3)]));
   battle = {
-    stage, mode: opponent ? 'Arena' : 'Campaign', chapter, round: 1, selected: null, busy: false,
+    stage, mode: opponent ? 'Arena' : 'Campaign', zone, round: 1, selected: null, busy: false,
     line: 'Drag a card to deploy · Click a card for details', result: null, match: opponent?.match,
     left: createSide(save.team.slice(), Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), save.activePet, 52),
-    right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null, opponent ? 52 : 29 + stage * 4 + act * 3),
+    right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null, opponent ? 52 : 29 + zoneIndex * 9 + level * 2),
   };
   render();
 }
@@ -283,7 +330,8 @@ function endCheck() {
   if (battle.result === 'victory') {
     save.wins++;
     if (battle.mode === 'Campaign') {
-      save.maxStage = Math.max(save.maxStage, battle.stage + 1);
+      const zone = stageZone(battle.stage);
+      save.campaignProgress[zone] = Math.max(save.campaignProgress[zone], stageLevel(battle.stage) + 1);
       battle.reward = grantChest({ stage: battle.stage, arena: false });
     }
     persist();
@@ -569,11 +617,11 @@ function battlefield() {
         '<div class="' + classes + '"' + position + target + ' title="' + label + '">' + content + '</div>';
     }
   }
-  const background = b.stage % chapters.length === 0 ? 'briar-battle.webp' : art + 'backgrounds/' + b.chapter[1] + '.png';
+  const background = stageZone(b.stage) === 0 ? 'briar-battle.webp' : art + 'backgrounds/' + b.zone.background + '.png';
   return '<div class="battlefield" style="--scene:url(' + background + ')">' +
     '<div class="round">Round ' + b.round + (b.busy ? ' · Combat' : ' · Deployment') + '</div><div class="field">' +
     hero(b.left, true, 'Your Hero', 'crusader') + '<div class="board">' + tiles + boardLines + '</div>' +
-    hero(b.right, false, b.mode === 'Arena' ? 'Arena Challenger' : b.chapter[2], b.chapter[3]) +
+    hero(b.right, false, b.mode === 'Arena' ? 'Arena Challenger' : b.zone.rival, b.zone.portrait) +
     '</div><div class="battletext">' + b.line + '</div></div>';
 }
 
@@ -636,11 +684,11 @@ function battleScreen() {
       '" aria-pressed="' + (b.selected === slot) + '"' + (b.busy || b.result ? ' disabled' : '') + '>' +
       portraitContents(id, b.left.levels[id]) + '</button>';
   }).join('');
-  return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
-    (Math.floor(b.stage / chapters.length) + 1) + ' · Stage ' + (b.stage % chapters.length + 1)) +
-    '</div><h1>' + (arena ? 'Challenge Battle' : b.chapter[0]) + '</h1></div><button data-act="' +
+  return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' :
+    b.zone.name + ' · Level ' + (stageLevel(b.stage) + 1)) +
+    '</div><h1>' + (arena ? 'Challenge Battle' : b.zone.levels[stageLevel(b.stage)]) + '</h1></div><button data-act="' +
     (b.result ? 'leave-battle' : 'resign') + '"' + (b.busy ? ' disabled' : '') + '>' +
-    (b.result ? (arena ? 'Back to Arena' : 'Campaign map') : 'Resign') + '</button></div>' + battlefield() +
+    (b.result ? (arena ? 'Back to Arena' : 'Back to zone') : 'Resign') + '</button></div>' + battlefield() +
     '<div class="dock"><section class="hand-tray" aria-label="Deployment hand">' +
     (b.result && !b.busy ? '<div class="result"><h2>' + (b.result === 'draw' ? 'Draw' : 'Defeat') +
       '</h2><p>Change your party or try another battle.</p><div class="compact">' +
@@ -650,20 +698,21 @@ function battleScreen() {
 }
 function victoryScreen() {
   const arena = battle.mode === 'Arena';
+  const next = arena || stageUnlocked(battle.stage + 1);
   return '<section class="victory-screen"><h1>Victory</h1>' +
     (battle.arenaReport ? '<p>' + battle.arenaReport + '</p>' : '') +
     (battle.arenaReward ? '<p>A chest is unlocking in the Arena.</p>' : '') +
-    '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : 'Campaign') +
-    '</button><button class="primary" data-act="next-battle">Next battle</button></div></section>';
+    '<div class="row"><button data-act="leave-battle">Back to ' + (arena ? 'Arena' : next ? 'zone' : 'Campaign') +
+    '</button>' + (next ? '<button class="primary" data-act="next-battle">Next battle</button>' : '') + '</div></section>';
 }
 function rosterSelect(key, label, values, current) {
   return '<select id="roster-' + key + '" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() +
     '</option>' + values.map(value => '<option' + (value === current ? ' selected' : '') + '>' + value + '</option>').join('') + '</select>';
 }
-function collectionGap(ownedCount, lockedCount, rows, size) {
-  const remaining = (rows - ownedCount % rows) % rows;
-  return lockedCount && remaining ? '<span class="collection-gap collection-gap-' + size +
-    '" style="grid-row:span ' + remaining + '" aria-hidden="true"></span>' : '';
+const collectionRows = 3;
+function collectionGap(ownedCount, lockedCount) {
+  const remaining = (collectionRows - ownedCount % collectionRows) % collectionRows;
+  return lockedCount && remaining ? '<span style="grid-row:span ' + remaining + '" aria-hidden="true"></span>' : '';
 }
 function collectionScreen() {
   const rosterCard = (id, slot = null) => {
@@ -675,8 +724,8 @@ function collectionScreen() {
       (entry.level ? ' data-roster-drag="' + id + '"' : '') +
       (partySlot ? ' data-party-slot="' + slot + '"' : '') + '>' +
       '<span class="visually-hidden">' + cardLabel(id) + '</span>' +
-      portraitContents(id, entry.level) + (!partySlot ? '<span class="roster-score" aria-label="Roster score ' +
-        rosterScore(id, entry.level) + '">' + rosterScore(id, entry.level) + '</span>' : '') + guildShardMeter(entry) +
+      portraitContents(id, entry.level) + '<span class="roster-score" aria-label="Roster score ' +
+      rosterScore(id, entry.level) + '">' + rosterScore(id, entry.level) + '</span>' + guildShardMeter(entry) +
       (inParty ? '<span class="party-check" aria-hidden="true">✓</span><span class="visually-hidden">In your party</span>' : '') +
       '</button></div>';
   };
@@ -692,12 +741,13 @@ function collectionScreen() {
   const locked = visible.filter(id => !save.collection[id].level);
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
-    '<div class="party-cards">' + save.team.map((id, slot) => rosterCard(id, slot)).join('') +
+    '<div class="party-cards roster-strip" role="region" aria-label="Party cards" tabindex="0">' +
+    save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
     rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('rarity', 'Rarities', tiers.slice().reverse(), rosterRarity) +
     rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
-    '</div></div>' + (visible.length ? '<div class="collection-cards">' + owned.map(id => rosterCard(id)).join('') +
-      collectionGap(owned.length, locked.length, 3, 'wide') + collectionGap(owned.length, locked.length, 4, 'narrow') +
+    '</div></div>' + (visible.length ? '<div class="collection-cards roster-strip" role="region" aria-label="Collection cards" tabindex="0" style="--collection-rows:' +
+      collectionRows + '">' + owned.map(id => rosterCard(id)).join('') + collectionGap(owned.length, locked.length) +
       locked.map(id => rosterCard(id)).join('') + '</div>' :
       '<p>No adventurers match those filters.</p>') + '</section></section>';
 }
@@ -981,16 +1031,20 @@ function render() {
   else if (battle) app.innerHTML = battleScreen();
   else if (page === 'Town') app.innerHTML = townScreen();
   else if (page === 'Campaign') app.innerHTML = campaignScreen();
-  else if (page === 'Guild Hall') app.innerHTML = collectionScreen();
+  else if (page === 'Guild Hall') {
+    const offsets = [...app.querySelectorAll('.roster-strip')].map(strip => strip.scrollLeft);
+    app.innerHTML = collectionScreen();
+    app.querySelectorAll('.roster-strip').forEach((strip, index) => { strip.scrollLeft = offsets[index] ?? 0; });
+  }
   else if (page === 'Tavern') app.innerHTML = tavernScreen();
   else if (page === 'Hatchery') app.innerHTML = hatchScreen();
   else app.innerHTML = arenaScreen();
 }
-function navigate(to) {
+function navigate(to, zone = null) {
   if (battle && (battle.busy || !battle.result)) return;
-  if (battle?.mode === 'Campaign') chapterPage = Math.floor(save.maxStage / chapters.length);
   battle = null;
   page = to;
+  selectedZone = to === 'Campaign' ? zone : null;
   if (to === 'Arena') save = readSave(save);
   render();
 }
@@ -1004,7 +1058,7 @@ async function resignBattle() {
     await finishArena(battle);
     battle.busy = false;
   }
-  navigate(battle.mode);
+  navigate(battle.mode, stageZone(battle.stage));
 }
 app.addEventListener('pointerdown', event => {
   const card = event.target.closest('.hand-card, [data-roster-drag]');
@@ -1019,7 +1073,9 @@ app.addEventListener('pointermove', event => {
   if (cardDrag?.pointer !== event.pointerId) return;
   const drag = cardDrag;
   if (!drag.ghost) {
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) < 7 || (drag.roster && event.pointerType === 'touch' && Math.abs(dx) > Math.abs(dy))) return;
     drag.card.setPointerCapture(event.pointerId);
     drag.ghost = drag.card.cloneNode(true);
     drag.ghost.removeAttribute('data-act');
@@ -1063,6 +1119,14 @@ function replacePartyMember(id, slot) {
 }
 document.addEventListener('pointerup', event => endDrag(event, true));
 document.addEventListener('pointercancel', event => endDrag(event, false));
+app.addEventListener('wheel', event => {
+  const strip = event.target.closest('.roster-strip');
+  if (!strip || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const before = strip.scrollLeft;
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
+  strip.scrollLeft += event.deltaY * unit;
+  if (strip.scrollLeft !== before) event.preventDefault();
+}, { passive: false });
 app.addEventListener('keydown', event => {
   const card = event.target.closest('.hand-card');
   if (event.key !== ' ' || !card || card.disabled) return;
@@ -1089,8 +1153,9 @@ document.addEventListener('click', event => {
   switch (act) {
     case 'page': navigate(id); break;
     case 'retry': if (battle?.result) start(battle.stage); break;
-    case 'stage': if (number <= save.maxStage) start(number); break;
-    case 'chapter': chapterPage += number; render(); break;
+    case 'stage': start(number); break;
+    case 'zone': if (zoneUnlocked(number)) navigate('Campaign', number); break;
+    case 'world-map': navigate('Campaign'); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
@@ -1109,7 +1174,11 @@ document.addEventListener('click', event => {
     case 'arena-chest': void claimArenaChest(id); break;
     case 'recruit': recruit(id); break;
     case 'fight': void findMatch(); break;
-    case 'leave-battle': navigate(battle.mode); break;
+    case 'leave-battle': {
+      const lastLevel = battle.result === 'victory' && !stageUnlocked(battle.stage + 1);
+      navigate(battle.mode, lastLevel ? null : stageZone(battle.stage));
+      break;
+    }
     case 'next-battle':
       if (battle?.result !== 'victory' || battle.busy) break;
       if (battle.mode === 'Arena') {

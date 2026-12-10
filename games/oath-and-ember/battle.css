@@ -29,7 +29,8 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .roster-filters{display:flex;gap:4px}
 .roster-filters select{background:#101a14;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px;font:inherit;font-size:clamp(10px,1.55dvh,13px);max-width:120px}
 .roster-score{position:absolute;left:2px;bottom:calc(max(13px,16%) + 3px);padding:1px 2px;border-radius:3px;background:#101b17d9;color:#e4e3c6;font-size:clamp(7px,1.4dvh,11px);font-weight:800;line-height:1}
-.guild-card.in-party img{filter:brightness(.78) drop-shadow(0 3px 3px #0008)}
+.guild-card.in-party{background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--faction-face) 55%,#49514e),color-mix(in srgb,var(--faction-shadow) 55%,#2d3230) 80%)}
+.guild-card.in-party img{filter:grayscale(.65) brightness(.76)}
 .party-check{position:absolute;z-index:1;left:50%;top:47%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(14px,4.2dvh,30px);aspect-ratio:1;background:#18392cd9;color:#e6ffdc;border:1px solid #a9d89a;border-radius:50%;font-size:clamp(10px,2.8dvh,22px);font-weight:900;line-height:1;box-shadow:0 2px 7px #0008;pointer-events:none}
 .battle-screen .heading{margin:0;align-items:center}
 .battle-screen .heading h1{font-size:clamp(18px,3.3vh,34px);margin:0}
@@ -84,7 +85,8 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .hand-card .portrait-window{inset:16% 2% 5%}
 .guild-card .portrait-window{inset:17% 2% 19%}
 .guild-card.muted-card{opacity:1}
-.guild-card.muted-card img{opacity:.55}
+.guild-card.muted-card,.guild-card.muted-card:hover:not(:disabled),.guild-card.muted-card:focus-visible{background:radial-gradient(ellipse at 50% 38%,#444b49,#262d2b 82%);border-color:color-mix(in srgb,var(--rarity) 52%,#626a67)}
+.guild-card.muted-card img{filter:grayscale(1) brightness(.67);opacity:.6}
 .recruit-card{display:block;width:min(112px,27dvh);margin:8px auto 12px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .guild-shard-meter{--bar-color:#7b8890;position:absolute;inset:auto 2px 2px;min-height:12px;height:16%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;overflow:hidden;border:1px solid #94a19a76;border-radius:4px;background:linear-gradient(to right,var(--bar-color) var(--shard-fill),#101b17 var(--shard-fill));font-size:clamp(7px,1.5dvh,12px);font-weight:800;line-height:1}
@@ -135,23 +137,27 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .drag-ghost{position:fixed;transform:translate(-50%,-50%);pointer-events:none;z-index:10;opacity:.92;box-shadow:0 6px 18px #000a}
 .dragging-hand .battle-screen [data-drop]{background:#537f4c91}
 .dragging-hand .battle-screen [data-drop].drop-hover{background:#92c467c0}
-.compact-roster{--party-size:min(clamp(36px,10dvh,88px),11.9%);--collection-size:min(clamp(35px,8.2dvh,75px),7.7%);gap:clamp(5px,1.4dvh,16px)}
+.compact-roster{--party-size:clamp(46px,12.6dvh,115px);--collection-size:clamp(42px,10.6dvh,102px);gap:clamp(5px,1.4dvh,16px)}
 .compact-roster h1,.compact-roster h2{margin:0}
 .compact-roster h2{font-size:clamp(13px,2.1dvh,20px)}
 .compact-roster h2 small{color:var(--gold);font-family:Inter,system-ui,sans-serif}
 .roster-shelf{background:#18261dcf;border:1px solid #3f5641;border-radius:10px;padding:clamp(4px,1.4dvh,15px);display:grid;gap:5px}
 .party-cards,.collection-cards{display:grid;gap:clamp(2px,.58vw,8px);align-items:start}
+.roster-strip{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#758976 #18271f;padding:2px 2px 4px;scroll-padding-inline:2px;touch-action:pan-x}
 .party-cards{grid-template-columns:repeat(8,var(--party-size))}
-.collection-cards{grid-template-columns:repeat(12,var(--collection-size));grid-template-rows:repeat(3,auto);grid-auto-flow:column}
-.collection-gap-narrow{display:none}
+.collection-cards{grid-auto-columns:var(--collection-size);grid-template-rows:repeat(var(--collection-rows),auto);grid-auto-flow:column}
 .roster-slot{position:relative;min-width:0}
-[data-roster-drag]{cursor:grab;touch-action:none;user-select:none}
+[data-roster-drag]{cursor:grab;touch-action:pan-x;user-select:none}
 .dragging-roster [data-party-slot]{outline:1px solid var(--gold);outline-offset:1px}
 .dragging-roster [data-party-slot].drop-hover{outline:2px solid var(--gold);filter:brightness(1.3)}
 .campaign-map{display:block;overflow:auto;padding:2px}
 .campaign-route{position:relative;height:100%;min-height:300px;border-radius:12px;overflow:hidden;border:1px solid #657254;background:linear-gradient(#14231715,#14231745),url('campaign-atlas.webp') center/100% 100%}
 .campaign-route svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .campaign-route polyline{fill:none;stroke:#f9e1a3;stroke-width:3;stroke-dasharray:3 8;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.zone-stages{min-height:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(72px,auto);gap:clamp(6px,1.4vw,15px);align-content:center;padding:clamp(8px,3vw,38px);border:1px solid #849171;border-radius:12px;background:linear-gradient(#11251b83,#101914c9),var(--zone-art) center/cover}
+.zone-stage{display:grid;align-content:center;gap:4px;text-align:left;border-color:#998e6a;background:#17251de8}
+.zone-stage strong{font-family:Cinzel,Georgia,serif;color:#f0d6a0}
+.zone-stage:disabled{opacity:.63}
 .campaign-stop{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(88px,17%,165px);min-height:clamp(42px,8.5vh,92px);border-color:#d1b77c;box-shadow:0 5px 16px #0009;padding:5px 7px}
 .campaign-stop:disabled{opacity:1;filter:saturate(.52);border-color:#9c9f8c}
 .campaign-stop:nth-of-type(1){--x:20%;--y:69%}
@@ -160,15 +166,11 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .campaign-stop:nth-of-type(4){--x:73%;--y:22%}
 .campaign-stop:nth-of-type(5){--x:89%;--y:40%}
 @media(max-width:620px){
-  .compact-roster{--party-size:min(clamp(32px,9.2dvh,66px),23.5%);--collection-size:min(clamp(27px,6.75dvh,48px),10.4%)}
-  .party-cards{grid-template-columns:repeat(4,var(--party-size))}
-  .collection-cards{grid-template-columns:repeat(9,var(--collection-size));grid-template-rows:repeat(4,auto)}
-  .collection-gap-wide{display:none}
-  .collection-gap-narrow{display:block}
   .campaign-route{min-width:630px}
+  .zone-stages{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(58px,auto)}
 }
-@media(max-width:620px) and (max-height:530px){
-  .compact-roster{--party-size:min(clamp(29px,8.3dvh,50px),23.5%);--collection-size:min(clamp(24px,6.4dvh,39px),10.4%);gap:4px}
+@media(max-height:530px){
+  .compact-roster{--party-size:clamp(38px,11.3dvh,65px);--collection-size:clamp(35px,10dvh,55px);gap:4px}
   .roster-shelf{padding:4px;gap:3px}
   .roster-shelf .row>small{font-size:9px}
   .roster-filters{gap:2px}
@@ -177,6 +179,10 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 @media(max-height:450px){
   body:has([data-screen=battle]) header{padding-block:2px}
   body:has([data-screen=battle]) .logo{font-size:15px}
+  body:has(.compact-roster) header{padding:.2rem .45rem;gap:3px 6px}
+  body:has(.compact-roster) header nav button{padding:.25rem .35rem;font-size:11px}
+  .compact-roster h1{font-size:18px}
+  .compact-roster .roster-shelf{padding:3px;gap:2px}
   [data-screen=battle]{padding-block:3px}
   .battle-screen .heading h1{font-size:16px}
   .battle-screen .heading .eyebrow{display:none}
