@@ -102,17 +102,30 @@ function leagueReward(league) {
   const promotions = 30 - league;
   return { gold: 60 + promotions * 25, gems: 4 + promotions * 2, shards: 2 + promotions };
 }
-async function claimLeagueReward(league) {
-  const gained = await withRewardSave(() => {
-    if (!save.leagueRewards.includes(league)) return null;
-    save.leagueRewards = save.leagueRewards.filter(item => item !== league);
+function grantLeagueRewards(leagues) {
+  const pending = leagues.filter(league => save.leagueRewards.includes(league));
+  if (!pending.length) return null;
+  const result = { gold: 0, gems: 0, rewards: {}, title: 'League ' + pending.at(-1) + ' promotion' };
+  for (const league of pending) {
     const { gold, gems, shards } = leagueReward(league);
     const id = drawUnit([60, 24, 10, 5, 1]);
-    const rewards = { [id]: grantShards(id, shards) };
-    save.gold += gold;
-    save.gems += gems;
-    persist();
-    return { gold, gems, rewards, title: 'League ' + league + ' promotion' };
+    const received = grantShards(id, shards);
+    const previous = result.rewards[id];
+    result.rewards[id] = previous ? { ...previous, amount: previous.amount + received.amount,
+      unlocked: previous.unlocked || received.unlocked } : received;
+    result.gold += gold;
+    result.gems += gems;
+  }
+  save.leagueRewards = save.leagueRewards.filter(league => !pending.includes(league));
+  save.gold += result.gold;
+  save.gems += result.gems;
+  return result;
+}
+async function claimLeagueReward(league) {
+  const gained = await withRewardSave(() => {
+    const reward = grantLeagueRewards([league]);
+    if (reward) persist();
+    return reward;
   });
   if (!gained) return;
   revealedQuestReward = gained;

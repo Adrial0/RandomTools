@@ -246,6 +246,10 @@ function supportEffect(id, level) {
   const bonus = board ? Math.ceil(power / 2) : power;
   return { board, bonus, amount: bonus + Number(healing && !board) };
 }
+function wardEffect(id, level) {
+  const board = id === 'healer';
+  return { board, amount: abilityPower(id, level, 'row-ward') + (id === 'beacon' ? 2 : 0) };
+}
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 function stats(id, level) {
   const [, rarity, reach, hp, attack, , ability] = units[id];
@@ -291,35 +295,34 @@ const abilityText = (id, level, effect = units[id][6]) => {
   const power = abilityPower(id, level, effect);
   const tag = units[id][10];
   const support = supportEffect(id, level);
-  const scope = support.board ? 'across the board' : 'in this row';
+  const allies = 'other ' + (tag ? tag + ' ' : '') + 'allies' + (support.board ? '' : ' in this row');
+  const ward = wardEffect(id, level);
   const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
   return {
-    block: 'Passive · Block ' + power,
+    block: ' · Block ' + power,
     pierce: ' · Pierce ' + power,
-    'extra-attack': 'Passive · Extra attack',
-    lifesteal: 'Attacks · Lifesteal ' + (power + 1),
+    'extra-attack': ' · Extra attack',
+    lifesteal: ' · Lifesteal ' + (power + 1),
     regeneration: 'End of turn · Regeneration ' + (power + 1),
-    kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
-    heal: 'Start of turn · Heal other allies ' + scope + ' by ' + support.amount + ' HP.' +
-      (tag ? ' ' + tag + ' allies heal for ' + support.bonus + ' more.' : '') + stacking,
-    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.',
-    thorns: 'When attacked · Thorns ' + power,
-    death: 'Death · Heal your hero by ' + (power + 2) + ' HP.',
-    buff: 'Start of turn · Give other allies ' + scope + ' +' + support.amount + ' Attack this turn.' +
-      (tag ? ' ' + tag + ' allies gain +' + support.bonus + ' more.' : '') + stacking,
+    kill: 'On kill · Gain +' + power + ' Attack.',
+    heal: 'Start of turn · Heal ' + allies + ' for ' + (support.amount + (tag ? support.bonus : 0)) + ' HP.' + stacking,
+    deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row.',
+    thorns: ' · Thorns ' + power,
+    death: id === 'elder' ? 'Death · Deal ' + (power + 3) + ' damage to enemies in this row and heal your hero for ' +
+      (power * 3 + 3) + ' HP.' : 'Death · Heal your hero for ' + (power + 2) + ' HP.',
+    buff: 'Start of turn · Give ' + allies + ' +' + (support.amount + (tag ? support.bonus : 0)) +
+      (id === 'chief' ? ' Attack.' : ' Attack this turn.') + stacking,
     charge: 'First attack · Deal ' + chargeDamage(id, level) + ' extra damage.',
-    fireball: 'Attacks · Deal ' + (power + 2) + ' extra fire damage to all surviving enemies in the target’s row.',
-    weaken: 'On deploy · Reduce Attack of all enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
-    'ally-arrives': 'Ally appears · Give the new ' + (tag ? tag + ' ' : '') + 'ally +' + power + ' Attack until the end of this turn.',
-    'ally-aid': 'Ally attacked · Heal a surviving ally in this row for ' + power + ' HP.' +
-      (tag ? ' ' + tag + ' allies heal for ' + (power * 2) + ' HP.' : ''),
-    'ally-block': 'Ally block triggered · Heal the blocking ally for ' + (power + 1) + ' HP if they survive.',
+    fireball: 'Attacks · Deal ' + (power + 2) + ' extra damage to enemies in the target’s row.',
+    weaken: 'On deploy · Give enemies in this row −' + power + ' Attack for their next turn.',
+    'ally-arrives': 'Ally appears · Give the new ' + (tag ? tag + ' ' : '') + 'ally +' + power + ' Attack this turn.',
+    'ally-aid': 'Ally attacked · Heal the ' + (tag ? tag + ' ' : '') + 'ally for ' + (tag ? power * 2 : power) + ' HP if in this row.',
+    'ally-block': 'Ally block triggered · Heal the blocking ally for ' + (power + 1) + ' HP.',
     'enemy-death': 'Enemy death · Heal your hero for ' + power + ' HP.',
-    'row-heal': 'On deploy · Heal other allies in this row by ' + (power + 1) + ' HP.' +
-      (tag ? ' ' + tag + ' allies heal for ' + (2 * power + 1) + ' HP.' : ''),
-    'row-ward': 'On deploy · Give other allies in this row ' + power + ' Block for their next hit. Does not stack.',
+    'row-heal': 'On deploy · Heal other ' + (tag ? tag + ' ' : '') + 'allies in this row for ' + (tag ? 2 * power + 1 : power + 1) + ' HP.',
+    'row-ward': 'On deploy · Give ' + (ward.board ? 'allies' : 'other allies in this row') + ' ' + ward.amount + ' Block.',
     'block-rally': 'Ally block triggered · Gain +' + power + ' Attack on your next turn. Does not stack.',
-    'kill-command': 'On kill · Give other Chaos allies +' + power + ' Attack on your next turn.',
+    'kill-command': 'On kill · Give other Chaos allies +' + power + ' Attack.',
   }[effect];
 };
 
@@ -436,7 +439,7 @@ function infoAbility(id, level, effect, { locked = false, upgrade = false } = {}
   return '<article class="info-ability' + (locked ? ' info-ability-locked' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
     abilityIcons[effect] + '</span><div>' +
     (heading ? '<div class="info-ability-heading">' + heading + '</div>' : '') + '<p>' + descriptionTag +
-    '</p>' + (stacking ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') +
+    '</p>' + (stacking ? '<small>One copy triggers per turn' + (stacking[1] === 'row' ? ' in each row' : '') + '.</small>' : '') +
     (locked ? '<small class="ability-unlock">🔒 Unlocks at level ' + secondAbilityLevel + '</small>' : '') + '</div></article>';
 }
 function infoStat(label, icon, value, next = null) {
@@ -604,17 +607,33 @@ async function reactToCombat(trigger, side, left, targetIndex = null) {
     } else if (trigger === 'ally-block') {
       await healUnit(side, left, index, targetIndex, unit, power + 1);
     } else if (trigger === 'ally-aid' && rowOf(index) === rowOf(targetIndex)) {
-      const bonus = hasTag(target.id, units[unit.id][10]) ? power : 0;
-      await healUnit(side, left, index, targetIndex, unit, power + bonus);
+      const tag = units[unit.id][10];
+      if (!tag || hasTag(target.id, tag)) await healUnit(side, left, index, targetIndex, unit, tag ? power * 2 : power);
     }
   }
 }
 async function defeatedUnit(side, left, index, fallen, source) {
   if (!fallen) return;
-  if (hasAbility(fallen, 'death')) {
-    await healHero(side, left, index, fallen, abilityPower(fallen.id, fallen.level, 'death') + 2);
-  }
   const attackerSide = left ? battle.right : battle.left;
+  if (hasAbility(fallen, 'death')) {
+    const power = abilityPower(fallen.id, fallen.level, 'death');
+    await healHero(side, left, index, fallen, fallen.id === 'elder' ? power * 3 + 3 : power + 2);
+    if (fallen.id === 'elder') {
+      const origin = mark(left, index);
+      const targets = rowIndices(index).filter(tile => attackerSide.grid[tile]).map(tile => {
+        const blocked = applyBlock(attackerSide.grid[tile], power + 3);
+        const damage = power + 3 - blocked;
+        return { tile, blocked, damage, fallen: damageUnit(attackerSide, tile, damage) };
+      });
+      if (targets.length) {
+        await showAbility('spell', fallen.id, origin, targets.map(({ tile, damage }) => mark(!left, tile, '−' + damage)));
+        for (const target of targets) {
+          await defeatedUnit(attackerSide, !left, target.tile, target.fallen, origin);
+          if (target.blocked) await reactToCombat('ally-block', attackerSide, !left, target.tile);
+        }
+      }
+    }
+  }
   const attacker = attackerSide.grid[source.index];
   if (attacker && hasAbility(attacker, 'kill')) {
     const bonus = abilityPower(attacker.id, attacker.level, 'kill');
@@ -626,8 +645,8 @@ async function defeatedUnit(side, left, index, fallen, source) {
     const targets = [];
     for (const [allyIndex, ally] of attackerSide.grid.entries()) {
       if (!ally || ally === attacker || !hasTag(ally.id, 'Chaos')) continue;
-      ally.arrivalBuff = (ally.arrivalBuff ?? 0) + bonus;
-      targets.push(mark(!left, allyIndex, '+' + bonus + ' ATK next turn'));
+      ally.attack += bonus;
+      targets.push(mark(!left, allyIndex, '+' + bonus + ' ATK'));
     }
     if (targets.length) await showAbility('buff', attacker.id, source, targets);
   }
@@ -636,9 +655,7 @@ async function defeatedUnit(side, left, index, fallen, source) {
 function applyBlock(target, amount) {
   if (!target || amount <= 0) return 0;
   const block = hasAbility(target, 'block') ? abilityPower(target.id, target.level, 'block') : 0;
-  const ward = target.ward ?? 0;
-  target.ward = 0;
-  return Math.min(amount, block + ward);
+  return Math.min(amount, block + (target.grantedBlock ?? 0));
 }
 async function abilityDamage(kind, id, source, side, left, index, amount) {
   const blocked = applyBlock(side.grid[index], amount);
@@ -687,16 +704,20 @@ async function deploy(side, enemy, slot, index, left) {
   for (const effect of ['row-heal', 'row-ward']) {
     if (!hasAbility(deployed, effect)) continue;
     const power = abilityPower(id, level, effect);
+    const ward = effect === 'row-ward' ? wardEffect(id, level) : null;
     const targets = [];
-    for (const allyIndex of rowIndices(index)) {
+    const allies = ward?.board ? side.grid.keys() : rowIndices(index);
+    for (const allyIndex of allies) {
       const ally = side.grid[allyIndex];
-      if (!ally || ally === deployed) continue;
-      if (effect === 'row-ward') {
-        if ((ally.ward ?? 0) >= power) continue;
-        ally.ward = power;
-        targets.push(mark(left, allyIndex, '+' + power + ' Block'));
+      if (!ally || (ally === deployed && !ward?.board)) continue;
+      if (ward) {
+        if ((ally.grantedBlock ?? 0) >= ward.amount) continue;
+        ally.grantedBlock = ward.amount;
+        targets.push(mark(left, allyIndex, '+' + ward.amount + ' Block'));
       } else {
-        const healed = Math.min(ally.maxHp - ally.hp, power + 1 + (hasTag(ally.id, unit[10]) ? power : 0));
+        const tag = unit[10];
+        if (tag && !hasTag(ally.id, tag)) continue;
+        const healed = Math.min(ally.maxHp - ally.hp, tag ? 2 * power + 1 : power + 1);
         if (!healed) continue;
         ally.hp += healed;
         targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
@@ -731,13 +752,16 @@ async function attackPhase(side, defender, left) {
     for (const allyIndex of support.board ? order : rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
-      const amount = support.amount + (hasTag(ally.id, units[unit.id][10]) ? support.bonus : 0);
+      const tag = units[unit.id][10];
+      if (tag && !hasTag(ally.id, tag)) continue;
+      const amount = support.amount + (tag ? support.bonus : 0);
       if (ability === 'heal') {
         const healed = Math.min(ally.maxHp - ally.hp, amount);
         ally.hp += healed;
         if (healed) targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
       } else {
-        ally.buff += amount;
+        if (unit.id === 'chief') ally.attack += amount;
+        else ally.buff += amount;
         targets.push(mark(left, allyIndex, '+' + amount + ' ATK'));
       }
     }
@@ -784,8 +808,12 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   damage -= blocked;
   const fallen = target ? damageUnit(defender, hit, damage) : null;
   if (!target) defender.health = Math.max(0, defender.health - damage);
+  const thorns = target && hasAbility(target, 'thorns') ? abilityPower(target.id, target.level, 'thorns') : 0;
+  const thornsBlocked = thorns ? applyBlock(unit, thorns) : 0;
+  const recoil = thorns - thornsBlocked;
+  const recoilFallen = recoil ? damageUnit(side, index, recoil) : null;
   battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
-  battle.effect = { ...attack, phase: 'impact', damage };
+  battle.effect = { ...attack, phase: 'impact', damage, recoil };
   if (typeof playGameSound === 'function') playGameSound(attack.ranged ? 'ranged' : 'melee');
   const ended = endCheck();
   render();
@@ -794,6 +822,8 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   if (hasAbility(unit, 'lifesteal')) await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level, 'lifesteal') + 1);
   if (!target) return false;
   await defeatedUnit(defender, !left, hit, fallen, source);
+  await defeatedUnit(side, left, index, recoilFallen, mark(!left, hit));
+  if (thornsBlocked) await reactToCombat('ally-block', side, left, index);
   if (blocked) await reactToCombat('ally-block', defender, !left, hit);
   await reactToCombat('ally-aid', defender, !left, hit);
   const behind = hit + (left ? 1 : -1);
@@ -815,9 +845,6 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
         if (shield) await reactToCombat('ally-block', defender, !left, tile);
       }
     }
-  }
-  if (hasAbility(target, 'thorns')) {
-    await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level, 'thorns'));
   }
   return false;
 }
@@ -870,6 +897,10 @@ async function playRound(index, slot = battle?.selected) {
   const arenaResult = battle.result && battle.match ? finishArena(battle) : null;
   if (victory) await Promise.all([arenaResult, delay(380)]);
   else if (arenaResult) await arenaResult;
+  if (battle.result && battle.mode === 'Arena') {
+    returnFromArena(battle);
+    return;
+  }
   battle.effect = null;
   battle.revealingVictory = Boolean(battle.reward);
   battle.busy = false;
@@ -933,7 +964,8 @@ function battlefield() {
       const active = drop && b.selected !== null;
       const effect = b.effect;
       const attacking = effect?.phase === 'windup' && effect.left === left && effect.index === index;
-      const struck = effect?.phase === 'impact' && effect.left !== left && effect.hit === index;
+      const struck = effect?.phase === 'impact' && (effect.left !== left ? effect.hit === index :
+        effect.index === index && effect.recoil > 0);
       const ability = b.ability;
       const source = ability?.source.left === left && ability.source.index === index;
       const badge = abilityBadge(left, index);
@@ -945,7 +977,7 @@ function battlefield() {
         (unit ? ', ' + unit.hp + ' HP' : ', empty');
       const content = (unit ? img(units[unit.id][5]) + '<span class="numbers"><b class="damage">' +
         currentAttack(unit) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
-        (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + badge;
+        (struck ? '<b class="impact-number">−' + (effect.left === left ? effect.recoil : effect.damage) + '</b>' : '') + badge;
       const target = drop ? ' data-drop="' + index + '"' : '';
       const position = projectTile(row, col);
       tiles += active ? '<button class="' + classes + '"' + position + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
@@ -1161,28 +1193,33 @@ function grantChest(chest) {
   const title = rarity === undefined ? undefined : tiers[rarity] + ' Arena chest';
   return { gold, gems, rewards, egg, title };
 }
-function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' }, animate = false) {
+function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest', promotion = null }, animate = false) {
   const freshReveal = animate;
   animate = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cards = Object.entries(rewards).map(([id, reward]) => {
     const unit = units[id];
     const tier = tiers[unit[1]];
-    return '<button class="' + portraitClass(id) + ' reward-card" data-act="reward-details" data-id="' + id +
-      '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
+    const card = promotion === null ? 'button' : 'div';
+    return '<' + card + ' class="' + portraitClass(id) + ' reward-card" data-id="' + id +
+      (promotion === null ? '" data-act="reward-details' : '') +
+      '" aria-label="' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
       tier + '</strong>' + portraitArtwork(id) +
       (reward.unlocked ? '<span class="reward-unlock" aria-hidden="true"><strong>NEW</strong><small>Adventurer unlocked</small></span>' : '') +
       (reward.league ? '<span class="reward-rarity">Unlocks at League ' + reward.league + '</span>' : '') +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
       'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
-      '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
+      '<span class="reward-fill"></span><span class="reward-total"></span></span></' + card + '>';
   }).join('');
   const lootCard = (style, image, label, amount) => '<div class="portrait-card loot-card loot-' + style + '">' +
     image + '<span><b>+' + amount + '</b><small>' + label + '</small></span></div>';
   const loot = (gold ? lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) : '') +
     (gems ? lootCard('gems', img('items/accessories/rimeglass-shard'), 'Gems', gems) : '') +
     (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
-  openDialog('<section class="chest-reveal"><h2>' + title + '</h2><div class="reward-cards">' +
-    cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
+  const emblem = promotion === null ? '<img src="victory-chest.webp" alt="">' :
+    '<strong class="promotion-emblem" aria-label="League ' + promotion + '">' + promotion + '</strong>';
+  openDialog('<section class="chest-reveal' + (promotion === null ? '' : ' promotion-reveal') + '"><h2>' + title +
+    '</h2><div class="reward-cards">' + cards + loot + '</div><div class="chest-plinth">' + emblem +
+    '</div></section>', false, true);
   if (freshReveal && typeof playGameSound === 'function') playGameSound('chest');
   const startTime = performance.now();
   for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
@@ -1476,7 +1513,16 @@ async function finishArena(completed) {
   completed.arenaReward = false;
   try {
     const report = await arenaRpc('oath_finish_match', { match_id: completed.match, outcome: completed.result });
-    await withRewardSave(() => { recordLeagueRating(report.rating); persist(); });
+    await withRewardSave(() => {
+      const oldLeague = save.bestLeague;
+      recordLeagueRating(report.rating);
+      if (save.bestLeague < oldLeague) {
+        const leagues = Array.from({ length: oldLeague - save.bestLeague }, (_, index) => oldLeague - index - 1);
+        const reward = grantLeagueRewards(leagues);
+        if (reward) completed.promotionReward = { ...reward, promotion: save.bestLeague };
+      }
+      persist();
+    });
     completed.arenaReport = 'Rating ' + report.rating + ' (' + (report.change >= 0 ? '+' : '') + report.change + ')';
     if (completed.result === 'victory') {
       completed.arenaReward = await withRewardSave(() => {
@@ -1496,6 +1542,12 @@ async function finishArena(completed) {
     completed.arenaReport = 'Arena result could not be recorded.';
     say(error.message || completed.arenaReport);
   }
+}
+function returnFromArena(completed) {
+  completed.busy = false;
+  navigate('Arena');
+  if (completed.promotionReward) showChest(completed.promotionReward, true);
+  else if (completed.arenaReport) say(completed.arenaReport);
 }
 function render() {
   const trophyStrip = app.querySelector('.trophy-strip');
@@ -1549,7 +1601,8 @@ async function resignBattle() {
     battle.busy = true;
     render();
     await finishArena(battle);
-    battle.busy = false;
+    returnFromArena(battle);
+    return;
   }
   navigate(battle.mode, stageZone(battle.stage));
 }
@@ -1640,7 +1693,8 @@ app.addEventListener('keydown', event => {
   app.querySelector('[data-act="deploy"]')?.focus();
 });
 dialog.addEventListener('click', event => {
-  if (dialog.classList.contains('chest-dialog') && !event.target.closest('button')) dialog.close();
+  if (dialog.classList.contains('chest-dialog') && !dialog.querySelector('.promotion-reveal') &&
+      !event.target.closest('button')) dialog.close();
 });
 dialog.addEventListener('close', () => {
   if (!dialog.open) app.querySelector('[data-act="next-battle"]')?.focus();
