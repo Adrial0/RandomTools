@@ -63,7 +63,7 @@ function profileScreen() {
   const me = socialData?.me;
   const level = validHeroLevel(save.heroLevel);
   const rating = arenaRating ?? save.lastRating;
-  const tabs = screenTabs(['Squad', 'Stats', 'Promotion Code'], profileTab, 'profile-tab');
+  const tabs = screenTabs(['Squad', 'Stats', 'Medals', 'Promotion Code'], profileTab, 'profile-tab');
   const identity = '<div class="profile-identity"><div class="profile-name"><h2>' +
     htmlText(me?.name ?? 'Adventurer') + '</h2><button data-act="rename-profile" aria-label="Change name">✎</button></div>' +
     '<p>ID <strong>' + htmlText(me?.code ?? '—') + '</strong>' + (me?.code ?
@@ -85,6 +85,12 @@ function profileScreen() {
   if (profileTab === 'Stats') {
     panel = '<h2>Stats</h2><dl class="profile-stats">' + stats.map(([label, value]) => '<div><dt>' + label +
       '</dt><dd>' + value.toLocaleString('en-US') + '</dd></div>').join('') + '</dl>';
+  } else if (profileTab === 'Medals') {
+    const medals = Object.entries(save.seasonMedals ?? {}).sort(([a], [b]) => b.localeCompare(a));
+    panel = '<h2>Season medals</h2>' + (medals.length ? '<div class="profile-medals">' +
+      medals.map(([month, title]) => '<div><span class="season-medal" aria-hidden="true">✦</span><strong>' +
+        htmlText(title) + '</strong><small>' + htmlText(month) + '</small></div>').join('') +
+      '</div>' : '<p>Complete a Season Pass to earn its medal.</p>');
   } else if (profileTab === 'Promotion Code') {
     panel = '<h2>Promotion Code</h2><form class="social-form" data-profile-form="promo"><input name="value" ' +
       'placeholder="Enter promotion code" aria-label="Promotion code" minlength="12" maxlength="32" autocomplete="off" required>' +

@@ -1,3 +1,4 @@
+let campaignTrophiesOpen = false;
 const questPeriods = {
   Daily: { step: 20, tasks: [
     ['wins-one', 'Win {n} battle', 'wins', 1, 20, 'Campaign'],
@@ -103,11 +104,26 @@ function seasonalTrophies(now) {
   const dailyMaximum = new Date(end.getFullYear(), end.getMonth(), 0).getDate() * 100;
   const themes = ['Ember', 'Frost', 'Briar'];
   const rotation = (now.getFullYear() * 12 + now.getMonth()) % themes.length;
-  return { name: themes[rotation] + ' Pass', tiers: [
+  const early = Array.from({ length: 12 }, (_, index) => {
+    const step = index + 1;
+    return [step * 250, { gold: 25 + step * 5 }];
+  });
+  return { name: themes[rotation] + ' Pass', tiers: [...early,
     [dailyMaximum + 350, rotation === 1 ? { gems: 15 } : { chest: 1 }],
+    [dailyMaximum + 475, { gold: 350 }],
     [dailyMaximum + 600, rotation === 2 ? { chest: 2 } : { gold: 900 }],
+    [dailyMaximum + 750, { chest: 1 }],
     [dailyMaximum + 900, rotation === 0 ? { chest: 2 } : { gems: 30 }],
-  ] };
+  ].sort(([a], [b]) => a - b) };
+}
+function seasonMedalKey(season) {
+  return season.key.slice(0, 7);
+}
+function awardSeasonMedal(season, rotation) {
+  const medal = seasonMedalKey(season);
+  if (season.points < rotation.tiers.at(-1)[0] || save.seasonMedals?.[medal]) return false;
+  (save.seasonMedals ??= {})[medal] = rotation.name;
+  return true;
 }
 function questChest(tier, title) {
   // A quest chest can pull from the highest eligible rarity up to its advertised tier.
@@ -124,7 +140,8 @@ function claimTrackReward(reward, title) {
 async function claimQuestProgress(action, id, period, key) {
   const result = await withRewardSave(() => {
     const now = new Date();
-    if (page !== 'Quests' || questTab !== period) return null;
+    if (period === 'Campaign' ? page !== 'Campaign' || !campaignTrophiesOpen :
+        page !== 'Quests' || questTab !== period) return null;
     let reward;
     if (action === 'quest-task') {
       if (questPeriods[period] && questWindow(period, now).key !== key) return null;
@@ -139,7 +156,8 @@ async function claimQuestProgress(action, id, period, key) {
         const season = questSeason(now);
         season.points += gained;
         questBook().season = season;
-        reward = gained + ' quest points earned.';
+        const rotation = seasonalTrophies(now);
+        reward = awardSeasonMedal(season, rotation) ? rotation.name + ' medal earned.' : gained + ' quest points earned.';
       } else {
         save.gemClaims.push(task.receipt);
         save.gems += task.gems;
@@ -160,6 +178,11 @@ async function claimQuestProgress(action, id, period, key) {
           save.campaignProgress.reduce((sum, count) => sum + count, 0) < milestone[0]) return null;
       save.gemClaims.push(receipt);
       reward = claimTrackReward(milestone[1], 'Campaign trophy');
+    } else if (action === 'season-medal' && period === 'Season') {
+      const season = questSeason(now);
+      const rotation = seasonalTrophies(now);
+      if (season.key !== key || !awardSeasonMedal(season, rotation)) return null;
+      reward = rotation.name + ' medal earned.';
     } else if (action === 'season-trophy' && period === 'Season') {
       const season = questSeason(now);
       const milestone = seasonalTrophies(now).tiers.find(([goal]) => goal === Number(id));
@@ -172,7 +195,7 @@ async function claimQuestProgress(action, id, period, key) {
     persist();
     return reward;
   });
-  if (page !== 'Quests') return;
+  if (page !== 'Quests' && !(page === 'Campaign' && campaignTrophiesOpen)) return;
   render();
   if (typeof result === 'string') say(result);
   else if (result) {
@@ -232,7 +255,7 @@ function trophyCard(reward, action, goal, key, ready, claimed, premium) {
   const label = chest ? tiers[reward.chest] + ' chest' : reward.gold ? reward.gold.toLocaleString() + ' gold' : reward.gems + ' gems';
   const status = premium ? '🔒 Premium' : claimed ? '✓ Claimed' : ready ? 'Claim' : 'Locked';
   return questButton(action, goal, key,
-    (chest ? '<img src="victory-chest.webp" alt="">' :
+    (chest ? '<img class="trophy-chest ' + tiers[reward.chest] + '" src="victory-chest.webp" alt="" draggable="false">' :
       '<span class="trophy-symbol" aria-hidden="true">' + (reward.gold ? '◉' : '◆') + '</span>') +
     '<b>' + label + '</b><small>' + status + '</small>', premium || claimed || !ready);
 }
@@ -244,30 +267,37 @@ function campaignTrophyScreen() {
     '<span class="trophy-step' + (cleared >= goal ? ' reached' : '') + '">' + goal + '</span>' +
     trophyCard(free, 'campaign-trophy', goal, '', cleared >= goal, save.gemClaims.includes('campaign-trophy:' + goal), false) +
     '</div>').join('');
-  return '<h2>Campaign Trophies</h2>' + questMeter(cleared, max, 'Campaign levels cleared') +
+  return '<section class="pass-screen campaign-pass"><div class="row"><h1>Campaign Trophies</h1>' +
+    '<button data-act="campaign-trophies">‹ World map</button></div>' + questMeter(cleared, max, 'Campaign levels cleared') +
     '<div class="trophy-board"><div class="trophy-lane-labels"><b>Premium<br><small>Unavailable</small></b><span>Levels</span><b>Free</b></div>' +
-    '<div class="trophy-strip">' + columns + '</div></div>';
+    '<div class="trophy-strip" tabindex="0" aria-label="Campaign trophy track">' + columns + '</div></div></section>';
 }
 function seasonTrophyScreen(now) {
   const season = questSeason(now);
   const rotation = seasonalTrophies(now);
   const next = rotation.tiers.find(([goal]) => goal > season.points)?.[0] ?? rotation.tiers.at(-1)[0];
-  return '<div class="row"><h2>' + rotation.name + '</h2>' + questCountdown('Monthly', now) + '</div>' +
-    '<p>Claim Daily, Weekly, and Monthly quests to earn season points.</p>' +
-    questMeter(season.points, next, 'Season points') + '<div class="trophy-strip season-strip">' +
-    rotation.tiers.map(([goal, reward]) => '<div class="trophy-column"><span class="trophy-step' +
-      (season.points >= goal ? ' reached' : '') + '">' + goal.toLocaleString() + ' pts</span>' +
+  const complete = season.points >= rotation.tiers.at(-1)[0];
+  const medal = Boolean(save.seasonMedals?.[seasonMedalKey(season)]);
+  const columns = rotation.tiers.map(([goal, reward], index) => '<div class="trophy-column"><span class="trophy-step' +
+      (season.points >= goal ? ' reached' : '') + '">' + (index + 1) + '</span>' +
       trophyCard(reward, 'season-trophy', goal, season.key, season.points >= goal, season.claims.includes(String(goal)), false) +
-      '</div>').join('') + '</div>';
+      '<small>' + goal.toLocaleString() + ' pts</small></div>').join('');
+  return '<section class="pass-screen season-pass"><div class="row"><h2>' + rotation.name + '</h2>' +
+    questCountdown('Monthly', now) + '</div><p>Earn season points from Daily, Weekly, and Monthly quests.</p>' +
+    questMeter(season.points, next, 'Season points') + '<div class="trophy-strip season-strip" tabindex="0" aria-label="Season reward track">' +
+    columns + '<div class="trophy-column medal-column"><span class="trophy-step' +
+    (complete ? ' reached' : '') + '">Final</span>' + questButton('season-medal', 'medal', season.key,
+      '<span class="season-medal" aria-hidden="true">✦</span><b>Season medal</b><small>' +
+      (medal ? '✓ Earned' : complete ? 'Claim' : 'Locked') + '</small>', !complete || medal) + '</div></div></section>';
 }
 function questScreen() {
   const now = new Date();
   const tabs = [['Daily', '☀'], ['Weekly', '◐'], ['Monthly', '☾'], ['Epic', '✦'], ['Legendary', '♛'],
-    ['Campaign', '⚑', 'Campaign Trophies'], ['Season', '◆', 'Season Pass'], ['League', '⬡']];
+    ['Season', '◆', 'Season Pass'], ['League', '⬡']];
   const sidebar = tabs.map(([tab, icon, label = tab]) => '<button data-act="quest-tab" data-id="' + tab + '"' +
     (tab === questTab ? ' aria-current="page"' : '') + '><span aria-hidden="true">' + icon +
     '</span><span>' + label + (questPeriods[tab] ? questCountdown(tab, now) : '') + '</span></button>').join('');
-  const content = questTab === 'League' ? leagueQuestScreen() : questTab === 'Campaign' ? campaignTrophyScreen() :
+  const content = questTab === 'League' ? leagueQuestScreen() :
     questTab === 'Season' ? seasonTrophyScreen(now) : questTaskScreen(questTab, now);
   return '<section class="quest-journal"><aside><button data-act="page" data-id="Town">‹ Town</button>' +
     '<h1>Quests</h1><nav aria-label="Quest categories">' + sidebar + '</nav></aside>' +
@@ -285,3 +315,35 @@ setInterval(() => {
     timer.textContent = questTime(end, now);
   }
 }, 1000);
+
+let trophyDrag;
+let suppressTrophyClick = false;
+app.addEventListener('pointerdown', event => {
+  const strip = event.target.closest('.trophy-strip');
+  if (!strip || event.pointerType !== 'mouse' || event.button !== 0) return;
+  suppressTrophyClick = false;
+  trophyDrag = { strip, pointer: event.pointerId, x: event.clientX, scroll: strip.scrollLeft };
+});
+document.addEventListener('pointermove', event => {
+  if (!trophyDrag || event.pointerId !== trophyDrag.pointer) return;
+  const { strip, x, scroll } = trophyDrag;
+  const distance = event.clientX - x;
+  if (!suppressTrophyClick && Math.abs(distance) < 6) return;
+  suppressTrophyClick = true;
+  strip.classList.add('dragging');
+  strip.scrollLeft = scroll - distance;
+  event.preventDefault();
+});
+function endTrophyDrag(event) {
+  if (event.pointerId !== trophyDrag?.pointer) return;
+  trophyDrag.strip.classList.remove('dragging');
+  trophyDrag = null;
+  setTimeout(() => { suppressTrophyClick = false; }, 0);
+}
+document.addEventListener('pointerup', endTrophyDrag);
+document.addEventListener('pointercancel', endTrophyDrag);
+app.addEventListener('click', event => {
+  if (!suppressTrophyClick || !event.target.closest('.trophy-strip')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);

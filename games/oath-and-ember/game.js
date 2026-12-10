@@ -332,6 +332,7 @@ function townScreen() {
       '"><b aria-hidden="true">' + icon + '</b>' + title + '</button>').join('') + '</nav></section>';
 }
 function campaignScreen() {
+  if (campaignTrophiesOpen) return campaignTrophyScreen();
   if (selectedZone !== null && zoneUnlocked(selectedZone)) {
     const zone = zones[selectedZone];
     const cleared = save.campaignProgress[selectedZone];
@@ -345,7 +346,7 @@ function campaignScreen() {
           (index < cleared ? 'Cleared' : index === cleared ? 'Ready' : 'Locked') + '</small></button>';
       }).join('') + '</div></div></section>';
   }
-  return '<section class="screen"><div class="heading"><h1>Campaign</h1></div><div class="campaign-map"><div class="campaign-route">' +
+  return '<section class="screen"><div class="heading"><h1>Campaign</h1><button data-act="campaign-trophies">Campaign Trophies</button></div><div class="campaign-map"><div class="campaign-route">' +
     '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="20,69 26,22 48,51 73,22 89,40"/></svg>' +
     zones.map((zone, index) => {
       const unlocked = zoneUnlocked(index);
@@ -398,8 +399,8 @@ function infoAbility(id, level, preview = false) {
   const descriptionTag = Object.hasOwn(keywordHelp, effect) ? '<button class="term-link term-keyword" data-act="keyword" data-id="' +
     effect + '">' + description + '</button>' : (stacking ? description.slice(0, stacking.index) : description);
   return '<article class="info-ability' + (preview ? ' info-ability-preview' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
-    abilityIcons[unit[6]] + '</span><div><div class="info-ability-heading"><strong>' +
-    (preview ? 'Ability upgrade' : unit[7]) + '</strong>' + (preview ? '<span>Level ' + level + '</span>' : triggerTag) +
+    abilityIcons[unit[6]] + '</span><div><div class="info-ability-heading">' +
+    (preview ? '<span>Upgrade at level ' + level + '</span>' : triggerTag) +
     '</div><p>' + descriptionTag +
     '</p>' + (stacking && !preview ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') + '</div></article>';
 }
@@ -522,7 +523,7 @@ const mark = (left, index, text) => ({ left, index, text });
 async function showAbility(kind, id, source, targets) {
   battle.effect = null;
   battle.ability = { kind, source, targets };
-  battle.line = (source.left ? 'Ally' : 'Enemy') + ' · ' + (keywordHelp[units[id][6]]?.[0] ?? units[id][7]);
+  battle.line = name(id) + ' · ' + [...new Set(targets.map(target => target.text).filter(Boolean))].join(' · ');
   render();
   await delay(550);
   battle.ability = null;
@@ -1404,6 +1405,8 @@ async function finishArena(completed) {
   }
 }
 function render() {
+  const trophyStrip = app.querySelector('.trophy-strip');
+  const trophyOffset = trophyStrip?.scrollLeft;
   const victory = battle?.result === 'victory' && !battle.busy;
   const locked = Boolean(battle && (battle.busy || !battle.result || victory));
   nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
@@ -1429,12 +1432,17 @@ function render() {
   else if (page === 'Profile') app.innerHTML = profileScreen();
   else if (['Chat', 'Friends', 'Guild Hall'].includes(page)) app.innerHTML = socialScreen();
   else app.innerHTML = arenaScreen();
+  const nextStrip = app.querySelector('.trophy-strip');
+  if (nextStrip && nextStrip.getAttribute('aria-label') === trophyStrip?.getAttribute('aria-label')) {
+    nextStrip.scrollLeft = trophyOffset;
+  }
 }
 function navigate(to, zone = null) {
   if (battle && (battle.busy || !battle.result)) return;
   if (dialog.open && dialog.classList.contains('unit-dialog')) dialog.close();
   battle = null;
   page = to;
+  campaignTrophiesOpen = false;
   selectedZone = to === 'Campaign' ? zone : null;
   if (to === 'Arena') save = readSave(save);
   render();
@@ -1580,7 +1588,8 @@ document.addEventListener('click', event => {
     }
     case 'reward': {
       const reward = battle?.reward ?? (page === 'Arena' ? revealedArenaChest : page === 'Tavern' ? revealedTavernShards :
-        page === 'Quests' ? revealedQuestReward : page === 'Profile' ? revealedPromoReward : null);
+        page === 'Quests' || (page === 'Campaign' && campaignTrophiesOpen) ? revealedQuestReward :
+          page === 'Profile' ? revealedPromoReward : null);
       if (reward) showChest(reward);
       break;
     }

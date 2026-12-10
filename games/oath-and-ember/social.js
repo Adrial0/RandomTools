@@ -140,8 +140,12 @@ document.addEventListener('click', event => {
   else if (act === 'friend-tab') { friendTab = id; renderSocialPage(); void refreshSocial(); }
   else if (act === 'guild-chat') { chatChannel = 'Guild'; navigate('Chat'); }
   else if (act === 'quest-tab') { questTab = id; render(); }
-  else if (['quest-task', 'quest-chest', 'campaign-trophy', 'season-trophy'].includes(act)) {
-    void claimQuestProgress(act, id, questTab, button.dataset.periodKey);
+  else if (act === 'campaign-trophies' && page === 'Campaign' && !battle) {
+    campaignTrophiesOpen = !campaignTrophiesOpen;
+    render();
+  }
+  else if (['quest-task', 'quest-chest', 'campaign-trophy', 'season-trophy', 'season-medal'].includes(act)) {
+    void claimQuestProgress(act, id, act === 'campaign-trophy' ? 'Campaign' : questTab, button.dataset.periodKey);
   }
   else if (act === 'league-quests') { questTab = 'League'; navigate('Quests'); }
   else if (act === 'claim-league') void claimLeagueReward(Number(id));

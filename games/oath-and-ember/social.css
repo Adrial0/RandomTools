@@ -96,3 +96,24 @@
   .profile-pills{justify-content:flex-start}
   .profile-lineup .portrait-card{width:min(100%,clamp(33px,12dvh,80px))}
 }
+.pass-screen{display:flex;flex-direction:column;gap:clamp(6px,1.5dvh,16px);min-height:0;flex:1;padding:clamp(7px,2vw,24px);border:1px solid #5f7d79;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 10%,#24646a 0,#173e49 42%,#12252c 78%)}
+.campaign-pass{height:100%;background:radial-gradient(ellipse at 90% 0,#655234,#253c35 55%,#1b2c25)}
+.pass-screen h1,.pass-screen h2{margin:0;color:#ffe0a2}
+.pass-screen .quest-meter{min-height:clamp(14px,2.5dvh,24px)}
+.pass-screen progress{accent-color:#efc474}
+.pass-screen .trophy-strip{cursor:grab;user-select:none;padding:8px 6px;gap:clamp(6px,1vw,14px);grid-auto-columns:max(clamp(92px,12vw,164px),calc((100% - 72px)/6));overscroll-behavior-x:contain}
+.pass-screen .trophy-strip.dragging,.pass-screen .trophy-strip.dragging button{cursor:grabbing}
+.pass-screen .trophy-column button{position:relative;border:1px solid #68848a;background:radial-gradient(ellipse at 50% 35%,#315e69,#152d38 72%);border-radius:10px}
+.pass-screen .trophy-column button:disabled{opacity:.8}
+.pass-screen .trophy-column button:not(:disabled){border-color:#f4ce7e;box-shadow:inset 0 0 14px #ffcf5750}
+.pass-screen .trophy-column button:not(:disabled):hover{background:radial-gradient(ellipse at 50% 35%,#5b7357,#243b35 72%)}
+.campaign-pass .trophy-column button:first-child{background:radial-gradient(ellipse at 50% 35%,#735c36,#382c20 75%);border-color:#ad8959}
+.season-pass .season-strip{margin-block:auto;align-content:center}
+.season-pass .trophy-column{grid-template-rows:auto clamp(78px,27dvh,225px) auto;gap:8px}
+.pass-screen .trophy-column>small{text-align:center;color:#d1e0dc}
+.pass-screen .trophy-column img{width:min(82%,95px);height:clamp(30px,12dvh,100px);filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--rarity,#e2b975) 65%,transparent))}
+.pass-screen .trophy-step{background:#12262d;padding-inline:12px}
+.season-medal{display:grid;place-items:center;width:clamp(29px,8dvh,70px);aspect-ratio:1;margin:3px auto;color:#fff0b0;background:radial-gradient(circle,#a96f36,#654828 58%,#b68b51 60%,#eed489);clip-path:polygon(50% 0,93% 24%,93% 76%,50% 100%,7% 76%,7% 24%);font-size:clamp(19px,5dvh,44px);text-shadow:0 2px 3px #392714}
+.pass-screen .medal-column button{background:radial-gradient(ellipse,#694d36,#303339 78%)}
+.profile-medals{display:flex;gap:10px;flex-wrap:wrap;overflow:auto}
+.profile-medals>div{display:grid;justify-items:center;gap:3px;padding:8px 12px;border:1px solid #796745;border-radius:8px;background:#27372b}
