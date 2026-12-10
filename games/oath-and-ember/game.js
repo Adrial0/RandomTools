@@ -272,7 +272,7 @@ const abilityText = (id, level) => {
   return {
     block: 'Passive · Block ' + power,
     pierce: 'Attacks · Pierce ' + power,
-    'extra-attack': 'Attacks · Extra attack',
+    'extra-attack': 'Passive · Extra attack',
     lifesteal: 'Attacks · Lifesteal ' + (power + 1),
     regeneration: 'End of turn · Regeneration ' + (power + 1),
     kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
@@ -671,8 +671,7 @@ async function attackPhase(side, defender, left) {
     if (units[unit.id][2] === 'melee' && inFront) continue;
     const strikes = units[unit.id][6] === 'extra-attack' ? 2 : 1;
     for (let strike = 0; strike < strikes && side.grid[index] === unit; strike++) {
-      if (strike) await showAbility('buff', unit.id, mark(left, index), [mark(left, index, 'Extra attack')]);
-      if (await strikeWithUnit(side, defender, left, index, unit)) return;
+      if (await strikeWithUnit(side, defender, left, index, unit, strike > 0, strike + 1 < strikes)) return;
     }
   }
   for (const index of order) {
@@ -685,15 +684,15 @@ async function attackPhase(side, defender, left) {
     unit.weakened = 0;
   }
 }
-async function strikeWithUnit(side, defender, left, index, unit) {
+async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFollowUp) {
   const hit = enemyIndex(defender, rowOf(index), left);
   const target = defender.grid[hit];
   let damage = currentAttack(unit);
   const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
-  battle.effect = { ...attack, phase: 'windup' };
+  battle.effect = { ...attack, phase: 'windup', followUp };
   battle.line = (left ? 'An ally' : 'An enemy') + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
   render();
-  await delay(360);
+  await delay(followUp ? 160 : 360);
   const ability = units[unit.id][6];
   const source = mark(left, index);
   if (ability === 'charge' && !unit.charged) {
@@ -712,7 +711,7 @@ async function strikeWithUnit(side, defender, left, index, unit) {
   if (typeof playGameSound === 'function') playGameSound(attack.ranged ? 'ranged' : 'melee');
   const ended = endCheck();
   render();
-  await delay(570);
+  await delay(hasFollowUp && !ended ? 120 : 570);
   if (ended) return true;
   if (ability === 'lifesteal') await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level) + 1);
   if (!target) return false;
@@ -852,7 +851,8 @@ function battlefield() {
       const source = ability?.source.left === left && ability.source.index === index;
       const badge = abilityBadge(left, index);
       const classes = 'tile' + (left ? '' : ' enemy') + (active ? ' valid' : '') +
-        (attacking ? ' strike ' + (effect.ranged ? 'ranged-strike' : 'melee-strike') : '') + (struck ? ' hurt' : '') +
+        (attacking ? ' strike ' + (effect.ranged ? 'ranged-strike' : 'melee-strike') +
+          (effect.followUp ? ' follow-up-strike' : '') : '') + (struck ? ' hurt' : '') +
         (source ? ' ability-source' : '') + (badge ? ' ability-target fx-' + ability.kind : '');
       const label = (left ? 'Ally' : 'Enemy') + ' row ' + (row + 1) + ', column ' + (col % 3 + 1) +
         (unit ? ', ' + unit.hp + ' HP' : ', empty');

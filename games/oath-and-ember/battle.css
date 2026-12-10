@@ -285,3 +285,4 @@ dialog.unit-dialog{position:fixed;inset:0;z-index:5;margin:auto;height:fit-conte
   .unit-showcase .info-figure{grid-column:2;grid-row:1/5;min-height:74px}
   .unit-showcase .identity-tags{justify-content:flex-start}
 }
+.tile.follow-up-strike img,.tile.ranged-strike.follow-up-strike::after{animation-duration:160ms}
