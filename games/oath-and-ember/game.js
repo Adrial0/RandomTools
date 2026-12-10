@@ -125,9 +125,11 @@ function say(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => { notice.textContent = ''; }, 3500);
 }
-function openDialog(content, backToRewards = false) {
+function openDialog(content, backToRewards = false, chest = false) {
+  dialog.classList.toggle('chest-dialog', chest);
   dialog.innerHTML = content + (backToRewards ? '<p><button class="wide" data-act="reward">Back to rewards</button></p>' : '') +
-    '<form method="dialog"><button class="wide">Close</button></form>';
+    '<form method="dialog"><button class="' + (chest ? 'primary' : 'wide') + '">' +
+    (chest ? 'Continue' : 'Close') + '</button></form>';
   if (!dialog.open) dialog.showModal();
 }
 const destinations = [
@@ -220,7 +222,7 @@ function start(stage, opponent = null) {
   const cpuLevels = Object.fromEntries(cpuIds.map(id => [id, opponent ? opponent.levels[id] ?? 1 : 1 + Math.floor(stage / 2)]));
   battle = {
     stage, mode: opponent ? 'Arena' : 'Campaign', chapter, round: 1, selected: null, busy: false,
-    line: 'Drag an adventurer onto your side of the board.', result: null, match: opponent?.match,
+    line: 'Drag a card to deploy · Click a card for details', result: null, match: opponent?.match,
     left: createSide(save.team.slice(), Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), save.activePet, 52),
     right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null, opponent ? 52 : 29 + stage * 4 + act * 3),
   };
@@ -250,16 +252,35 @@ function endCheck() {
 }
 function damageUnit(side, index, damage) {
   const target = side.grid[index];
-  if (!target) return false;
+  if (!target) return null;
   target.hp -= damage;
-  if (target.hp > 0) return false;
+  if (target.hp > 0) return null;
   side.grid[index] = null;
-  if (units[target.id][6] === 'death') {
-    side.health = Math.min(side.maxHealth, side.health + rank(target.level) + 2);
-  }
-  return true;
+  return target;
 }
-function deploy(side, enemy, slot, index, left) {
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const mark = (left, index, text) => ({ left, index, text });
+async function showAbility(kind, id, source, targets) {
+  battle.effect = null;
+  battle.ability = { kind, source, targets };
+  battle.line = name(id) + ' · ' + units[id][7];
+  render();
+  await delay(550);
+  battle.ability = null;
+}
+async function deathAbility(side, left, index, fallen) {
+  if (!fallen || units[fallen.id][6] !== 'death') return;
+  const healed = Math.min(side.maxHealth - side.health, rank(fallen.level) + 2);
+  if (!healed) return;
+  side.health += healed;
+  await showAbility('heal', fallen.id, mark(left, index), [mark(left, null, '+' + healed + ' HP')]);
+}
+async function abilityDamage(kind, id, source, side, left, index, amount) {
+  const fallen = damageUnit(side, index, amount);
+  await showAbility(kind, id, source, [mark(left, index, '−' + amount)]);
+  await deathAbility(side, left, index, fallen);
+}
+async function deploy(side, enemy, slot, index, left) {
   const id = side.hand[slot];
   const replaced = side.grid[index];
   const level = side.levels[id];
@@ -270,13 +291,15 @@ function deploy(side, enemy, slot, index, left) {
   side.grid[index] = { id, level, hp, maxHp: hp, attack, buff: 0 };
   side.lastPlayed = id;
   refill(side, slot);
-  if (unit[6] === 'deploy') {
-    const target = enemyIndex(enemy, rowOf(index), left);
-    if (target !== undefined) damageUnit(enemy, target, rank(level) + 1);
-  }
   battle.line = name(id) + (replaced ? ' replaces ' + name(replaced.id) : ' deploys in row ' + (rowOf(index) + 1)) + '.';
+  render();
+  await delay(340);
+  if (unit[6] !== 'deploy') return;
+  const target = enemyIndex(enemy, rowOf(index), left);
+  if (target !== undefined) {
+    await abilityDamage('spell', id, mark(left, index), enemy, !left, target, rank(level) + 1);
+  }
 }
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function attackPhase(side, defender, left) {
   const started = new Set();
   const order = [0, 3, 6, 9].flatMap(index => {
@@ -294,12 +317,20 @@ async function attackPhase(side, defender, left) {
     const key = unit.id + ':' + rowOf(index);
     if (started.has(key)) continue;
     started.add(key);
+    const targets = [];
     for (const allyIndex of rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
-      if (ability === 'heal') ally.hp = Math.min(ally.maxHp, ally.hp + rank(unit.level) + 1);
-      else ally.buff += rank(unit.level);
+      if (ability === 'heal') {
+        const healed = Math.min(ally.maxHp - ally.hp, rank(unit.level) + 1);
+        ally.hp += healed;
+        if (healed) targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
+      } else {
+        ally.buff += rank(unit.level);
+        targets.push(mark(left, allyIndex, '+' + rank(unit.level) + ' ATK'));
+      }
     }
+    if (targets.length) await showAbility(ability, unit.id, mark(left, index), targets);
   }
   for (const index of order) {
     const unit = side.grid[index];
@@ -309,29 +340,43 @@ async function attackPhase(side, defender, left) {
     const hit = enemyIndex(defender, rowOf(index), left);
     const target = defender.grid[hit];
     let damage = unit.attack + unit.buff;
-    battle.effect = { left, index, hit, row: rowOf(index), ranged: units[unit.id][2] === 'ranged', phase: 'windup' };
+    const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
+    battle.effect = { ...attack, phase: 'windup' };
     battle.line = name(unit.id) + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
     render();
     await delay(360);
-    if (target) {
-      const defense = units[target.id][6];
-      if (defense === 'armor') damage = Math.max(1, damage - rank(target.level));
-      const killed = damageUnit(defender, hit, damage);
-      if (units[unit.id][6] === 'pierce') {
-        const behind = hit + (left ? 1 : -1);
-        if (rowOf(behind) === rowOf(hit)) damageUnit(defender, behind, rank(unit.level));
+    const defense = target && units[target.id][6];
+    if (defense === 'armor') {
+      const blocked = Math.min(damage - 1, rank(target.level));
+      if (blocked > 0) {
+        damage -= blocked;
+        const armor = mark(!left, hit, '−' + blocked + ' DMG');
+        await showAbility('armor', target.id, armor, [armor]);
       }
-      if (killed && units[unit.id][6] === 'kill') unit.attack += rank(unit.level);
-      if (defense === 'thorns') damageUnit(side, index, rank(target.level));
-    } else {
-      defender.health = Math.max(0, defender.health - damage);
     }
+    const fallen = target ? damageUnit(defender, hit, damage) : null;
+    if (!target) defender.health = Math.max(0, defender.health - damage);
     battle.line = name(unit.id) + ' hits ' + (target ? name(target.id) : 'the opposing hero') + ' for ' + damage + '.';
-    battle.effect = { ...battle.effect, phase: 'impact', damage };
+    battle.effect = { ...attack, phase: 'impact', damage };
     const ended = endCheck();
     render();
     await delay(570);
     if (ended) return;
+    if (!target) continue;
+    await deathAbility(defender, !left, hit, fallen);
+    const source = mark(left, index);
+    const ability = units[unit.id][6];
+    const behind = hit + (left ? 1 : -1);
+    if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
+      await abilityDamage('pierce', unit.id, source, defender, !left, behind, rank(unit.level));
+    }
+    if (fallen && ability === 'kill') {
+      unit.attack += rank(unit.level);
+      await showAbility('buff', unit.id, source, [mark(left, index, '+' + rank(unit.level) + ' ATK')]);
+    }
+    if (defense === 'thorns') {
+      await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, rank(target.level));
+    }
   }
 }
 function cpuDeploy() {
@@ -353,7 +398,7 @@ function cpuDeploy() {
     }
   }
   options.sort((a, b) => b.score - a.score);
-  if (options.length) deploy(side, battle.left, options[0].slot, options[0].index, false);
+  if (options.length) return deploy(side, battle.left, options[0].slot, options[0].index, false);
 }
 function canDeploy(index) {
   return battle && !battle.busy && !battle.result && Number.isInteger(index) && index >= 0 &&
@@ -362,16 +407,12 @@ function canDeploy(index) {
 async function playRound(index, slot = battle?.selected) {
   if (!canDeploy(index) || !battle.left.hand[slot]) return;
   battle.busy = true;
-  deploy(battle.left, battle.right, slot, index, true);
   battle.selected = null;
-  render();
-  await delay(360);
+  await deploy(battle.left, battle.right, slot, index, true);
   await attackPhase(battle.left, battle.right, true);
   if (!battle.result) {
     battle.effect = null;
-    cpuDeploy();
-    render();
-    await delay(420);
+    await cpuDeploy();
     await attackPhase(battle.right, battle.left, false);
   }
   if (!battle.result) {
@@ -381,7 +422,7 @@ async function playRound(index, slot = battle?.selected) {
       battle.result = 'draw';
       battle.line = 'Both companies withdraw after 45 rounds.';
     } else battle.line = battle.left.grid.every(Boolean) ? 'Board full. Deploy over an ally to replace them.' :
-      'Drag an adventurer onto your side of the board.';
+      'Drag a card to deploy · Click a card for details';
   }
   battle.effect = null;
   if (battle.result && battle.match) await finishArena(battle);
@@ -394,10 +435,15 @@ function hero(side, left, title, portrait) {
   const effect = battle.effect;
   const hit = effect?.phase === 'impact' && effect.left !== left && effect.hit === undefined;
   return '<div class="hero' + (left ? ' player-hero' : '') + (hit ? ' hero-hit' : '') + '">' +
-    (hit ? '<b class="impact-number">−' + effect.damage + '</b>' : '') +
+    (hit ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + abilityBadge(left, null) +
     img('subclasses/' + portrait) + '<div>' + title + '</div><div class="hp"><i style="width:' +
     Math.max(0, side.health / side.maxHealth * 100) + '%"></i><span>' + side.health + ' / ' + side.maxHealth + '</span></div>' +
     (side.pet ? '<small>' + pets[side.pet][0] + '</small>' : '') + '</div>';
+}
+function abilityBadge(left, index) {
+  const ability = battle.ability;
+  const target = ability?.targets.find(item => item.left === left && item.index === index);
+  return target ? '<b class="ability-badge fx-' + ability.kind + '">' + target.text + '</b>' : '';
 }
 const boardDepth = [
   { y: 9, width: 69 }, { y: 26, width: 76 }, { y: 46, width: 83 },
@@ -436,13 +482,17 @@ function battlefield() {
       const effect = b.effect;
       const attacking = effect?.phase === 'windup' && effect.left === left && effect.index === index;
       const struck = effect?.phase === 'impact' && effect.left !== left && effect.hit === index;
+      const ability = b.ability;
+      const source = ability?.source.left === left && ability.source.index === index;
+      const badge = abilityBadge(left, index);
       const classes = 'tile' + (left ? '' : ' enemy') + (active ? ' valid' : '') +
-        (attacking ? ' strike ' + (effect.ranged ? 'ranged-strike' : 'melee-strike') : '') + (struck ? ' hurt' : '');
+        (attacking ? ' strike ' + (effect.ranged ? 'ranged-strike' : 'melee-strike') : '') + (struck ? ' hurt' : '') +
+        (source ? ' ability-source' : '') + (badge ? ' ability-target fx-' + ability.kind : '');
       const label = (left ? 'Ally' : 'Enemy') + ' row ' + (row + 1) + ', column ' + (col % 3 + 1) +
         (unit ? ', ' + name(unit.id) + ', ' + unit.hp + ' HP' : ', empty');
       const content = (unit ? img(units[unit.id][5]) + '<span class="numbers"><b class="damage">' +
         (unit.attack + unit.buff) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
-        (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '');
+        (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + badge;
       const target = drop ? ' data-drop="' + index + '"' : '';
       const position = projectTile(row, col);
       tiles += active ? '<button class="' + classes + '"' + position + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
@@ -470,7 +520,8 @@ function battleScreen() {
   const b = battle;
   const arena = b.mode === 'Arena';
   const hand = b.left.hand.map((id, slot) => {
-    return '<button class="portrait-card hand-card ' + tiers[units[id][1]] + '" data-act="select" data-id="' + slot +
+    return '<button class="portrait-card hand-card ' + tiers[units[id][1]] + '" data-act="hand-details" data-id="' + slot +
+      '" title="Click for details. Drag or press Space to deploy.' +
       '" aria-pressed="' + (b.selected === slot) + '"' + (b.busy || b.result ? ' disabled' : '') + '>' +
       portraitContents(id, b.left.levels[id], '') + '</button>';
   }).join('');
@@ -548,14 +599,19 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
     const unit = units[id];
     const tier = tiers[unit[1]];
     return '<button class="portrait-card reward-card ' + tier + '" data-act="reward-details" data-id="' + id +
-      '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded">' + img(unit[5]) +
+      '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
+      tier + '</strong>' + img(unit[5]) +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
       'aria-label="Shard progress" aria-valuemin="0" aria-valuemax="' + (reward.goal ?? 1) + '">' +
       '<span class="reward-fill"></span><span class="reward-total"></span></span></button>';
   }).join('');
+  const lootCard = (style, image, label, amount) => '<div class="portrait-card loot-card loot-' + style + '">' +
+    image + '<span><b>+' + amount + '</b><small>' + label + '</small></span></div>';
+  const loot = lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) +
+    lootCard('seal', img('items/accessories/vanguard-seal'), 'Recruitment seals', seals) +
+    (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
   openDialog('<section class="chest-reveal"><h2>Victory chest</h2><div class="reward-cards">' +
-    cards + '</div><p>+' + gold + ' gold · +' + seals + ' recruitment seals' +
-    (egg !== null ? ' · +' + tiers[egg] + ' egg' : '') + '</p></section>');
+    cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
   const startTime = performance.now();
   for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
     const { amount, before, goal } = rewards[card.dataset.id];
@@ -795,6 +851,18 @@ function replacePartyMember(id, slot) {
 }
 document.addEventListener('pointerup', event => endDrag(event, true));
 document.addEventListener('pointercancel', event => endDrag(event, false));
+app.addEventListener('keydown', event => {
+  const card = event.target.closest('.hand-card');
+  if (event.key !== ' ' || !card || card.disabled) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  battle.selected = Number(card.dataset.id);
+  render();
+  app.querySelector('[data-act="deploy"]')?.focus();
+});
+dialog.addEventListener('click', event => {
+  if (dialog.classList.contains('chest-dialog') && !event.target.closest('button')) dialog.close();
+});
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
@@ -810,11 +878,7 @@ document.addEventListener('click', event => {
     case 'retry': if (battle?.result) start(battle.stage); break;
     case 'stage': if (number <= save.maxStage) start(number); break;
     case 'chapter': chapterPage += number; render(); break;
-    case 'select':
-      battle.selected = battle.selected === number ? null : number;
-      render();
-      if (!event.detail && battle.selected !== null) app.querySelector('[data-act="deploy"]')?.focus();
-      break;
+    case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
     case 'inspect': {
