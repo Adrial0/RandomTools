@@ -60,7 +60,7 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 @media(prefers-reduced-motion:reduce){.ability-badge,.ability-target img{animation:none!important}}
 .battle-screen .tile img{height:96%;top:0;image-rendering:pixelated}
 .battle-screen .tile:not(.enemy) img{scale:-1 1;--direction:-1}
-.player-hero img,.portrait-window,.adventurer-art{scale:-1 1}
+.player-hero img,.portrait-window{scale:-1 1}
 .battle-screen .tile .numbers{bottom:4%}
 .board-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .board-lines polyline{fill:none;stroke:#dceaca7d;stroke-width:1.2;vector-effect:non-scaling-stroke}
@@ -100,7 +100,7 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .portrait-stats b{white-space:nowrap;border-radius:3px;background:#131e16e8;padding:1px 2px}
 .chest-dialog{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:clamp(10px,3dvh,28px);overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#4b5639 0%,#1d3228 27%,#101e1b 58%,#0c1516 100%)}
 .chest-dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
-.chest-dialog form{justify-self:end}
+.chest-dialog>.dialog-actions{justify-self:end}
 .chest-reveal{min-height:0;display:grid;grid-template-rows:auto minmax(0,1.5fr) minmax(0,1fr);gap:clamp(5px,2dvh,20px);text-align:center}
 .chest-reveal h2{margin:0;color:var(--gold);font-size:clamp(21px,5dvh,46px);text-shadow:0 3px 7px #000}
 .reward-cards{display:flex;align-content:center;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(6px,1.4vw,17px);min-height:0}
@@ -208,4 +208,52 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
   .battle-screen .heading .eyebrow{display:none}
   .battle-screen .battlefield{padding-block:3px;grid-template-rows:13px minmax(0,1fr) 15px}
   .battle-screen .battletext{min-height:0}
+}
+.unit-info h2{overflow-wrap:anywhere}
+dialog.unit-dialog{width:min(840px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 10px);padding:0;border:1px solid #89946d;border-radius:13px;overflow:auto;background:#14231b}
+.unit-info{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.unit-showcase{--showcase-art:url('../guildmaster_dungeons/images/backgrounds/ironpeak-mountains.png');display:grid;grid-template-rows:auto auto auto minmax(92px,1fr) auto;gap:4px;justify-items:center;align-items:center;min-height:0;position:relative;isolation:isolate;padding:clamp(7px,2.5dvh,22px);text-align:center;background:radial-gradient(ellipse at 50% 63%,transparent 5%,var(--faction-shadow) 92%),linear-gradient(#14251b52,#14251bc9),var(--showcase-art) center/cover}
+.unit-showcase.faction-Wild{--showcase-art:url('../guildmaster_dungeons/images/backgrounds/greenwood-forest.png')}
+.unit-showcase.faction-Chaos{--showcase-art:url('../guildmaster_dungeons/images/backgrounds/emberfall-volcano.png')}
+.unit-showcase h2{margin:0;color:#fff2d9;text-shadow:0 2px 6px #070e0d;font-size:clamp(16px,4dvh,32px)}
+.info-rarity{font:800 clamp(10px,2dvh,15px) Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase;color:#d1d6c8}
+.info-rarity.Uncommon{color:#a9d696}.info-rarity.Rare{color:#a4ceff}.info-rarity.Epic{color:#e0b9ff}.info-rarity.Legendary{color:#ffd494}
+.unit-showcase .identity-tags{justify-content:center}
+.unit-showcase .identity-tags span{padding:1px 5px;background:#101a14bb;font-size:clamp(8px,1.55dvh,12px);line-height:1.25}
+.info-figure{position:relative;width:100%;height:100%;min-height:0;isolation:isolate}
+.info-figure::before{content:'';position:absolute;inset:auto 15% 6%;height:25%;z-index:-1;background:radial-gradient(ellipse,#eec78588,#d3ad471c 62%,transparent 73%);border-radius:50%}
+.info-figure .portrait-window{inset:4% 8% 4%}
+.unit-showcase.unmirrored .portrait-window{scale:none}
+.info-power{border:1px solid #d5b67983;border-radius:14px;padding:2px 10px;background:#16231ce8;color:#e2d7b7;font-size:clamp(9px,1.75dvh,13px);white-space:nowrap}
+.info-power b{color:#ffe2a5;margin-left:3px}
+.info-panel{display:flex;flex-direction:column;min-width:0;gap:clamp(5px,1.5dvh,14px);padding:clamp(8px,2.5dvh,22px);background:radial-gradient(ellipse at 50% 0%,#35493b,#1b2c23 85%)}
+.info-level{margin:0 auto;color:#ffdd94;background:#233629;border:1px solid #a79a667d;border-radius:18px;padding:3px 20px;text-align:center;font-size:clamp(13px,2.7dvh,21px)}
+.info-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.info-stat{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;justify-content:center;padding:clamp(3px,1.2dvh,11px) 3px;border:1px solid #6e80644a;border-radius:6px;background:#101f19a6;font-variant-numeric:tabular-nums}
+.info-stat span{color:#cfd6c6;font-size:clamp(9px,1.75dvh,13px)}
+.info-stat strong{color:#fff1cc;font-size:clamp(13px,3dvh,27px)}
+.info-stat i{font-style:normal;color:#f3cb77}
+.info-stat:nth-child(2) i{color:#f1a4a0}
+.info-stat b{color:#c4eeab;font-size:clamp(11px,2.45dvh,21px);white-space:nowrap}
+.info-abilities{display:grid;gap:5px}
+.info-ability{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:clamp(5px,1.4vw,13px);padding:clamp(5px,1.4dvh,12px);background:#14231dcf;border-left:2px solid #bea476;border-radius:6px}
+.info-ability-icon{display:grid;place-items:center;width:clamp(19px,5dvh,41px);aspect-ratio:1;border-radius:50%;border:1px solid #c4a56786;background:#50412c;color:#ffe5a5;font-size:clamp(11px,3dvh,23px);line-height:1}
+.info-ability-heading{display:flex;align-items:baseline;gap:2px 7px;flex-wrap:wrap;font-size:clamp(11px,2.15dvh,15px)}
+.info-ability-heading span{color:#e3c38c;font-size:.82em}
+.info-ability p{margin:2px 0 0;color:#e1e6d8;font-size:clamp(10px,1.95dvh,14px);line-height:1.35}
+.info-ability small{color:#b8c2b1;font-size:clamp(8px,1.55dvh,11px)}
+.info-ability-preview{border-color:#768771;background:#23392ba8}
+.info-ability-preview .info-ability-icon{border-color:#829378;background:#344939;color:#c7d7b3}
+.info-progression{display:grid;gap:5px;text-align:center;margin-top:auto}
+.info-progression .guild-shard-meter{position:relative;inset:auto;height:clamp(16px,4dvh,29px);font-size:clamp(10px,2dvh,14px)}
+.info-progression .guild-level{min-width:2em}
+.info-progression button{padding:clamp(3px,1.35dvh,11px) 6px;font-size:clamp(11px,2.2dvh,15px)}
+.info-progression small{color:#c2cbbb;font-size:clamp(9px,1.8dvh,13px)}
+.unit-dialog>.dialog-actions{display:flex;justify-content:flex-end;gap:5px;padding:4px 7px;border-top:1px solid #697c605c;background:#14231b}
+.unit-dialog>.dialog-actions button{padding:3px 8px;font-size:clamp(10px,1.8dvh,13px)}
+@media(max-width:530px){
+  .unit-info{grid-template-columns:1fr}
+  .unit-showcase{grid-template-columns:minmax(0,1fr) minmax(90px,36%);grid-template-rows:auto auto auto auto;min-height:0;gap:2px 4px;justify-items:start;text-align:left}
+  .unit-showcase .info-figure{grid-column:2;grid-row:1/5;min-height:74px}
+  .unit-showcase .identity-tags{justify-content:flex-start}
 }

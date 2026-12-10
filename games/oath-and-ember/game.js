@@ -221,8 +221,6 @@ function shuffle(ids) {
   return deck;
 }
 const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key + '.webp' : art + key + '.png') + '" alt="' + alt + '">';
-const detailPortrait = (key, mirrored = true) => img(key).replace('<img ',
-  '<img class="detail-art' + (mirrored ? ' adventurer-art' : '') + '" ');
 const name = id => units[id][0];
 function abilityPower(id, level) {
   const rank = 1 + Math.floor(level / 5);
@@ -291,11 +289,15 @@ function say(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => { notice.textContent = ''; }, 3500);
 }
-function openDialog(content, backToRewards = false, chest = false) {
+function openDialog(content, backToRewards = false, chest = false, unitInfo = false) {
   dialog.classList.toggle('chest-dialog', chest);
-  dialog.innerHTML = content + (backToRewards ? '<p><button class="wide" data-act="reward">Back to rewards</button></p>' : '') +
+  dialog.classList.toggle('unit-dialog', unitInfo);
+  if (unitInfo) dialog.setAttribute('aria-labelledby', 'unit-info-name');
+  else dialog.removeAttribute('aria-labelledby');
+  dialog.innerHTML = content + '<div class="dialog-actions">' +
+    (backToRewards ? '<button class="wide" data-act="reward">Back to rewards</button>' : '') +
     '<form method="dialog"><button class="' + (chest ? 'primary' : 'wide') + '">' +
-    (chest ? 'Continue' : 'Close') + '</button></form>';
+    (chest ? 'Continue' : 'Close') + '</button></form></div>';
   if (!dialog.open) dialog.showModal();
 }
 const destinations = [
@@ -336,37 +338,54 @@ function campaignScreen() {
         '</small></button>';
     }).join('') + '</div></div></section>';
 }
+const abilityIcons = { armor:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑', bane:'⚔', weaken:'↓' };
+function infoAbility(id, level, preview = false) {
+  const unit = units[id];
+  const [trigger, description] = abilityText(id, level).split(' · ');
+  const stacking = description.match(/ Once per (side|row) for this adventurer\.$/);
+  return '<article class="info-ability' + (preview ? ' info-ability-preview' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
+    abilityIcons[unit[6]] + '</span><div><div class="info-ability-heading"><strong>' +
+    (preview ? 'Ability upgrade' : unit[7]) + '</strong><span>' + (preview ? 'Level ' + level : trigger) +
+    '</span></div><p>' + (stacking ? description.slice(0, stacking.index) : description) +
+    '</p>' + (stacking && !preview ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') + '</div></article>';
+}
+function infoStat(label, icon, value, next = null) {
+  return '<div class="info-stat"><span>' + label + '</span><strong><i aria-hidden="true">' + icon + '</i> ' + value + '</strong>' +
+    (next !== null && next !== value ? '<b aria-label="Next level: ' + next + '">→ ' + next + '</b>' : '') + '</div>';
+}
 function details(id, deployed = null, fromReward = false, mirrored = true) {
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
   const numbers = stats(id, level);
-  const next = stats(id, level + 1);
+  const next = !deployed && entry.level && level < maxLevel ? stats(id, level + 1) : null;
   const milestone = Math.max(5, Math.floor(level / 5) * 5 + 5);
   const capped = level >= maxLevel;
-  const identity = '<div class="eyebrow">' + [tiers[unit[1]], unit[2]].join(' · ') +
-    '</div><p class="identity-tags"><span class="faction-' + unit[8] + '">' + unit[8] + '</span><span>' + unit[9] +
-    '</span><span>Roster score ' + rosterScore(id, deployed?.level ?? entry.level) + '</span></p>';
-  if (deployed) {
-    openDialog(detailPortrait(unit[5], mirrored) + identity + '<h2>' + name(id) +
-      '</h2><p>Level ' + level + ' · ' + deployed.hp + '/' + deployed.maxHp + ' HP · ' +
-      currentAttack(deployed) + ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>');
-    return;
-  }
-  if (entry.isNew) {
+  if (!deployed && entry.isNew) {
     delete entry.isNew;
     persist();
     render();
   }
-  openDialog('<div class="detail-art">' + detailPortrait(unit[5]) + '</div>' + identity + '<h2>' + name(id) +
-    '</h2><p>' + (entry.level ? 'Level ' + level : 'Undiscovered') + ' · ' + numbers.hp + ' HP · ' + numbers.atk +
-    ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>' +
-    (!capped && entry.level ? '<p>Next level · ' + next.hp + ' HP · ' + next.atk + ' Attack</p><p>Level ' + milestone + ' · ' + abilityText(id, milestone) + '</p>' : '') +
-    '<p>' + (capped ? 'Maximum level reached' : shardLabel(entry.shards) + ' / ' + shardLabel(shardCost(entry.level)) +
-      ' shards' + (entry.level ? ' · ' + goldCost(entry.level) + ' gold' : ' · Unlocks automatically')) + '</p>' +
-    (entry.level && !capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' + (fromReward ? ' data-from-reward' : '') +
-    (entry.shards < shardCost(entry.level) || save.gold < goldCost(entry.level) ? ' disabled' : '') + '>' +
-    'Level up</button></p>' : ''), fromReward);
+  const levelLabel = deployed || entry.level ? 'Level ' + level : 'Undiscovered';
+  const canUpgrade = entry.shards >= shardCost(entry.level) && save.gold >= goldCost(entry.level);
+  let progression = '';
+  if (!deployed) {
+    const action = entry.level && !capped ? '<button class="primary" data-act="upgrade" data-id="' + id + '"' +
+      (fromReward ? ' data-from-reward' : '') + (canUpgrade ? '' : ' disabled') + '>Level up <span>· ' +
+      goldCost(entry.level) + ' gold</span></button>' : '<small>' +
+      (capped ? 'Maximum level reached' : 'Unlocks automatically at ' + shardCost(0) + ' shards') + '</small>';
+    progression = '<div class="info-progression">' + guildShardMeter(entry, false) + action + '</div>';
+  }
+  openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
+    '"><span class="info-rarity ' + tiers[unit[1]] + '">' + tiers[unit[1]] + '</span><h2 id="unit-info-name">' + name(id) + '</h2>' +
+    '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[9] + '</span><span>' + unit[2] + '</span></div>' +
+    '<div class="info-figure">' + portraitArtwork(id) + '</div><div class="info-power">Power <b>' +
+    rosterScore(id, deployed?.level ?? entry.level) + '</b></div></div>' +
+    '<div class="info-panel"><h3 class="info-level">' + levelLabel + '</h3><div class="info-stats">' +
+    infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
+    infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
+    '<div class="info-abilities">' + infoAbility(id, level) +
+    (next ? infoAbility(id, milestone, true) : '') + '</div>' + progression + '</div></section>', fromReward, false, true);
 }
 
 function createSide(ids, levels, pet, heroHp) {
@@ -748,7 +767,7 @@ function portraitContents(id, level) {
     numbers.hp + '</b></span>' + portraitArtwork(id);
 }
 const compactShards = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-function guildShardMeter(entry) {
+function guildShardMeter(entry, markers = true) {
   const capped = entry.level >= maxLevel;
   const goal = capped ? null : shardCost(entry.level);
   const enoughShards = goal !== null && entry.shards >= goal;
@@ -760,9 +779,10 @@ function guildShardMeter(entry) {
   return '<span class="guild-shard-meter' + (enoughShards ? ' shards-ready' : '') +
     '" style="--shard-fill:' + progress * 100 + '%" role="img" aria-label="' + levelLabel + ', ' + label + '">' +
     '<span class="guild-level" aria-hidden="true">' + (entry.level || '–') + '</span>' +
-    '<span class="guild-shard-total" aria-hidden="true">' + shortLabel + '</span></span>' +
-    (canUpgrade ? '<span class="upgrade-marker" aria-label="Level up available">!</span>' : '') +
-    (entry.isNew ? '<span class="guild-new">NEW</span>' : '');
+    '<span class="guild-shard-total" aria-hidden="true">' + (markers ? shortLabel : capped ? 'Max' :
+      shardLabel(entry.shards) + ' / ' + shardLabel(goal)) + '</span></span>' +
+    (markers && canUpgrade ? '<span class="upgrade-marker" aria-label="Level up available">!</span>' : '') +
+    (markers && entry.isNew ? '<span class="guild-new">NEW</span>' : '');
 }
 function battleScreen() {
   const b = battle;
