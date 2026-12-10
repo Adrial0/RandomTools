@@ -1,7 +1,6 @@
 .town{grid-template-rows:auto minmax(0,1fr) auto}
-.stop-5{grid-area:1/1/2/3}.stop-5::before{content:'⚔'}
 .town .town-actions{justify-content:center;gap:clamp(7px,3vw,22px);order:initial}
-.town-actions button{display:grid;justify-items:center;gap:2px;background:#142720df;color:#ffe2a4;border-color:#9c9869;padding:4px 10px;min-width:65px}
+.town-actions button{display:grid;justify-items:center;gap:2px;background:#142720df;color:#ffe2a4;border-color:#9c9869;padding:4px clamp(4px,1.6vw,10px);min-width:clamp(50px,17vw,65px)}
 .town-actions b{font-size:clamp(12px,3dvh,25px);color:#b9e1cb}
 .social-screen{display:flex;flex-direction:column;gap:clamp(4px,1.3dvh,12px);height:100%;min-height:0;padding:clamp(6px,1.6dvh,16px);background:radial-gradient(ellipse at 60% 10%,#324a3b,#17271f 80%);border:1px solid #667965;border-radius:12px}
 .social-screen .heading,.social-screen h1,.social-screen h2,.social-screen p{margin:0}

@@ -49,7 +49,7 @@ h1{font-size:clamp(21px,3.5vh,35px)}
 .stop-1{grid-area:1/3/2/5}.stop-1::before{content:'♜'}
 .stop-2{grid-area:3/2/4/4}.stop-2::before{content:'◈'}
 .stop-3{grid-area:2/5/3/7}.stop-3::before{content:'⚔'}
-.stop-4{grid-area:3/4/4/6}.stop-4::before{content:'⚑'}
+.stop-4{grid-area:1/5/2/7}.stop-4::before{content:'⚑'}
 .tavern{display:flex;align-items:flex-end;padding:clamp(8px,2vw,22px);background:linear-gradient(transparent,#101814b8),url('../guildmaster/images/backgrounds/guildhall.png') center/cover}
 .tavern .panel{background:#17231bef;width:min(100%,505px)}
 [data-screen="hatchery"] .subgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

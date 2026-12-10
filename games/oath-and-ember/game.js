@@ -358,10 +358,10 @@ const destinations = [
 function townScreen() {
   return '<section class="town"><button class="town-profile" data-act="page" data-id="Profile"><b aria-hidden="true">✦</b> Profile</button>' +
     '<div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
-    '<div class="town-map">' + destinations.map(([title, description], index) => '<button class="town-stop stop-' + index +
+    '<div class="town-map">' + destinations.filter(([title]) => title !== 'Roster').map(([title, description], index) => '<button class="town-stop stop-' + index +
     '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong><small>' + description +
     '</small></button>').join('') + '</div><nav class="town-actions" aria-label="Town shortcuts">' +
-    [['Chat','◈'],['Friends','♟'],['Quests','▤']].map(([title, icon]) => '<button data-act="page" data-id="' + title +
+    [['Roster','⚔'],['Chat','◈'],['Friends','♟'],['Quests','▤']].map(([title, icon]) => '<button data-act="page" data-id="' + title +
       '"><b aria-hidden="true">' + icon + '</b>' + title + '</button>').join('') + '</nav></section>';
 }
 function campaignScreen() {
