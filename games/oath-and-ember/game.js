@@ -165,6 +165,7 @@ const partySize = starters.length;
 const rarityStrength = [1, 1.15, 1.35, 1.65, 2];
 const chestOdds = [80, 16.5, 3, .5];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
+const chestShardRanges = [[20, 28], [12, 17], ...shardRanges.slice(2)];
 const legendaryChestChance = .005;
 const legendaryShopLeague = 20;
 const summonOffers = {
@@ -361,7 +362,7 @@ function shardCost(level) {
   return shardCosts.at(-1) + 150 * steps + 10 * steps ** 2;
 }
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
-const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
+const goldCost = level => Math.ceil((12 + 5 * level ** 1.45) * 1.2);
 const maxLevel = 75;
 const abilityText = (id, level, effect = units[id][6]) => {
   const power = abilityPower(id, level, effect);
@@ -1309,7 +1310,7 @@ function drawUnit(odds, excluded = []) {
   return available.at(-1);
 }
 const between = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
-const dropShards = id => between(...shardRanges[units[id][1]]);
+const dropShards = (id, ranges = shardRanges) => between(...ranges[units[id][1]]);
 function grantShards(id, amount) {
   const entry = save.collection[id];
   const reward = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
@@ -1335,7 +1336,7 @@ function grantChest(chest) {
       : count === 0 ? tiers.map((_, tier) => Number(tier === rarity)) : chestOdds.slice(0, rarity + 1);
     const id = drawUnit(odds, Object.keys(rewards));
     if (!id) break;
-    rewards[id] = grantShards(id, dropShards(id));
+    rewards[id] = grantShards(id, dropShards(id, chestShardRanges));
   }
   const roll = Math.random();
   const tier = eggDropThresholds.findIndex(threshold => roll < threshold);
