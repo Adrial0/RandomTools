@@ -329,7 +329,7 @@ function rosterScore(id, level) {
 }
 const partyPower = () => save.team.reduce((total, id) => total + rosterScore(id, save.collection[id].level), 0);
 const maxHeroLevel = 20;
-const heroHealth = level => 100 + (level - 1) * 5;
+const heroHealth = level => 50 + (level - 1) * 5;
 const heroPowerGoal = level => 1100 + (level - 1) * 250;
 function validHeroLevel(level) {
   return Number.isInteger(level) ? Math.max(1, Math.min(maxHeroLevel, level)) : 1;
