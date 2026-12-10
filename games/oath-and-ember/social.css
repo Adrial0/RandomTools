@@ -2,7 +2,7 @@
 .town .town-actions{position:relative;z-index:1;grid-row:3;pointer-events:none;justify-content:center;gap:clamp(7px,3vw,22px);order:initial}
 .town-actions button{display:grid;pointer-events:auto;justify-items:center;gap:3px;background:none;color:#fff1cf;border:0;padding:3px;min-width:54px;text-shadow:0 1px 4px #000}
 .town-actions button:hover:not(:disabled),.town-actions button:focus-visible{background:none}
-.town-actions b{display:grid;place-items:center;width:clamp(32px,7.2dvh,62px);aspect-ratio:1;border-radius:50%;border:2px solid #c39b57;background:radial-gradient(circle at 40% 18%,#3f6b62,#142b2a 78%);box-shadow:0 2px 7px #0009;color:#d4efc8;font-size:clamp(15px,3.4dvh,29px)}
+.town-actions b{display:grid;place-items:center;width:clamp(32px,7.2dvh,62px);aspect-ratio:1;border-radius:50%;border:2px solid #c39b57;background:radial-gradient(circle at 40% 18%,#4e7a6d,#172f2d 78%);box-shadow:inset 0 0 0 2px #1c352b,inset 0 0 0 3px #9cc4a145,0 3px 8px #0009;color:#e1eed8;font-size:clamp(15px,3.4dvh,29px)}
 .town-actions button:hover b,.town-actions button:focus-visible b{border-color:#ffe0a0;background:radial-gradient(circle at 40% 18%,#557f70,#204039 78%)}
 .town-actions span{padding:1px 6px;background:linear-gradient(90deg,transparent,#0e1912d9 16%,#0e1912d9 84%,transparent);font-weight:750}
 .social-screen{display:flex;flex-direction:column;gap:clamp(4px,1.3dvh,12px);height:100%;min-height:0;padding:clamp(6px,1.6dvh,16px);background:radial-gradient(ellipse at 60% 10%,#324a3b,#17271f 80%);border:1px solid #667965;border-radius:12px}

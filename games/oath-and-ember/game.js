@@ -417,7 +417,7 @@ function openDialog(content, backToRewards = false, chest = false, unitInfo = fa
 const townLandmarks = ['Tavern', 'Guild Hall', 'Hatchery', 'Arena', 'Campaign'];
 function townScreen() {
   return '<section class="town"><button class="town-profile" data-act="page" data-id="Profile"><b aria-hidden="true">✦</b> Profile</button>' +
-    '<div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
+    '<div class="town-title"><h1>Emberwatch</h1></div>' +
     '<div class="town-map">' + townLandmarks.map((title, index) => '<button class="town-stop stop-' + index +
     '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong></button>').join('') +
     '</div><nav class="town-actions" aria-label="Town shortcuts">' +
@@ -528,10 +528,14 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   const canUpgrade = entry.shards >= shardCost(entry.level) && save.gold >= goldCost(entry.level);
   let progression = '';
   if (!deployed) {
-    const action = entry.level && !capped ? '<button class="primary" data-act="upgrade" data-id="' + id + '"' +
+    let action;
+    if (capped) action = '<small>Maximum level reached</small>';
+    else if (entry.shards < shardCost(entry.level)) action = '<button class="primary" data-act="page" data-id="Tavern" ' +
+      'aria-label="Go to the Tavern">Go <span aria-hidden="true">→</span></button>';
+    else if (entry.level) action = '<button class="primary" data-act="upgrade" data-id="' + id + '"' +
       (fromReward ? ' data-from-reward' : '') + (canUpgrade ? '' : ' disabled') + '>Level up <span>· ' +
-      currencyIcon('gold') + ' ' + goldCost(entry.level) + ' gold</span></button>' : '<small>' +
-      (capped ? 'Maximum level reached' : 'Unlocks automatically at ' + shardCost(0) + ' shards') + '</small>';
+      currencyIcon('gold') + ' ' + goldCost(entry.level) + ' gold</span></button>';
+    else action = '<small>Unlocks automatically at ' + shardCost(0) + ' shards</small>';
     const shopAction = offer && '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
       (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ' + currencyIcon('gems') + ' ' +
       offer.gems.toLocaleString('en-US') + ' gems</button><small>Balance · ' + save.gems + ' gems</small>';
