@@ -76,6 +76,8 @@ let toastTimeout;
 let rosterPage = 0;
 let rosterFilter = 'all';
 let selectedPet = null;
+let handDrag = null;
+let suppressHandClick = false;
 let chapterPage = Math.floor(save.maxStage / chapters.length);
 const pick = array => array[Math.floor(Math.random() * array.length)];
 function shuffle(ids) {
@@ -90,7 +92,8 @@ const img = (key, alt = '') => '<img src="' + art + key + '.png" alt="' + alt + 
 const name = id => units[id][0];
 const rank = level => 1 + Math.floor(level / 5);
 const stats = (id, level) => ({ hp: units[id][3] + level - 1, atk: units[id][4] + Math.floor((level - 1) / 2) });
-const shardCost = level => level ? Math.ceil(5 + 2 * level ** 1.48) : 12;
+const shardCost = level => level ? 5 * 2 ** (level - 1) : 12;
+const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => level ? Math.ceil(12 + 5 * level ** 1.45) : 30;
 const maxLevel = 75;
 const abilityText = (id, level) => {
@@ -136,13 +139,15 @@ function campaignScreen() {
   return '<section class="screen"><div class="heading"><h1>Campaign</h1><div class="row"><button data-act="chapter" data-id="-1"' +
     (!chapterPage ? ' disabled' : '') + '>←</button><strong>Act ' + (chapterPage + 1) +
     '</strong><button data-act="chapter" data-id="1"' + (chapterPage >= latest ? ' disabled' : '') +
-    '>→</button></div></div><div class="campaign-map">' + chapters.map(([title, background], index) => {
+    '>→</button></div></div><div class="campaign-map"><div class="campaign-route">' +
+    '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="route-wide" points="11,70 30,38 50,59 70,32 89,51"/>' +
+    '<polyline class="route-narrow" points="32,12 68,31 32,50 68,69 32,88"/></svg>' + chapters.map(([title, background], index) => {
       const stage = chapterPage * count + index;
       return '<button class="campaign-stop" style="--stage-art:url(' + art + 'backgrounds/' + background +
         '.png)" data-act="stage" data-id="' + stage + '"' + (stage > save.maxStage ? ' disabled' : '') +
-        '><strong>' + title + '</strong><small>' + (stage < save.maxStage ? 'Cleared' : stage === save.maxStage ? 'Ready' : 'Locked') +
+        '><strong>' + (index + 1) + ' · ' + title + '</strong><small>' + (stage < save.maxStage ? 'Cleared' : stage === save.maxStage ? 'Ready' : 'Locked') +
         '</small></button>';
-    }).join('') + '</div></section>';
+    }).join('') + '</div></div></section>';
 }
 function card(id, level, { selected = false, locked = false, extra = '' } = {}) {
   const unit = units[id];
@@ -172,7 +177,8 @@ function details(id, deployed = null) {
     '</h2><p>' + (entry.level ? 'Level ' + level : 'Undiscovered') + ' · ' + numbers.hp + ' HP · ' + numbers.atk +
     ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>' +
     (!capped && entry.level ? '<p>Next level · ' + next.hp + ' HP · ' + next.atk + ' Attack</p><p>Level ' + milestone + ' · ' + abilityText(id, milestone) + '</p>' : '') +
-    '<p>' + (capped ? 'Maximum level reached' : entry.shards + '/' + shardCost(entry.level) + ' shards · ' + goldCost(entry.level) + ' gold') + '</p>' +
+    '<p>' + (capped ? 'Maximum level reached' : shardLabel(entry.shards) + ' / ' + shardLabel(shardCost(entry.level)) +
+      ' shards · ' + goldCost(entry.level) + ' gold') + '</p>' +
     (!capped ? '<p><button class="primary" data-act="upgrade" data-id="' + id + '"' +
     (entry.shards < shardCost(entry.level) || save.gold < goldCost(entry.level) ? ' disabled' : '') + '>' +
     (entry.level ? 'Level up' : 'Unlock adventurer') + '</button></p>' : ''));
@@ -203,7 +209,7 @@ function start(stage, opponent = null) {
   const cpuLevels = opponent?.levels ?? Object.fromEntries(cpuIds.map(id => [id, 1 + Math.floor(stage / 2)]));
   battle = {
     stage, mode: opponent ? 'Arena' : 'Campaign', chapter, round: 1, selected: null, busy: false,
-    line: 'Choose a card, then choose an empty tile.', result: null, match: opponent?.match,
+    line: 'Drag an adventurer onto your side of the board.', result: null, match: opponent?.match,
     left: createSide(save.team.slice(), Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), save.activePet, 52),
     right: createSide(cpuIds, cpuLevels, opponent?.pet ?? null, opponent ? 52 : 29 + stage * 4 + act * 3),
   };
@@ -244,6 +250,7 @@ function damageUnit(side, index, damage) {
 }
 function deploy(side, enemy, slot, index, left) {
   const id = side.hand[slot];
+  const replaced = side.grid[index];
   const level = side.levels[id];
   const unit = units[id];
   const base = stats(id, level);
@@ -256,7 +263,7 @@ function deploy(side, enemy, slot, index, left) {
     const target = enemyIndex(enemy, rowOf(index), left);
     if (target !== undefined) damageUnit(enemy, target, rank(level) + 1);
   }
-  battle.line = name(id) + ' deploys in row ' + (rowOf(index) + 1) + '.';
+  battle.line = name(id) + (replaced ? ' replaces ' + name(replaced.id) : ' deploys in row ' + (rowOf(index) + 1)) + '.';
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function attackPhase(side, defender, left) {
@@ -313,10 +320,11 @@ async function attackPhase(side, defender, left) {
 function cpuDeploy() {
   const options = [];
   const side = battle.right;
+  const full = side.grid.every(Boolean);
   for (const [slot, id] of side.hand.entries()) {
     const unit = units[id];
     for (const [index, occupant] of side.grid.entries()) {
-      if (occupant) continue;
+      if (occupant && !full) continue;
       const row = rowOf(index);
       const col = index % 3;
       const opposing = enemyIndex(battle.left, row, false);
@@ -330,11 +338,14 @@ function cpuDeploy() {
   options.sort((a, b) => b.score - a.score);
   if (options.length) deploy(side, battle.left, options[0].slot, options[0].index, false);
 }
-async function playRound(index = null) {
-  if (!battle || battle.busy || battle.result) return;
-  if (index !== null && (battle.selected === null || battle.left.grid[index])) return;
+function canDeploy(index) {
+  return battle && !battle.busy && !battle.result && Number.isInteger(index) && index >= 0 &&
+    index < battle.left.grid.length && (!battle.left.grid[index] || battle.left.grid.every(Boolean));
+}
+async function playRound(index, slot = battle?.selected) {
+  if (!canDeploy(index) || !battle.left.hand[slot]) return;
   battle.busy = true;
-  if (index !== null) deploy(battle.left, battle.right, battle.selected, index, true);
+  deploy(battle.left, battle.right, slot, index, true);
   battle.selected = null;
   render();
   await delay(360);
@@ -352,7 +363,8 @@ async function playRound(index = null) {
     if (battle.round > 45) {
       battle.result = 'draw';
       battle.line = 'Both companies withdraw after 45 rounds.';
-    } else battle.line = 'Choose a card, then choose an empty tile.';
+    } else battle.line = battle.left.grid.every(Boolean) ? 'Board full. Deploy over an ally to replace them.' :
+      'Drag an adventurer onto your side of the board.';
   }
   battle.effect = null;
   if (battle.result && battle.match) await finishArena(battle);
@@ -378,7 +390,8 @@ function battlefield() {
       const side = left ? b.left : b.right;
       const index = row * 3 + col % 3;
       const unit = side.grid[index];
-      const active = left && !unit && b.selected !== null && !b.result && !b.busy;
+      const drop = left && canDeploy(index);
+      const active = drop && b.selected !== null;
       const effect = b.effect;
       const attacking = effect?.phase === 'windup' && effect.left === left && effect.index === index;
       const struck = effect?.phase === 'impact' && effect.left !== left && effect.hit === index;
@@ -389,10 +402,11 @@ function battlefield() {
       const content = (unit ? img(units[unit.id][5]) + '<span class="numbers"><b class="damage">' +
         (unit.attack + unit.buff) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
         (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '');
-      tiles += active ? '<button class="' + classes + '" data-act="deploy" data-id="' + index + '" aria-label="' + label +
+      const target = drop ? ' data-drop="' + index + '"' : '';
+      tiles += active ? '<button class="' + classes + '"' + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
         '">' + content + '</button>' : left && unit ? '<button class="' + classes +
-        '" data-act="inspect" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
-        '<div class="' + classes + '" title="' + label + '">' + content + '</div>';
+        '"' + target + ' data-act="inspect" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
+        '<div class="' + classes + '"' + target + ' title="' + label + '">' + content + '</div>';
     }
   }
   return '<div class="battlefield" style="--scene:url(' + art + 'backgrounds/' + b.chapter[1] + '.png)">' +
@@ -405,17 +419,21 @@ function battlefield() {
 function battleScreen() {
   const b = battle;
   const arena = b.mode === 'Arena';
-  const hand = b.left.hand.map((id, slot) => card(id, b.left.levels[id], { selected: b.selected === slot,
-    extra: '<div class="card-actions"><button data-act="select" data-id="' + slot + '"' +
-    (b.busy || b.result ? ' disabled' : '') + '>' + (b.selected === slot ? 'Selected' : 'Deploy') + '</button></div>',
-  })).join('');
+  const hand = b.left.hand.map((id, slot) => {
+    const unit = units[id];
+    const numbers = stats(id, b.left.levels[id]);
+    return '<button class="hand-card ' + tiers[unit[1]] + '" data-act="select" data-id="' + slot +
+      '" aria-pressed="' + (b.selected === slot) + '"' + (b.busy || b.result ? ' disabled' : '') + '>' +
+      img(unit[5]).replace('<img ', '<img draggable="false" ') + '<span><strong>' + name(id) +
+      '</strong><small><span class="damage">⚔ ' + numbers.atk + '</span> <span class="life">♥ ' + numbers.hp +
+      '</span></small></span></button>';
+  }).join('');
   return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
     (Math.floor(b.stage / chapters.length) + 1) + ' · Stage ' + (b.stage % chapters.length + 1)) +
     '</div><h1>' + (arena ? 'Challenge Battle' : b.chapter[0]) + '</h1></div><button data-act="' +
     (b.result ? 'leave-battle' : 'resign') + '"' + (b.busy ? ' disabled' : '') + '>' +
     (b.result ? (arena ? 'Back to Arena' : 'Campaign map') : 'Resign') + '</button></div>' + battlefield() +
-    '<div class="dock"><section class="panel"><div class="row"><strong>Deployment hand</strong>' +
-    (!b.result ? '<button data-act="pass"' + (b.busy ? ' disabled' : '') + '>Pass round</button>' : '') + '</div>' +
+    '<div class="dock"><section class="hand-tray" aria-label="Deployment hand">' +
     (b.result && !b.busy ? '<div class="result"><h2>' + ({victory:'Victory', defeat:'Defeat', draw:'Draw'})[b.result] +
       '</h2><p>' + (b.result === 'victory' ? (b.reward ? 'Your chest rewards have been collected.' :
         'Arena rewards could not be confirmed.') : 'Change your party or try another battle.') +
@@ -439,7 +457,7 @@ function collectionScreen() {
       const entry = save.collection[id];
       const inParty = save.team.includes(id);
       return card(id, entry.level, { locked: !entry.level, extra: '<small>' + (entry.level ? 'Lv. ' + entry.level : 'Locked') +
-        ' · ' + entry.shards + (entry.level >= maxLevel ? '' : '/' + shardCost(entry.level)) +
+        ' · ' + shardLabel(entry.shards) + (entry.level >= maxLevel ? '' : '/' + shardLabel(shardCost(entry.level))) +
         ' shards</small>' + (entry.level ? '<div class="card-actions"><button data-act="party" data-id="' + id + '">' +
         (inParty ? 'In party · Remove' : 'Add to party') + '</button></div>' : '') });
     }).join('') + '</div></section>';
@@ -623,6 +641,47 @@ async function resignBattle() {
   }
   navigate(battle.mode);
 }
+app.addEventListener('pointerdown', event => {
+  const card = event.target.closest('.hand-card');
+  if (!card || card.disabled || !event.isPrimary || event.button !== 0) return;
+  suppressHandClick = false;
+  handDrag = { card, pointer: event.pointerId, slot: Number(card.dataset.id), x: event.clientX, y: event.clientY };
+});
+app.addEventListener('pointermove', event => {
+  if (handDrag?.pointer !== event.pointerId) return;
+  const drag = handDrag;
+  if (!drag.ghost) {
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+    drag.card.setPointerCapture(event.pointerId);
+    drag.ghost = drag.card.cloneNode(true);
+    drag.ghost.removeAttribute('data-act');
+    drag.ghost.classList.add('drag-ghost');
+    drag.ghost.tabIndex = -1;
+    drag.ghost.setAttribute('aria-hidden', 'true');
+    drag.ghost.style.width = drag.card.offsetWidth + 'px';
+    document.body.append(drag.ghost);
+    app.classList.add('dragging-hand');
+  }
+  drag.ghost.style.left = event.clientX + 'px';
+  drag.ghost.style.top = event.clientY + 'px';
+  drag.target?.classList.remove('drop-hover');
+  drag.target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-drop]');
+  drag.target?.classList.add('drop-hover');
+});
+function endDrag(event, drop) {
+  if (handDrag?.pointer !== event.pointerId) return;
+  const drag = handDrag;
+  handDrag = null;
+  if (!drag.ghost) return;
+  suppressHandClick = true;
+  drag.ghost.remove();
+  drag.target?.classList.remove('drop-hover');
+  app.classList.remove('dragging-hand');
+  const target = drop && document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-drop]');
+  if (target) void playRound(Number(target.dataset.drop), drag.slot);
+}
+document.addEventListener('pointerup', event => endDrag(event, true));
+document.addEventListener('pointercancel', event => endDrag(event, false));
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
@@ -635,9 +694,13 @@ document.addEventListener('click', event => {
     case 'chapter': chapterPage += number; render(); break;
     case 'roster-page': rosterPage += number; render(); break;
     case 'roster-filter': rosterFilter = rosterFilter === 'all' ? 'party' : 'all'; rosterPage = 0; render(); break;
-    case 'select': battle.selected = battle.selected === number ? null : number; render(); break;
+    case 'select':
+      if (suppressHandClick && event.detail) break;
+      battle.selected = battle.selected === number ? null : number;
+      render();
+      if (!event.detail && battle.selected !== null) app.querySelector('[data-act="deploy"]')?.focus();
+      break;
     case 'deploy': void playRound(number); break;
-    case 'pass': void playRound(); break;
     case 'details': details(id); break;
     case 'inspect': {
       const deployed = battle?.left.grid[number];

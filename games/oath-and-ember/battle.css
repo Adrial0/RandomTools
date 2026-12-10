@@ -1,0 +1,58 @@
+.battle-screen{gap:5px}
+body:has([data-screen=battle]) nav{display:none}
+.battle-screen .heading{margin:0;align-items:center}
+.battle-screen .heading h1{font-size:clamp(18px,3.3vh,34px);margin:0}
+.battle-screen .heading .eyebrow{margin:0 0 2px}
+.battle-screen .battlefield{padding-inline:clamp(4px,1vw,14px);grid-template-rows:17px minmax(0,1fr) auto}
+.battle-screen .field{align-items:stretch;grid-template-columns:minmax(45px,1fr) minmax(0,7fr) minmax(45px,1fr)}
+.battle-screen .hero{align-self:center}
+.battle-screen .board{max-width:none;gap:clamp(2px,.54vw,8px);height:100%}
+.battle-screen .tile{border-radius:7px}
+.battle-screen .tile img{height:94%;top:1%;image-rendering:pixelated}
+.battle-screen .dock{margin:0}
+.hand-tray{background:#15231add;border:1px solid var(--line);border-radius:8px;padding:4px}
+.hand-tray .hand{width:min(100%,760px);margin:0 auto;gap:5px}
+.hand-card{--rarity:#bac3ae;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;min-width:0;padding:3px 5px!important;gap:4px;border-color:var(--rarity);background:linear-gradient(130deg,color-mix(in srgb,var(--rarity) 20%,#183126),#142019);text-align:left;touch-action:none;user-select:none;cursor:grab}
+.hand-card.Uncommon{--rarity:#8fc37a}.hand-card.Rare{--rarity:#83b9f9}.hand-card.Epic{--rarity:#cda0f2}.hand-card.Legendary{--rarity:#ffc16f}
+.hand-card img{width:clamp(24px,5.8vh,55px);height:clamp(24px,5.8vh,55px);object-fit:contain;pointer-events:none;image-rendering:pixelated}
+.hand-card strong,.hand-card small{display:block;font-size:clamp(9px,1.7vh,13px);line-height:1.15}
+.hand-card[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px}
+.drag-ghost{position:fixed;transform:translate(-50%,-50%);pointer-events:none;z-index:10;opacity:.92;box-shadow:0 6px 18px #000a}
+.dragging-hand [data-drop]{background:#476b49b0;border-color:#becd95}
+.dragging-hand [data-drop].drop-hover{background:#90ad61b8;outline:2px solid var(--gold);outline-offset:-2px}
+.roster .card>small{overflow-wrap:anywhere}
+.campaign-map{display:block;overflow:auto;padding:2px}
+.campaign-route{position:relative;height:100%;min-height:300px;border-radius:12px;overflow:hidden;border:1px solid #657254;background:linear-gradient(#14231759,#142317a0),url('emberwatch.png') center/cover}
+.campaign-route svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.campaign-route polyline{fill:none;stroke:#edd6a1;stroke-width:3;stroke-dasharray:3 8;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.campaign-route .route-narrow{display:none}
+.campaign-stop{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(88px,17%,180px);min-height:clamp(47px,10vh,110px);border-color:#d1b77c;box-shadow:0 5px 16px #0009;padding:5px 7px}
+.campaign-stop:disabled{opacity:1;filter:saturate(.52);border-color:#9c9f8c}
+.campaign-stop:nth-of-type(1){--x:11%;--y:70%}
+.campaign-stop:nth-of-type(2){--x:30%;--y:38%}
+.campaign-stop:nth-of-type(3){--x:50%;--y:59%}
+.campaign-stop:nth-of-type(4){--x:70%;--y:32%}
+.campaign-stop:nth-of-type(5){--x:89%;--y:51%}
+@media(max-width:620px){
+  .hand-card{display:flex;flex-direction:column;gap:0;text-align:center}
+  .hand-card img{width:25px;height:25px}
+  .hand-card strong,.hand-card small{font-size:9px}
+  .campaign-route .route-wide{display:none}
+  .campaign-route .route-narrow{display:block}
+  .campaign-stop{width:min(46%,175px)}
+  .campaign-stop:nth-of-type(1){--x:32%;--y:12%}
+  .campaign-stop:nth-of-type(2){--x:68%;--y:31%}
+  .campaign-stop:nth-of-type(3){--x:32%;--y:50%}
+  .campaign-stop:nth-of-type(4){--x:68%;--y:69%}
+  .campaign-stop:nth-of-type(5){--x:32%;--y:88%}
+}
+@media(max-height:450px){
+  body:has([data-screen=battle]) header{padding-block:2px}
+  body:has([data-screen=battle]) .logo{font-size:15px}
+  [data-screen=battle]{padding-block:3px}
+  .battle-screen .heading h1{font-size:16px}
+  .battle-screen .heading .eyebrow{display:none}
+  .battle-screen .battlefield{padding-block:3px;grid-template-rows:13px minmax(0,1fr) 15px}
+  .battle-screen .battletext{min-height:0}
+  .hand-card img{height:24px;width:24px}
+}
