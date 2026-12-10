@@ -10,16 +10,16 @@ const units = {
   mage: ['Fire Mage', 2, 'ranged', 6, 5, 'classes/mage', 'deploy', 'Cinderfall', 'Order', 'Mages'],
   thorn: ['Knight', 2, 'melee', 10, 4, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
   elder: ['Necromancer', 3, 'ranged', 8, 4, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
-  chief: ['Warlord', 4, 'melee', 13, 6, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos'],
+  chief: ['Warlord', 4, 'melee', 13, 6, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos', 'board'],
   frost: ['Frost Witch', 3, 'ranged', 8, 5, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages', 'Chaos'],
-  healer: ['Grand Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order'],
+  healer: ['Grand Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
   hunt: ['Beastmaster', 1, 'ranged', 8, 3, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
   blade: ['Duelist', 2, 'melee', 8, 6, 'subclasses/duelist', 'kill', 'Riposte Stance', 'Order', 'Soldiers'],
   viper: ['Assassin', 2, 'melee', 7, 7, 'subclasses/venomblade', 'deploy', 'Venom Cut', 'Chaos', 'Raiders', 'Soldiers'],
   pyre: ['Pyromancer', 3, 'ranged', 7, 6, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt', 'Chaos', 'Mages'],
   storm: ['Stormcaller', 4, 'ranged', 10, 5, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
   sentinel: ['Warden', 1, 'melee', 13, 2, 'subclasses/warden', 'thorns', 'Bark Spines', 'Wild', 'Druids'],
-  saint: ['Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'death', 'Vigil', 'Order', 'Clergy'],
+  saint: ['Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
   sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
   raider: ['Raider', 1, 'melee', 8, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
   beacon: ['Battle Priest', 2, 'melee', 11, 3, 'subclasses/beacon', 'heal', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
@@ -177,6 +177,13 @@ function abilityPower(id, level) {
   const rank = 1 + Math.floor(level / 5);
   return units[id][1] === tiers.length - 1 ? rank * 2 + 1 : rank;
 }
+function supportEffect(id, level) {
+  const board = units[id][11] === 'board';
+  const healing = units[id][6] === 'heal';
+  const power = abilityPower(id, level);
+  const bonus = board ? Math.ceil(power / 2) : power;
+  return { board, bonus, amount: bonus + Number(healing && !board) };
+}
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 function stats(id, level) {
   const [, rarity, , hp, attack] = units[id];
@@ -205,17 +212,20 @@ const abilityText = (id, level) => {
   const power = abilityPower(id, level);
   const tag = units[id][10];
   const damageBonus = tag ? ' ' + tag + ' enemies take ' + power + ' extra damage.' : '';
+  const support = supportEffect(id, level);
+  const scope = support.board ? 'across the board' : 'in this row';
+  const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
   return {
     armor: 'Passive · Reduce incoming attack damage by ' + power + ' (minimum 1).',
     pierce: 'On attack · Deal ' + power + ' damage to the enemy directly behind the target.',
     kill: 'On kill · Gain +' + power + ' Attack for the rest of battle.',
-    heal: 'Start of turn · Heal other allies in this row by ' + (power + 1) + ' HP.' +
-      (tag ? ' ' + tag + ' allies heal for ' + power + ' more.' : '') + ' Once per row for this adventurer.',
+    heal: 'Start of turn · Heal other allies ' + scope + ' by ' + support.amount + ' HP.' +
+      (tag ? ' ' + tag + ' allies heal for ' + support.bonus + ' more.' : '') + stacking,
     deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.' + damageBonus,
     thorns: 'When attacked · Deal ' + power + ' damage back, even on a lethal hit.',
     death: 'On death · Heal your hero by ' + (power + 2) + ' HP.',
-    buff: 'Start of turn · Give other allies in this row +' + power + ' Attack this turn.' +
-      (tag ? ' ' + tag + ' allies gain +' + power + ' more.' : '') + ' Once per row for this adventurer.',
+    buff: 'Start of turn · Give other allies ' + scope + ' +' + support.amount + ' Attack this turn.' +
+      (tag ? ' ' + tag + ' allies gain +' + support.bonus + ' more.' : '') + stacking,
     bane: 'On attack · Deal ' + (power + 1) + ' extra damage to ' + tag + ' enemies.',
     weaken: 'On deploy · Reduce Attack of all ' + tag + ' enemies in this row by ' + power + ' until the end of their next turn (minimum 1 Attack).',
   }[units[id][6]];
@@ -446,22 +456,22 @@ async function attackPhase(side, defender, left) {
     if (!unit) continue;
     const ability = units[unit.id][6];
     if (!['heal', 'buff'].includes(ability)) continue;
-    const key = unit.id + ':' + rowOf(index);
+    const support = supportEffect(unit.id, unit.level);
+    const key = support.board ? unit.id : unit.id + ':' + rowOf(index);
     if (started.has(key)) continue;
     started.add(key);
     const targets = [];
-    for (const allyIndex of rowIndices(index)) {
+    for (const allyIndex of support.board ? order : rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
-      const power = abilityPower(unit.id, unit.level);
-      const bonus = hasTag(ally.id, units[unit.id][10]) ? power : 0;
+      const amount = support.amount + (hasTag(ally.id, units[unit.id][10]) ? support.bonus : 0);
       if (ability === 'heal') {
-        const healed = Math.min(ally.maxHp - ally.hp, power + 1 + bonus);
+        const healed = Math.min(ally.maxHp - ally.hp, amount);
         ally.hp += healed;
         if (healed) targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
       } else {
-        ally.buff += power + bonus;
-        targets.push(mark(left, allyIndex, '+' + (power + bonus) + ' ATK'));
+        ally.buff += amount;
+        targets.push(mark(left, allyIndex, '+' + amount + ' ATK'));
       }
     }
     if (targets.length) await showAbility(ability, unit.id, mark(left, index), targets);
