@@ -199,6 +199,7 @@ let arenaPending = false;
 let arenaRating = null;
 let revealedArenaChest = null;
 let revealedTavernShards = null;
+let tavernAdventurer = 'chief';
 let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
@@ -983,24 +984,24 @@ function recruit() {
     '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, entry.level) + guildShardMeter(entry) + '</button>');
 }
 function tavernScreen() {
+  const unit = units[tavernAdventurer];
+  const offer = shardOffers[unit[1]];
+  const choices = [4, 3].map(tier => '<optgroup label="' + tiers[tier] + '">' + Object.keys(units)
+    .filter(id => units[id][1] === tier)
+    .sort((first, second) => name(first).localeCompare(name(second)))
+    .map(id => '<option value="' + id + '"' + (id === tavernAdventurer ? ' selected' : '') + '>' + name(id) + '</option>')
+    .join('') + '</optgroup>').join('');
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
     '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
     '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
     '<button class="primary" data-act="recruit"' + (save.gems < 3 ? ' disabled' : '') +
-    '>Post notice · 3 gems</button></div><div class="tavern-offers"><h2>Choose your shards</h2><div class="row">' +
-    Object.entries(shardOffers).map(([tier, offer]) => '<button data-act="shard-catalog" data-id="' + tier + '">' +
-      tiers[tier] + ' · ' + offer.amount + ' shards · ◆ ' + offer.gems + '</button>').join('') +
-    '</div></div></div></section>';
-}
-function openShardCatalog(tier) {
-  const offer = shardOffers[tier];
-  if (page !== 'Tavern' || !offer) return;
-  const cards = Object.keys(units).filter(id => units[id][1] === tier).map(id =>
-    '<button class="' + portraitClass(id) + ' guild-card" data-act="shard-offer" data-id="' + id +
-    '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, save.collection[id].level) +
-    guildShardMeter(save.collection[id], false) + '</button>').join('');
-  openDialog('<h2>' + tiers[tier] + ' shards</h2><p>Choose an adventurer to buy ' + offer.amount + ' shards for ' +
-    offer.gems + ' gems.</p><div class="tavern-catalog">' + cards + '</div>');
+    '>Post notice · 3 gems</button></div><div class="tavern-offers"><h2>Choose your shards</h2>' +
+    '<div class="tavern-shard-display"><div class="' + portraitClass(tavernAdventurer) + ' guild-card">' +
+    portraitContents(tavernAdventurer, save.collection[tavernAdventurer].level) +
+    guildShardMeter(save.collection[tavernAdventurer], false) + '</div><div><select id="tavern-adventurer" aria-label="Adventurer">' +
+    choices + '</select><small>' + tiers[unit[1]] + ' · ' + offer.amount + ' shards</small>' +
+    '<button data-act="shard-offer" data-id="' + tavernAdventurer + '">View offer · ◆ ' + offer.gems +
+    '</button></div></div></div></div></section>';
 }
 function openShardOffer(id) {
   const tier = units[id]?.[1];
@@ -1008,7 +1009,7 @@ function openShardOffer(id) {
   if (page !== 'Tavern' || !offer) return;
   openDialog('<div class="tavern-shard-offer"><h2>' + name(id) + '</h2><div class="' + portraitClass(id) +
     ' guild-card recruit-card">' + portraitContents(id, save.collection[id].level) + guildShardMeter(save.collection[id], false) +
-    '</div><div class="row"><button data-act="shard-catalog" data-id="' + tier + '">Back</button>' +
+    '</div><div class="row">' +
     '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
     (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' + offer.gems +
     '</button></div><p>Balance · ' + save.gems + ' gems</p></div>');
@@ -1359,7 +1360,6 @@ document.addEventListener('click', event => {
     case 'reward-details': details(id, null, true); break;
     case 'arena-chest': void claimArenaChest(id); break;
     case 'recruit': recruit(); break;
-    case 'shard-catalog': openShardCatalog(number); break;
     case 'shard-offer': openShardOffer(id); break;
     case 'buy-shards': void buyTavernShards(id, button); break;
     case 'fight': void findMatch(); break;
@@ -1425,6 +1425,12 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const { id, value } = event.target;
+  if (id === 'tavern-adventurer' && shardOffers[units[value]?.[1]]) {
+    tavernAdventurer = value;
+    render();
+    document.getElementById(id).focus();
+    return;
+  }
   if (id === 'roster-faction' || id === 'roster-subgroup' || id === 'roster-rarity') {
     if (id === 'roster-faction') rosterFaction = value;
     else if (id === 'roster-rarity') rosterRarity = value;
