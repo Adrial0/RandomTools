@@ -573,18 +573,12 @@ async function defeatedUnit(side, left, index, fallen, source) {
   }
   await reactToCombat('enemy-death', attackerSide, !left);
 }
-async function applyBlock(side, left, index, amount) {
-  const target = side.grid[index];
+function blockedDamage(target, amount) {
   if (!target || units[target.id][6] !== 'block') return 0;
-  const blocked = Math.min(amount, abilityPower(target.id, target.level));
-  if (blocked) {
-    const position = mark(left, index, '−' + blocked + ' DMG');
-    await showAbility('armor', target.id, position, [position]);
-  }
-  return blocked;
+  return Math.min(amount, abilityPower(target.id, target.level));
 }
 async function abilityDamage(kind, id, source, side, left, index, amount) {
-  const blocked = await applyBlock(side, left, index, amount);
+  const blocked = blockedDamage(side.grid[index], amount);
   const fallen = damageUnit(side, index, amount - blocked);
   if (amount > blocked) await showAbility(kind, id, source, [mark(left, index, '−' + (amount - blocked))]);
   await defeatedUnit(side, left, index, fallen, source);
@@ -702,7 +696,7 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
     await showAbility('spell', unit.id, source, [mark(!left, hit ?? null, '+' + bonus + ' DMG')]);
   }
   const defense = target && units[target.id][6];
-  const blocked = target ? await applyBlock(defender, !left, hit, damage) : 0;
+  const blocked = blockedDamage(target, damage);
   damage -= blocked;
   const fallen = target ? damageUnit(defender, hit, damage) : null;
   if (!target) defender.health = Math.max(0, defender.health - damage);
@@ -728,7 +722,7 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
     if (spread.length) {
       const impacts = [];
       for (const tile of spread) {
-        const shield = await applyBlock(defender, !left, tile, flames);
+        const shield = blockedDamage(defender.grid[tile], flames);
         impacts.push({ tile, shield, fallen: damageUnit(defender, tile, flames - shield) });
       }
       await showAbility('spell', unit.id, source, impacts.map(({ tile, shield }) => mark(!left, tile, '−' + (flames - shield))));
