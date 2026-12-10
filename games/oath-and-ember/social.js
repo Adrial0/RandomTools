@@ -138,7 +138,8 @@ function leagueQuestScreen() {
   const rows = save.leagueRewards.map(number => {
     const reward = leagueReward(number);
     return '<div class="quest-row"><strong>League ' + number + ' promotion</strong><small>' +
-      reward.gold + ' gold · ' + reward.gems + ' gems · ' + reward.shards + ' shards</small><button class="primary" data-act="claim-league" data-id="' +
+      currencyIcon('gold') + ' ' + reward.gold + ' gold · ' + currencyIcon('gems') + ' ' + reward.gems +
+      ' gems · ' + reward.shards + ' shards</small><button class="primary" data-act="claim-league" data-id="' +
       number + '">Claim</button></div>';
   }).join('');
   return '<div class="quest-summary"><strong>League ' + league + '</strong><span>Best League ' + save.bestLeague +

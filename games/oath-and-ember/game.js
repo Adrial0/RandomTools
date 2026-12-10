@@ -1,6 +1,8 @@
 'use strict';
 
 const art = '../guildmaster_dungeons/images/';
+const currencyIcon = (currency, label = '') => '<img class="currency-icon" src="currency-' + currency +
+  '.png" alt="' + label + '" draggable="false">';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const units = {
   guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'block', 'Ironclad', 'Order', 'Soldiers'],
@@ -467,11 +469,11 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   if (!deployed) {
     const action = entry.level && !capped ? '<button class="primary" data-act="upgrade" data-id="' + id + '"' +
       (fromReward ? ' data-from-reward' : '') + (canUpgrade ? '' : ' disabled') + '>Level up <span>· ' +
-      goldCost(entry.level) + ' gold</span></button>' : '<small>' +
+      currencyIcon('gold') + ' ' + goldCost(entry.level) + ' gold</span></button>' : '<small>' +
       (capped ? 'Maximum level reached' : 'Unlocks automatically at ' + shardCost(0) + ' shards') + '</small>';
     const shopAction = offer && '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
-      (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' +
-      offer.gems.toLocaleString('en-US') + '</button><small>Balance · ' + save.gems + ' gems</small>';
+      (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ' + currencyIcon('gems') + ' ' +
+      offer.gems.toLocaleString('en-US') + ' gems</button><small>Balance · ' + save.gems + ' gems</small>';
     progression = '<div class="info-progression">' + guildShardMeter(entry, false) + (shopAction || action) + '</div>';
   }
   openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
@@ -1212,8 +1214,8 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest', p
   }).join('');
   const lootCard = (style, image, label, amount) => '<div class="portrait-card loot-card loot-' + style + '">' +
     image + '<span><b>+' + amount + '</b><small>' + label + '</small></span></div>';
-  const loot = (gold ? lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) : '') +
-    (gems ? lootCard('gems', img('items/accessories/rimeglass-shard'), 'Gems', gems) : '') +
+  const loot = (gold ? lootCard('gold', currencyIcon('gold'), 'Gold', gold) : '') +
+    (gems ? lootCard('gems', currencyIcon('gems'), 'Gems', gems) : '') +
     (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
   const emblem = promotion === null ? '<img src="victory-chest.webp" alt="">' :
     '<strong class="promotion-emblem" aria-label="League ' + promotion + '">' + promotion + '</strong>';
@@ -1307,13 +1309,13 @@ function tavernScreen() {
     return '<button class="tavern-shard-tile" data-act="shard-offer" data-id="' + id + '">' +
       '<span class="' + portraitClass(id) + ' guild-card">' + portraitContents(id, save.collection[id].level) + '</span>' +
       '<strong>' + name(id) + '</strong><small>' + tiers[tier] + ' · ' + offer.amount +
-      ' shards</small><b>◆ ' + offer.gems.toLocaleString('en-US') + '</b></button>';
+      ' shards</small><b>' + currencyIcon('gems', 'Gems') + ' ' + offer.gems.toLocaleString('en-US') + '</b></button>';
   }).join('');
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
     '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
     '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
     '<button class="primary" data-act="recruit"' + (save.gems < hirePrice ? ' disabled' : '') +
-    '>Post notice · ' + hirePrice + ' gems</button></div><div class="tavern-offers"><div class="row"><h2>Daily shard offers</h2>' +
+    '>Post notice · ' + currencyIcon('gems') + ' ' + hirePrice + ' gems</button></div><div class="tavern-offers"><div class="row"><h2>Daily shard offers</h2>' +
     '<small>Refresh at midnight</small></div><div class="tavern-shard-list" data-day="' + day + '">' +
     cards + '</div></div></div></section>';
 }
@@ -1557,8 +1559,8 @@ function render() {
   nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
     label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
   document.querySelector('.logo').disabled = locked;
-  document.querySelector('#wallet').innerHTML = '<span>' + save.gold + ' gold</span><button class="wallet-gems" data-act="gem-rewards"' +
-    (locked ? ' disabled' : '') + ' aria-label="' + save.gems + ' gems. View gem rewards.">◆ ' + save.gems +
+  document.querySelector('#wallet').innerHTML = '<span>' + currencyIcon('gold') + ' ' + save.gold + ' gold</span><button class="wallet-gems" data-act="gem-rewards"' +
+    (locked ? ' disabled' : '') + ' aria-label="' + save.gems + ' gems. View gem rewards.">' + currencyIcon('gems') + ' ' + save.gems +
     ' gems</button><button class="game-settings" data-act="settings" aria-label="Settings"' +
     (locked ? ' disabled' : '') + '>⚙</button>';
   app.dataset.screen = victory ? 'victory' : battle ? 'battle' : page.toLowerCase();

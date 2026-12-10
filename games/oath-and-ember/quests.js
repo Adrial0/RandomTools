@@ -246,7 +246,7 @@ function questTaskScreen(tab, now) {
       '<button data-act="page" data-id="' + task.destination + '">Go</button>';
     return '<article class="quest-row"><div><strong>' + task.label + '</strong>' +
       questMeter(task.progress, task.goal, task.label) + '</div><b>' +
-      (config ? task.points + ' pts' : '◆ ' + task.gems) + '</b>' + action + '</article>';
+      (config ? task.points + ' pts' : currencyIcon('gems', 'Gems') + ' ' + task.gems) + '</b>' + action + '</article>';
   }).join('');
   return track + '<div class="social-list quest-tasks">' + rows + '</div>';
 }
@@ -256,7 +256,7 @@ function trophyCard(reward, action, goal, key, ready, claimed, premium) {
   const status = premium ? '🔒 Premium' : claimed ? '✓ Claimed' : ready ? 'Claim' : 'Locked';
   return questButton(action, goal, key,
     (chest ? '<img class="trophy-chest ' + tiers[reward.chest] + '" src="victory-chest.webp" alt="" draggable="false">' :
-      '<span class="trophy-symbol" aria-hidden="true">' + (reward.gold ? '◉' : '◆') + '</span>') +
+      currencyIcon(reward.gold ? 'gold' : 'gems')) +
     '<b>' + label + '</b><small>' + status + '</small>', premium || claimed || !ready);
 }
 function campaignTrophyScreen() {

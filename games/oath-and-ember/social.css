@@ -1,6 +1,6 @@
 .town{grid-template-rows:auto minmax(0,1fr) auto}
-.town .town-actions{justify-content:center;gap:clamp(7px,3vw,22px);order:initial}
-.town-actions button{display:grid;justify-items:center;gap:2px;background:#142720df;color:#ffe2a4;border-color:#9c9869;padding:4px clamp(4px,1.6vw,10px);min-width:clamp(50px,17vw,65px)}
+.town .town-actions{position:relative;z-index:1;grid-row:3;pointer-events:none;justify-content:center;gap:clamp(7px,3vw,22px);order:initial}
+.town-actions button{display:grid;pointer-events:auto;justify-items:center;gap:2px;background:#142720df;color:#ffe2a4;border-color:#9c9869;padding:4px clamp(4px,1.6vw,10px);min-width:clamp(50px,17vw,65px)}
 .town-actions b{font-size:clamp(12px,3dvh,25px);color:#b9e1cb}
 .social-screen{display:flex;flex-direction:column;gap:clamp(4px,1.3dvh,12px);height:100%;min-height:0;padding:clamp(6px,1.6dvh,16px);background:radial-gradient(ellipse at 60% 10%,#324a3b,#17271f 80%);border:1px solid #667965;border-radius:12px}
 .social-screen .heading,.social-screen h1,.social-screen h2,.social-screen p{margin:0}
@@ -55,7 +55,6 @@
 .trophy-lane-labels>b:last-child{background:#243c42;color:#c3e5e9;border-radius:7px}
 .trophy-step{justify-self:center;padding:2px 6px;border:1px solid #698074;border-radius:10px;font-weight:700;font-size:clamp(9px,1.55dvh,14px)}
 .trophy-step.reached{color:#ffe0a3;border-color:#e1b667}
-.trophy-symbol{font-size:clamp(19px,6dvh,48px);line-height:1;color:#e9c479}
 .season-strip .trophy-column{grid-template-rows:auto clamp(56px,21dvh,168px)}
 @media(max-width:520px){.quest-journal nav button>span:first-child{display:none}.quest-tasks .quest-row{gap:3px;padding:4px;font-size:11px}.quest-tasks .quest-row button{padding:3px}.trophy-strip{grid-auto-columns:minmax(68px,1fr)}}
 @media(max-width:620px){

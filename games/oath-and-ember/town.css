@@ -38,18 +38,19 @@ h1{font-size:clamp(21px,3.5vh,35px)}
 .campaign-stop strong{font-family:Cinzel,Georgia,serif}
 .town,.tavern{height:100%;border-radius:13px;border:1px solid var(--line);overflow:hidden;position:relative}
 .town{display:grid;grid-template-rows:auto minmax(0,1fr);padding:clamp(7px,2vw,25px);background:linear-gradient(#111b14c9,#16281920 42%,#0f181397),url('emberwatch.png') center/cover}
-.town-title{text-align:center;text-shadow:0 2px 6px #000}
+.town-title{position:relative;z-index:1;pointer-events:none;text-align:center;text-shadow:0 2px 6px #000}
 .town-title p{color:var(--text);margin:0}
-.town-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(4px,1.4vw,14px);width:min(760px,100%);margin:auto;min-height:0;height:100%;align-items:center}
-.town-stop{min-width:0;text-align:center;background:#18271ee8;border-color:#b2b186;border-radius:9px;padding:clamp(4px,1.1vh,12px);display:grid;gap:3px;box-shadow:0 6px 18px #0007}
+.town-map{position:absolute;inset:0;container-type:size;pointer-events:none}
+/* Anchor the labels to landmarks on the 2:1 artwork, including when cover crops the image. */
+.town-stop{--stop-width:clamp(90px,14vw,165px);position:absolute;left:clamp(calc(var(--stop-width)/2 + 4px),calc(50% + var(--map-x)*max(100cqw,200cqh)),calc(100% - var(--stop-width)/2 - 4px));top:calc(50% + var(--map-y)*max(50cqw,100cqh));transform:translate(-50%,-50%);width:var(--stop-width);pointer-events:auto;text-align:center;background:#18271ee8;border-color:#b2b186;border-radius:9px;padding:clamp(4px,1.1vh,12px);display:grid;gap:3px;box-shadow:0 6px 18px #0007}
 .town-stop::before{content:'✦';font-size:clamp(14px,3.8vh,34px);color:var(--gold);line-height:1}
 .town-stop strong{font-family:Cinzel,Georgia,serif;color:var(--gold)}
 .town-stop small{line-height:1.15}
-.stop-0{grid-area:2/1/3/3}.stop-0::before{content:'♨'}
-.stop-1{grid-area:1/3/2/5}.stop-1::before{content:'♜'}
-.stop-2{grid-area:3/2/4/4}.stop-2::before{content:'◈'}
-.stop-3{grid-area:2/5/3/7}.stop-3::before{content:'⚔'}
-.stop-4{grid-area:1/5/2/7}.stop-4::before{content:'⚑'}
+.stop-0{--map-x:-.28;--map-y:-.13}.stop-0::before{content:'♨'}
+.stop-1{--map-x:-.045;--map-y:-.24}.stop-1::before{content:'♜'}
+.stop-2{--map-x:.19;--map-y:-.22}.stop-2::before{content:'◈'}
+.stop-3{--map-x:.19;--map-y:.055}.stop-3::before{content:'⚔'}
+.stop-4{--map-x:.455;--map-y:-.045}.stop-4::before{content:'⚑'}
 .tavern{display:flex;align-items:flex-end;padding:clamp(8px,2vw,22px);background:linear-gradient(transparent,#101814b8),url('../guildmaster/images/backgrounds/guildhall.png') center/cover}
 .tavern .panel{background:#17231bef;width:min(100%,505px)}
 [data-screen="hatchery"] .subgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

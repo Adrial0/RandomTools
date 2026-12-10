@@ -117,6 +117,7 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .loot-card{--rarity:#edc584;background:radial-gradient(ellipse at 50% 43%,#76512b,#382719 74%)}
 .loot-gems{--rarity:#a1ddda;background:radial-gradient(ellipse at 50% 43%,#376e74,#1b3338 74%)}
 #wallet{display:flex;align-items:center;gap:clamp(4px,1vw,10px);font-size:clamp(10px,2.7vw,14px)}
+.currency-icon{width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.3em}
 .wallet-gems{color:#bcece5;border-color:#63938a;background:#233b37;font-weight:800;padding:.25rem .42rem;white-space:nowrap}
 .tavern-offers{margin-top:clamp(5px,1.5dvh,14px);padding-top:clamp(4px,1.2dvh,11px);border-top:1px solid #66785b}
 .tavern-offers h2{font-size:clamp(14px,3dvh,21px)}
