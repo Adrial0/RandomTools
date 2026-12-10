@@ -44,6 +44,17 @@ const units = {
   bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild', 'Beasts'],
   herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos', 'Mages'],
 };
+const secondAbilityLevel = 10;
+const secondAbilities = {
+  rogue: 'lifesteal', priest: 'death', hunt: 'pierce', sentinel: 'regeneration',
+  raider: 'lifesteal', acolyte: 'ally-block', berserker: 'thorns', wisp: 'ally-block',
+  mage: 'pierce', thorn: 'block', blade: 'kill', viper: 'pierce', beacon: 'block',
+  crusader: 'block', guardian: 'ally-block', boar: 'thorns', harpy: 'lifesteal',
+  elder: 'enemy-death', frost: 'pierce', pyre: 'pierce', saint: 'death',
+  minotaur: 'kill', serpent: 'pierce',
+  chief: 'kill', healer: 'block', storm: 'pierce', paladin: 'ally-block',
+  stagking: 'regeneration', lich: 'lifesteal', bear: 'thorns',
+};
 const unitLeague = {
   viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
   paladin: 25, stagking: 24, lich: 22, guardian: 29, acolyte: 29, goblin: 29, boar: 27,
@@ -211,7 +222,11 @@ function shuffle(ids) {
 }
 const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key + '.webp' : art + key + '.png') + '" alt="' + alt + '">';
 const name = id => units[id][0];
-function abilityPower(id, level) {
+function hasAbility({ id, level }, effect) {
+  return units[id][6] === effect || (level >= secondAbilityLevel && secondAbilities[id] === effect);
+}
+function abilityPower(id, level, effect = units[id][6]) {
+  if (effect !== units[id][6]) return 1 + Math.floor((level - secondAbilityLevel) / 5);
   const rank = 1 + Math.floor(level / 5);
   return units[id][1] === tiers.length - 1 ? rank * 2 + 1 : rank;
 }
@@ -264,15 +279,15 @@ function shardCost(level) {
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
 const maxLevel = 75;
-const abilityText = (id, level) => {
-  const power = abilityPower(id, level);
+const abilityText = (id, level, effect = units[id][6]) => {
+  const power = abilityPower(id, level, effect);
   const tag = units[id][10];
   const support = supportEffect(id, level);
   const scope = support.board ? 'across the board' : 'in this row';
   const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
   return {
     block: 'Passive · Block ' + power,
-    pierce: 'Attacks · Pierce ' + power,
+    pierce: ' · Pierce ' + power,
     'extra-attack': 'Passive · Extra attack',
     lifesteal: 'Attacks · Lifesteal ' + (power + 1),
     regeneration: 'End of turn · Regeneration ' + (power + 1),
@@ -280,7 +295,7 @@ const abilityText = (id, level) => {
     heal: 'Start of turn · Heal other allies ' + scope + ' by ' + support.amount + ' HP.' +
       (tag ? ' ' + tag + ' allies heal for ' + support.bonus + ' more.' : '') + stacking,
     deploy: 'On deploy · Deal ' + (power + 1) + ' damage to the nearest enemy in this row, if any.',
-    thorns: 'When attacked · Deal ' + power + ' damage back, even on a lethal hit.',
+    thorns: 'When attacked · Thorns ' + power,
     death: 'Death · Heal your hero by ' + (power + 2) + ' HP.',
     buff: 'Start of turn · Give other allies ' + scope + ' +' + support.amount + ' Attack this turn.' +
       (tag ? ' ' + tag + ' allies gain +' + support.bonus + ' more.' : '') + stacking,
@@ -291,7 +306,7 @@ const abilityText = (id, level) => {
     'ally-aid': 'Ally attacked · Heal the ally for ' + power + ' HP if they survive and are in this row. Soldiers heal for ' + (power * 2) + ' HP.',
     'ally-block': 'Ally block triggered · Heal the blocking ally for ' + (power + 1) + ' HP if they survive.',
     'enemy-death': 'Enemy death · Heal your hero for ' + power + ' HP.',
-  }[units[id][6]];
+  }[effect];
 };
 
 function say(message) {
@@ -361,6 +376,7 @@ function campaignScreen() {
 const keywordHelp = {
   block: ['Block', 'Reduce each hit against this unit by the Block number, down to zero damage.'],
   pierce: ['Pierce', 'Deal damage equal to the Pierce number to the enemy one tile directly behind the attack target.'],
+  thorns: ['Thorns', 'Deal damage equal to the Thorns number back to the attacker, even on a lethal hit.'],
   'extra-attack': ['Extra attack', 'Attack twice in a row. The second attack picks a target again and requires the unit to survive the first attack.'],
   lifesteal: ['Lifesteal', 'Heal this unit by the Lifesteal number after it attacks. Healing stops at maximum HP.'],
   regeneration: ['Regeneration', 'Heal this unit by the Regeneration number when its trigger occurs. Healing stops at maximum HP.'],
@@ -390,19 +406,24 @@ function showKeyword(id) {
 const abilityIcons = { block:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
   charge:'⚔', fireball:'✹', weaken:'↓', 'extra-attack':'⚔', lifesteal:'♥', regeneration:'✚', 'ally-arrives':'↑',
   'ally-aid':'✚', 'ally-block':'⬟', 'enemy-death':'✦' };
-function infoAbility(id, level, preview = false) {
-  const unit = units[id];
-  const [trigger, description] = abilityText(id, level).split(' · ');
+function infoAbility(id, level, effect, { locked = false, upgrade = false } = {}) {
+  const [trigger, description] = abilityText(id, level, effect).split(' · ');
   const stacking = description.match(/ Once per (side|row) for this adventurer\.$/);
-  const effect = units[id][6];
-  const triggerTag = '<button class="term-link" data-act="keyword" data-id="' + trigger + '">' + trigger + '</button>';
-  const heading = preview ? '<span>Upgrade at level ' + level + '</span>' : trigger === 'On deploy' ? '' : triggerTag;
+  const heading = trigger && trigger !== 'On deploy' ? '<button class="term-link term-trigger" data-act="keyword" data-id="' +
+    trigger + '">' + trigger + '</button>' : '';
+  const nextValues = upgrade ? abilityText(id, level + 1, effect).split(' · ')[1].match(/\d+/g) ?? [] : [];
+  let index = 0;
+  const text = (stacking ? description.slice(0, stacking.index) : description).replace(/\d+/g, value => {
+    const next = nextValues[index++];
+    return next && next !== value ? value + '<b class="ability-increase" aria-label="Next level: ' + next + '"> → ' + next + '</b>' : value;
+  });
   const descriptionTag = Object.hasOwn(keywordHelp, effect) ? '<button class="term-link term-keyword" data-act="keyword" data-id="' +
-    effect + '">' + description + '</button>' : (stacking ? description.slice(0, stacking.index) : description);
-  return '<article class="info-ability' + (preview ? ' info-ability-preview' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
-    abilityIcons[unit[6]] + '</span><div>' +
+    effect + '">' + text + '</button>' : text;
+  return '<article class="info-ability' + (locked ? ' info-ability-locked' : '') + '"><span class="info-ability-icon" aria-hidden="true">' +
+    abilityIcons[effect] + '</span><div>' +
     (heading ? '<div class="info-ability-heading">' + heading + '</div>' : '') + '<p>' + descriptionTag +
-    '</p>' + (stacking && !preview ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') + '</div></article>';
+    '</p>' + (stacking ? '<small>Once per ' + stacking[1] + ' for this adventurer</small>' : '') +
+    (locked ? '<small class="ability-unlock">🔒 Unlocks at level ' + secondAbilityLevel + '</small>' : '') + '</div></article>';
 }
 function infoStat(label, icon, value, next = null) {
   return '<div class="info-stat"><span>' + label + '</span><strong><i aria-hidden="true">' + icon + '</i> ' + value + '</strong>' +
@@ -414,7 +435,9 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   const unit = units[id];
   const numbers = stats(id, level);
   const next = !deployed && entry.level && level < maxLevel ? stats(id, level + 1) : null;
-  const milestone = Math.max(5, Math.floor(level / 5) * 5 + 5);
+  const upgradeAbility = Boolean(next) && (level + 1) % 5 === 0;
+  const secondary = secondAbilities[id];
+  const secondaryLocked = level < secondAbilityLevel;
   const capped = level >= maxLevel;
   if (!deployed && entry.isNew) {
     delete entry.isNew;
@@ -442,8 +465,9 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
     '<div class="info-panel"><h3 class="info-level">' + levelLabel + '</h3><div class="info-stats">' +
     infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
     infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
-    '<div class="info-abilities">' + infoAbility(id, level) +
-    (next && unit[6] !== 'extra-attack' ? infoAbility(id, milestone, true) : '') +
+    '<div class="info-abilities">' + infoAbility(id, level, unit[6], { upgrade: upgradeAbility }) +
+    (secondary ? infoAbility(id, Math.max(level, secondAbilityLevel), secondary,
+      { locked: secondaryLocked, upgrade: upgradeAbility && !secondaryLocked }) : '') +
     '</div>' + progression + '</div></section>', fromReward, false, true);
 }
 
@@ -545,8 +569,8 @@ async function healUnit(side, left, sourceIndex, targetIndex, source, amount) {
 async function reactToCombat(trigger, side, left, targetIndex = null) {
   const target = side.grid[targetIndex];
   for (const [index, unit] of side.grid.entries()) {
-    if (!unit || unit === target || units[unit.id][6] !== trigger) continue;
-    const power = abilityPower(unit.id, unit.level);
+    if (!unit || unit === target || !hasAbility(unit, trigger)) continue;
+    const power = abilityPower(unit.id, unit.level, trigger);
     if (trigger === 'enemy-death') await healHero(side, left, index, unit, power);
     else if (!target) continue;
     else if (trigger === 'ally-arrives') {
@@ -562,21 +586,21 @@ async function reactToCombat(trigger, side, left, targetIndex = null) {
 }
 async function defeatedUnit(side, left, index, fallen, source) {
   if (!fallen) return;
-  if (units[fallen.id][6] === 'death') {
-    await healHero(side, left, index, fallen, abilityPower(fallen.id, fallen.level) + 2);
+  if (hasAbility(fallen, 'death')) {
+    await healHero(side, left, index, fallen, abilityPower(fallen.id, fallen.level, 'death') + 2);
   }
   const attackerSide = left ? battle.right : battle.left;
   const attacker = attackerSide.grid[source.index];
-  if (attacker && units[attacker.id][6] === 'kill') {
-    const bonus = abilityPower(attacker.id, attacker.level);
+  if (attacker && hasAbility(attacker, 'kill')) {
+    const bonus = abilityPower(attacker.id, attacker.level, 'kill');
     attacker.attack += bonus;
     await showAbility('buff', attacker.id, source, [mark(!left, source.index, '+' + bonus + ' ATK')]);
   }
   await reactToCombat('enemy-death', attackerSide, !left);
 }
 function blockedDamage(target, amount) {
-  if (!target || units[target.id][6] !== 'block') return 0;
-  return Math.min(amount, abilityPower(target.id, target.level));
+  if (!target || !hasAbility(target, 'block')) return 0;
+  return Math.min(amount, abilityPower(target.id, target.level, 'block'));
 }
 async function abilityDamage(kind, id, source, side, left, index, amount) {
   const blocked = blockedDamage(side.grid[index], amount);
@@ -672,8 +696,8 @@ async function attackPhase(side, defender, left) {
   for (const index of order) {
     const unit = side.grid[index];
     if (!unit) continue;
-    if (units[unit.id][6] === 'regeneration') {
-      await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level) + 1);
+    if (hasAbility(unit, 'regeneration')) {
+      await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level, 'regeneration') + 1);
     }
     unit.buff = 0;
     unit.weakened = 0;
@@ -696,7 +720,6 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
     damage += bonus;
     await showAbility('spell', unit.id, source, [mark(!left, hit ?? null, '+' + bonus + ' DMG')]);
   }
-  const defense = target && units[target.id][6];
   const blocked = blockedDamage(target, damage);
   damage -= blocked;
   const fallen = target ? damageUnit(defender, hit, damage) : null;
@@ -708,14 +731,14 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   render();
   await delay(hasFollowUp && !ended ? 120 : 570);
   if (ended) return true;
-  if (ability === 'lifesteal') await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level) + 1);
+  if (hasAbility(unit, 'lifesteal')) await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level, 'lifesteal') + 1);
   if (!target) return false;
   await defeatedUnit(defender, !left, hit, fallen, source);
   if (blocked) await reactToCombat('ally-block', defender, !left, hit);
   await reactToCombat('ally-aid', defender, !left, hit);
   const behind = hit + (left ? 1 : -1);
-  if (ability === 'pierce' && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
-    await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level));
+  if (hasAbility(unit, 'pierce') && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
+    await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level, 'pierce'));
   }
   if (ability === 'fireball') {
     const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
@@ -733,8 +756,8 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
       }
     }
   }
-  if (defense === 'thorns') {
-    await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level));
+  if (hasAbility(target, 'thorns')) {
+    await abilityDamage('thorns', target.id, mark(!left, hit), side, left, index, abilityPower(target.id, target.level, 'thorns'));
   }
   return false;
 }

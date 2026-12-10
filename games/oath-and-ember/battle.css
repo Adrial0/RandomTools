@@ -238,7 +238,9 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .unit-info h2{overflow-wrap:anywhere}
 dialog.unit-dialog{position:fixed;inset:0;z-index:5;margin:auto;height:fit-content;width:min(840px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 10px);padding:0;border:1px solid #89946d;border-radius:13px;overflow:auto;background:#14231b;box-shadow:0 10px 45px #000c}
 .term-link{padding:0 2px;background:none;border:0;border-radius:2px;color:#dcbd7d;text-decoration:underline;text-underline-offset:2px;font-size:.85em}
-.term-link.term-keyword{font-size:1em;font-weight:750;color:#a9e5d1}
+.term-link.term-keyword{font-size:1em;font-weight:800;color:#9cf2dc}
+.term-link.term-trigger{padding:1px 5px;background:#47371f;color:#ffe097;font-size:.92em;font-weight:800}
+.term-link.term-trigger:hover,.term-link.term-trigger:focus-visible{background:#624b27;color:#fff0c7}
 #keyword-window{position:fixed;inset:auto 10px 10px auto;margin:0;width:min(285px,calc(100vw - 20px));padding:10px;border:1px solid #96aa83;border-radius:9px;color:var(--text);background:#162820;box-shadow:0 5px 25px #000b}
 #keyword-window h2,#keyword-window p{margin:0}
 #keyword-window h2{font-size:16px;color:var(--gold)}
@@ -275,8 +277,10 @@ dialog.unit-dialog{position:fixed;inset:0;z-index:5;margin:auto;height:fit-conte
 .info-ability-heading span{color:#e3c38c;font-size:.82em}
 .info-ability p{margin:2px 0 0;color:#e1e6d8;font-size:clamp(10px,1.95dvh,14px);line-height:1.35}
 .info-ability small{color:#b8c2b1;font-size:clamp(8px,1.55dvh,11px)}
-.info-ability-preview{border-color:#768771;background:#23392ba8}
-.info-ability-preview .info-ability-icon{border-color:#829378;background:#344939;color:#c7d7b3}
+.info-ability .ability-increase{color:#c4eeab;white-space:nowrap;font-weight:800}
+.info-ability-locked{border-color:#768771;background:#23392ba8}
+.info-ability-locked .info-ability-icon{border-color:#829378;background:#344939;color:#c7d7b3}
+.info-ability .ability-unlock{display:block;margin-top:3px;color:#ecce94}
 .info-progression{display:grid;gap:5px;text-align:center;margin-top:auto}
 .info-progression .guild-shard-meter{position:relative;inset:auto;height:clamp(16px,4dvh,29px);font-size:clamp(10px,2dvh,14px)}
 .info-progression .guild-level{min-width:2em}
