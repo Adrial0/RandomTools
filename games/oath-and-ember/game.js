@@ -85,7 +85,8 @@ const hireOdds = [75.85, 20, 3.5, .6, .05];
 const chestOdds = [80, 16.5, 3, .5];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
 const legendaryChestChance = .005;
-const shardOffers = { 3: { amount: 5, gems: 40 }, 4: { amount: 5, gems: 100 } };
+const hirePrice = 50;
+const shardOffers = { 3: { amount: 5, gems: 400 }, 4: { amount: 5, gems: 1000 } };
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestSeconds = 10 * 60;
 const visibleArenaChestSlots = 4;
@@ -199,7 +200,6 @@ let arenaPending = false;
 let arenaRating = null;
 let revealedArenaChest = null;
 let revealedTavernShards = null;
-let tavernAdventurer = 'chief';
 let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
@@ -1017,8 +1017,8 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' },
   }
 }
 function recruit() {
-  if (page !== 'Tavern' || save.gems < 3) return;
-  save.gems -= 3;
+  if (page !== 'Tavern' || save.gems < hirePrice) return;
+  save.gems -= hirePrice;
   const id = drawUnit(hireOdds);
   const entry = save.collection[id];
   const duplicate = entry.level ? dropShards(id) : 0;
@@ -1033,35 +1033,43 @@ function recruit() {
   openDialog('<h2>' + reward + '</h2><button class="' + portraitClass(id) + ' guild-card recruit-card" data-act="details" data-id="' + id +
     '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, entry.level) + guildShardMeter(entry) + '</button>');
 }
+function tavernDay(date = new Date()) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+}
+function dailyShardOffers(day = tavernDay()) {
+  const pickOffers = (tier, count) => {
+    const pool = Object.keys(units).filter(id => units[id][1] === tier);
+    return Array.from({ length: count }, (_, slot) => pool[(count * day + slot) % pool.length]);
+  };
+  return [...pickOffers(4, 1), ...pickOffers(3, 2)];
+}
 function tavernScreen() {
-  const unit = units[tavernAdventurer];
-  const offer = shardOffers[unit[1]];
-  const choices = [4, 3].map(tier => '<optgroup label="' + tiers[tier] + '">' + Object.keys(units)
-    .filter(id => units[id][1] === tier)
-    .sort((first, second) => name(first).localeCompare(name(second)))
-    .map(id => '<option value="' + id + '"' + (id === tavernAdventurer ? ' selected' : '') + '>' + name(id) + '</option>')
-    .join('') + '</optgroup>').join('');
+  const day = tavernDay();
+  const cards = dailyShardOffers(day).map(id => {
+    const tier = units[id][1];
+    const offer = shardOffers[tier];
+    return '<button class="tavern-shard-tile" data-act="shard-offer" data-id="' + id + '">' +
+      '<span class="' + portraitClass(id) + ' guild-card">' + portraitContents(id, save.collection[id].level) + '</span>' +
+      '<strong>' + name(id) + '</strong><small>' + tiers[tier] + ' · ' + offer.amount +
+      ' shards</small><b>◆ ' + offer.gems.toLocaleString('en-US') + '</b></button>';
+  }).join('');
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
     '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
     '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
-    '<button class="primary" data-act="recruit"' + (save.gems < 3 ? ' disabled' : '') +
-    '>Post notice · 3 gems</button></div><div class="tavern-offers"><h2>Choose your shards</h2>' +
-    '<div class="tavern-shard-display"><div class="' + portraitClass(tavernAdventurer) + ' guild-card">' +
-    portraitContents(tavernAdventurer, save.collection[tavernAdventurer].level) +
-    guildShardMeter(save.collection[tavernAdventurer], false) + '</div><div><select id="tavern-adventurer" aria-label="Adventurer">' +
-    choices + '</select><small>' + tiers[unit[1]] + ' · ' + offer.amount + ' shards</small>' +
-    '<button data-act="shard-offer" data-id="' + tavernAdventurer + '">View offer · ◆ ' + offer.gems +
-    '</button></div></div></div></div></section>';
+    '<button class="primary" data-act="recruit"' + (save.gems < hirePrice ? ' disabled' : '') +
+    '>Post notice · ' + hirePrice + ' gems</button></div><div class="tavern-offers"><div class="row"><h2>Daily shard offers</h2>' +
+    '<small>Refresh at midnight</small></div><div class="tavern-shard-list" data-day="' + day + '">' +
+    cards + '</div></div></div></section>';
 }
 function openShardOffer(id) {
   const tier = units[id]?.[1];
   const offer = shardOffers[tier];
-  if (page !== 'Tavern' || !offer) return;
+  if (page !== 'Tavern' || !offer || !dailyShardOffers().includes(id)) return;
   openDialog('<div class="tavern-shard-offer"><h2>' + name(id) + '</h2><div class="' + portraitClass(id) +
     ' guild-card recruit-card">' + portraitContents(id, save.collection[id].level) + guildShardMeter(save.collection[id], false) +
     '</div><div class="row">' +
     '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
-    (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' + offer.gems +
+    (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' + offer.gems.toLocaleString('en-US') +
     '</button></div><p>Balance · ' + save.gems + ' gems</p></div>');
 }
 async function buyTavernShards(id, button) {
@@ -1069,7 +1077,7 @@ async function buyTavernShards(id, button) {
   if (page !== 'Tavern' || !offer) return;
   button.disabled = true;
   const gained = await withRewardSave(() => {
-    if (save.gems < offer.gems) return null;
+    if (!dailyShardOffers().includes(id) || save.gems < offer.gems) return null;
     save.gems -= offer.gems;
     const shards = grantShards(id, offer.amount);
     persist();
@@ -1078,7 +1086,11 @@ async function buyTavernShards(id, button) {
   if (page !== 'Tavern') return;
   render();
   if (!gained) {
-    if (dialog.open) openShardOffer(id);
+    if (dialog.open && dailyShardOffers().includes(id)) openShardOffer(id);
+    else {
+      if (dialog.open) dialog.close();
+      say('The Tavern has new daily offers.');
+    }
     return;
   }
   revealedTavernShards = { title: 'Tavern purchase', rewards: { [id]: gained } };
@@ -1478,12 +1490,6 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const { id, value } = event.target;
-  if (id === 'tavern-adventurer' && shardOffers[units[value]?.[1]]) {
-    tavernAdventurer = value;
-    render();
-    document.getElementById(id).focus();
-    return;
-  }
   if (id === 'roster-faction' || id === 'roster-subgroup' || id === 'roster-rarity') {
     if (id === 'roster-faction') rosterFaction = value;
     else if (id === 'roster-rarity') rosterRarity = value;
@@ -1498,6 +1504,8 @@ document.addEventListener('change', event => {
   document.querySelector('#pet-picker').focus();
 });
 setInterval(() => {
+  const shop = app.querySelector('.tavern-shard-list');
+  if (shop && Number(shop.dataset.day) !== tavernDay()) render();
   if (page === 'Arena' && !battle) updateArenaChestTimers();
   const status = document.querySelector('#hatch-status');
   if (status && save.hatch) {
