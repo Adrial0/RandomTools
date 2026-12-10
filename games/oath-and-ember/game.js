@@ -123,7 +123,8 @@ function shuffle(ids) {
   return deck;
 }
 const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key + '.webp' : art + key + '.png') + '" alt="' + alt + '">';
-const detailPortrait = key => img(key).replace('<img ', '<img class="detail-art adventurer-art" ');
+const detailPortrait = (key, mirrored = true) => img(key).replace('<img ',
+  '<img class="detail-art' + (mirrored ? ' adventurer-art' : '') + '" ');
 const name = id => units[id][0];
 const rank = level => 1 + Math.floor(level / 5);
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
@@ -194,15 +195,7 @@ function campaignScreen() {
         '</small></button>';
     }).join('') + '</div></div></section>';
 }
-function card(id, level, { selected = false, locked = false, extra = '' } = {}) {
-  const unit = units[id];
-  const numbers = stats(id, Math.max(1, level));
-  return '<div class="card ' + tiers[unit[1]] + (selected ? ' selected' : '') + (locked ? ' muted-card' : '') + '">' +
-    '<button class="card-face" data-act="details" data-id="' + id + '">' + img(unit[5]) + '<strong>' + name(id) +
-    '</strong><small><span class="damage">⚔ ' + numbers.atk + '</span> &nbsp; <span class="life">♥ ' + numbers.hp +
-    '</span> &nbsp; ' + unit[2] + '</small></button>' + extra + '</div>';
-}
-function details(id, deployed = null, fromReward = false) {
+function details(id, deployed = null, fromReward = false, mirrored = true) {
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
@@ -213,7 +206,7 @@ function details(id, deployed = null, fromReward = false) {
   const identity = '<div class="eyebrow">' + [tiers[unit[1]], unit[2]].join(' · ') +
     '</div><p class="identity-tags"><span class="faction-' + unit[8] + '">' + unit[8] + '</span><span>' + unit[9] + '</span></p>';
   if (deployed) {
-    openDialog(detailPortrait(unit[5]) + identity + '<h2>' + name(id) +
+    openDialog(detailPortrait(unit[5], mirrored) + identity + '<h2>' + name(id) +
       '</h2><p>Level ' + level + ' · ' + deployed.hp + '/' + deployed.maxHp + ' HP · ' +
       currentAttack(deployed) + ' Attack</p><h3>' + unit[7] + '</h3><p>' + abilityText(id, level) + '</p>');
     return;
@@ -296,7 +289,7 @@ const mark = (left, index, text) => ({ left, index, text });
 async function showAbility(kind, id, source, targets) {
   battle.effect = null;
   battle.ability = { kind, source, targets };
-  battle.line = name(id) + ' · ' + units[id][7];
+  battle.line = (source.left ? 'Ally' : 'Enemy') + ' · ' + units[id][7];
   render();
   await delay(550);
   battle.ability = null;
@@ -324,7 +317,8 @@ async function deploy(side, enemy, slot, index, left) {
   side.grid[index] = { id, level, hp, maxHp: hp, attack, buff: 0 };
   side.lastPlayed = id;
   refill(side, slot);
-  battle.line = name(id) + (replaced ? ' replaces ' + name(replaced.id) : ' deploys in row ' + (rowOf(index) + 1)) + '.';
+  battle.line = (left ? 'Your side' : 'The enemy') + (replaced ? ' replaces an adventurer' : ' deploys an adventurer') +
+    ' in row ' + (rowOf(index) + 1) + '.';
   render();
   await delay(340);
   if (unit[6] === 'deploy') {
@@ -393,7 +387,7 @@ async function attackPhase(side, defender, left) {
     let damage = currentAttack(unit);
     const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
     battle.effect = { ...attack, phase: 'windup' };
-    battle.line = name(unit.id) + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
+    battle.line = (left ? 'An ally' : 'An enemy') + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
     render();
     await delay(360);
     const ability = units[unit.id][6];
@@ -414,7 +408,7 @@ async function attackPhase(side, defender, left) {
     }
     const fallen = target ? damageUnit(defender, hit, damage) : null;
     if (!target) defender.health = Math.max(0, defender.health - damage);
-    battle.line = name(unit.id) + ' hits ' + (target ? name(target.id) : 'the opposing hero') + ' for ' + damage + '.';
+    battle.line = (left ? 'An ally' : 'An enemy') + ' hits ' + (target ? 'an opposing unit' : 'the opposing hero') + ' for ' + damage + '.';
     battle.effect = { ...attack, phase: 'impact', damage };
     const ended = endCheck();
     render();
@@ -548,15 +542,16 @@ function battlefield() {
         (attacking ? ' strike ' + (effect.ranged ? 'ranged-strike' : 'melee-strike') : '') + (struck ? ' hurt' : '') +
         (source ? ' ability-source' : '') + (badge ? ' ability-target fx-' + ability.kind : '');
       const label = (left ? 'Ally' : 'Enemy') + ' row ' + (row + 1) + ', column ' + (col % 3 + 1) +
-        (unit ? ', ' + name(unit.id) + ', ' + unit.hp + ' HP' : ', empty');
+        (unit ? ', ' + unit.hp + ' HP' : ', empty');
       const content = (unit ? img(units[unit.id][5]) + '<span class="numbers"><b class="damage">' +
         currentAttack(unit) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
         (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '') + badge;
       const target = drop ? ' data-drop="' + index + '"' : '';
       const position = projectTile(row, col);
       tiles += active ? '<button class="' + classes + '"' + position + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
-        '">' + content + '</button>' : left && unit ? '<button class="' + classes +
-        '"' + position + target + ' data-act="inspect" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
+        '">' + content + '</button>' : unit ? '<button class="' + classes +
+        '"' + position + target + ' data-act="inspect" data-side="' + (left ? 'left' : 'right') +
+        '" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
         '<div class="' + classes + '"' + position + target + ' title="' + label + '">' + content + '</div>';
     }
   }
@@ -568,21 +563,40 @@ function battlefield() {
     '</div><div class="battletext">' + b.line + '</div></div>';
 }
 
-function portraitContents(id, level, footer) {
+const portraitClass = id => 'portrait-card faction-' + units[id][8] + ' ' + tiers[units[id][1]];
+const cardLabel = id => 'Inspect ' + tiers[units[id][1]] + ' ' + units[id][8] + ' adventurer';
+function portraitContents(id, level) {
   const unit = units[id];
   const numbers = stats(id, Math.max(1, level));
   return '<span class="portrait-stats"><b class="damage">⚔ ' + numbers.atk + '</b><b class="life">♥ ' +
-    numbers.hp + '</b></span>' + img(unit[5]).replace('<img ', '<img draggable="false" ') +
-    '<span class="portrait-caption"><strong>' + name(id) + '</strong>' + (footer ? '<small>' + footer + '</small>' : '') + '</span>';
+    numbers.hp + '</b></span>' + img(unit[5]).replace('<img ', '<img draggable="false" ');
+}
+const compactShards = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+function guildShardMeter(entry) {
+  const capped = entry.level >= maxLevel;
+  const goal = capped ? null : shardCost(entry.level);
+  const enoughShards = goal !== null && entry.shards >= goal;
+  const canUpgrade = enoughShards && save.gold >= goldCost(entry.level);
+  const progress = goal ? Math.min(1, entry.shards / goal) : 1;
+  const label = capped ? 'Max level' : shardLabel(entry.shards) + ' of ' + shardLabel(goal) + ' shards';
+  const shortLabel = capped ? 'Max' : compactShards.format(entry.shards) + '/' + compactShards.format(goal);
+  const levelLabel = entry.level ? 'Level ' + entry.level : 'Locked';
+  return '<span class="guild-shard-meter' + (enoughShards ? ' shards-ready' : '') +
+    '" style="--shard-fill:' + progress * 100 + '%" role="img" aria-label="' + levelLabel + ', ' + label + '">' +
+    '<span class="guild-level" aria-hidden="true">' + (entry.level || '–') + '</span>' +
+    '<span class="guild-shard-total" aria-hidden="true">' + shortLabel + '</span></span>' +
+    (canUpgrade ? '<span class="upgrade-marker" aria-label="' + (entry.level ? 'Level up available' : 'Unlock available') +
+      '">!</span>' : '');
 }
 function battleScreen() {
   const b = battle;
   const arena = b.mode === 'Arena';
   const hand = b.left.hand.map((id, slot) => {
-    return '<button class="portrait-card hand-card ' + tiers[units[id][1]] + '" data-act="hand-details" data-id="' + slot +
+    return '<button class="' + portraitClass(id) + ' hand-card" data-act="hand-details" data-id="' + slot +
+      '" aria-label="' + cardLabel(id) +
       '" title="Click for details. Drag or press Space to deploy.' +
       '" aria-pressed="' + (b.selected === slot) + '"' + (b.busy || b.result ? ' disabled' : '') + '>' +
-      portraitContents(id, b.left.levels[id], '') + '</button>';
+      portraitContents(id, b.left.levels[id]) + '</button>';
   }).join('');
   return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
     (Math.floor(b.stage / chapters.length) + 1) + ' · Stage ' + (b.stage % chapters.length + 1)) +
@@ -612,12 +626,12 @@ function collectionScreen() {
   const rosterCard = (id, slot = null) => {
     const entry = save.collection[id];
     const partySlot = slot !== null;
-    return '<div class="roster-slot"><button class="portrait-card faction-' + units[id][8] + ' ' + tiers[units[id][1]] +
+    return '<div class="roster-slot"><button class="' + portraitClass(id) + ' guild-card' +
       (!entry.level ? ' muted-card' : '') + '" data-act="details" data-id="' + id + '"' +
       (entry.level ? ' data-roster-drag="' + id + '"' : '') +
       (partySlot ? ' data-party-slot="' + slot + '"' : '') + '>' +
-      portraitContents(id, entry.level, partySlot ? 'Lv. ' + entry.level : entry.level >= maxLevel ? 'Max level' :
-        shardLabel(entry.shards) + '/' + shardLabel(shardCost(entry.level)) + ' shards') +
+      '<span class="visually-hidden">' + cardLabel(id) + '</span>' +
+      portraitContents(id, entry.level) + guildShardMeter(entry) +
       '</button></div>';
   };
   const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
@@ -671,7 +685,7 @@ function showChest({ gold, seals, rewards, egg }, animate = false) {
   const cards = Object.entries(rewards).map(([id, reward]) => {
     const unit = units[id];
     const tier = tiers[unit[1]];
-    return '<button class="portrait-card reward-card ' + tier + '" data-act="reward-details" data-id="' + id +
+    return '<button class="' + portraitClass(id) + ' reward-card" data-act="reward-details" data-id="' + id +
       '" aria-label="Inspect ' + tier + ' adventurer, ' + reward.amount + ' shards awarded"><strong class="reward-rarity">' +
       tier + '</strong>' + img(unit[5]) +
       '<span class="reward-shards">+' + reward.amount + ' shards</span><span class="reward-meter" role="progressbar" ' +
@@ -725,12 +739,13 @@ function recruit(payment) {
   const id = drawUnit(hireOdds);
   const entry = save.collection[id];
   const duplicate = entry.level ? dropShards(id) : 0;
-  const reward = duplicate ? '+' + duplicate + ' ' + name(id) + ' shards' : name(id) + ' joins your guild';
+  const reward = duplicate ? '+' + duplicate + ' adventurer shards' : 'New adventurer recruited';
   if (duplicate) entry.shards += duplicate;
   else entry.level = 1;
   persist();
   render();
-  openDialog('<h2>' + reward + '</h2>' + card(id, entry.level));
+  openDialog('<h2>' + reward + '</h2><button class="' + portraitClass(id) + ' guild-card recruit-card" data-act="details" data-id="' + id +
+    '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, entry.level) + guildShardMeter(entry) + '</button>');
 }
 function tavernScreen() {
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
@@ -1023,8 +1038,9 @@ document.addEventListener('click', event => {
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
     case 'inspect': {
-      const deployed = battle?.left.grid[number];
-      if (deployed) details(deployed.id, deployed);
+      const side = button.dataset.side === 'right' ? 'right' : 'left';
+      const deployed = battle?.[side].grid[number];
+      if (deployed) details(deployed.id, deployed, false, side === 'left');
       break;
     }
     case 'reward': {

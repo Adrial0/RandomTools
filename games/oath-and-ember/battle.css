@@ -23,9 +23,9 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .arena-chest-slot.empty span{font-size:clamp(16px,4.4dvh,35px);line-height:1}
 .identity-tags{display:flex;flex-wrap:wrap;gap:5px}
 .identity-tags span{border:1px solid var(--identity-color,#526651);border-radius:4px;padding:1px 6px;color:var(--identity-color,var(--text));font-size:12px}
-.faction-Order{--identity-color:#a8cffc}
-.faction-Wild{--identity-color:#aed788}
-.faction-Chaos{--identity-color:#f1a5a5}
+.faction-Order{--identity-color:#a8cffc;--faction-face:#426a9b;--faction-shadow:#172c48}
+.faction-Wild{--identity-color:#aed788;--faction-face:#527e41;--faction-shadow:#1a3727}
+.faction-Chaos{--identity-color:#f1a5a5;--faction-face:#94465b;--faction-shadow:#3e1b2b}
 .roster-filters{display:flex;gap:4px}
 .roster-filters select{background:#101a14;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px;font:inherit;font-size:clamp(10px,1.55dvh,13px);max-width:120px}
 .battle-screen .heading{margin:0;align-items:center}
@@ -67,18 +67,28 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .portrait-card{
   --rarity:#c8cbbb;position:relative;display:block;isolation:isolate;overflow:hidden;
   width:100%;aspect-ratio:3/4;min-width:0;margin:0;padding:0;border:1px solid var(--rarity);border-radius:6px;
-  background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--rarity) 55%,#303b28) 0%,#192820 78%);
+  background:radial-gradient(ellipse at 50% 38%,var(--faction-face,#46594c),var(--faction-shadow,#192820) 80%);
   color:var(--text);text-align:center;box-shadow:inset 0 0 0 2px #111b14a8,0 3px 7px #0006;
 }
-.portrait-card:hover:not(:disabled),.portrait-card:focus-visible{border-color:var(--gold);background-color:#263c2c;filter:brightness(1.18)}
+.portrait-card:hover:not(:disabled),.portrait-card:focus-visible{border-color:var(--rarity);filter:brightness(1.18)}
+.portrait-card:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .portrait-card.Uncommon{--rarity:#8fc37a}.portrait-card.Rare{--rarity:#83b9f9}
 .portrait-card.Epic{--rarity:#cda0f2}.portrait-card.Legendary{--rarity:#ffc16f}
 .portrait-card img{position:absolute;inset:15% 6% 23%;width:88%;height:62%;object-fit:contain;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 3px 3px #0008)}
+.hand-card img{inset:16% 4% 4%;width:92%;height:80%}
+.guild-card img{inset:17% 4% 18%;width:92%;height:65%}
+.guild-card.muted-card{opacity:1}
+.guild-card.muted-card img{opacity:.55}
+.recruit-card{display:block;width:min(112px,27dvh);margin:8px auto 12px}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.guild-shard-meter{--bar-color:#7b8890;position:absolute;inset:auto 2px 2px;min-height:12px;height:16%;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;overflow:hidden;border:1px solid #94a19a76;border-radius:4px;background:linear-gradient(to right,var(--bar-color) var(--shard-fill),#101b17 var(--shard-fill));font-size:clamp(7px,1.5dvh,12px);font-weight:800;line-height:1}
+.guild-shard-meter.shards-ready{--bar-color:#4d9b4a}
+.guild-level{display:grid;place-items:center;align-self:stretch;min-width:1.2em;padding:0 .13em;border-right:1px solid #b9c7b280;background:#253d35;color:#fff3d5;text-shadow:0 1px 2px #000}
+.shards-ready .guild-level{background:#315a30}
+.guild-shard-total{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000,0 1px 3px #000}
+.upgrade-marker{position:absolute;right:2px;bottom:calc(max(13px,16%) + 3px);z-index:2;display:grid;place-items:center;width:clamp(10px,2.1dvh,17px);aspect-ratio:1;border:1px solid #ffdf92;border-radius:50%;background:#f9c34d;color:#30200e;font-size:clamp(8px,1.7dvh,14px);font-weight:900;line-height:1;box-shadow:0 1px 3px #000}
 .portrait-stats{position:absolute;display:flex;justify-content:space-between;inset:3% 3% auto;z-index:1;gap:1px;font-size:clamp(8px,1vw,12px);line-height:1.15}
 .portrait-stats b{white-space:nowrap;border-radius:3px;background:#131e16e8;padding:1px 2px}
-.portrait-caption{position:absolute;inset:auto 1px 1px;padding:2px 1px;background:#101a14ed}
-.portrait-caption strong,.portrait-caption small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(8px,1vw,11px);line-height:1.1}
-.portrait-caption small{color:#c4cbb9;font-size:clamp(8px,.85vw,10px)}
 .chest-dialog{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:clamp(10px,3dvh,28px);overflow:hidden;background:radial-gradient(ellipse at 50% 78%,#4b5639 0%,#1d3228 27%,#101e1b 58%,#0c1516 100%)}
 .chest-dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 .chest-dialog form{justify-self:end}
