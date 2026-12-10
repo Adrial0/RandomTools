@@ -254,6 +254,12 @@ function compareRosterScore(first, second) {
   return rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
     name(first).localeCompare(name(second));
 }
+function bestParty() {
+  return Object.keys(units).filter(id => save.collection[id].level > 0).sort(compareRosterScore).slice(0, partySize);
+}
+function canAssignBestParty(best) {
+  return best.length === partySize && best.some((id, slot) => id !== save.team[slot]);
+}
 function shardCost(level) {
   return 5 * 2 ** level;
 }
@@ -847,7 +853,8 @@ function collectionScreen() {
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><div class="party-tools">' +
     '<small>Drag an unlocked adventurer onto a party slot.</small><button class="best-party" data-act="best-party" ' +
-    'title="Assign your eight highest-scoring adventurers"><span aria-hidden="true">✦</span> Best</button></div></div>' +
+    'title="Assign your eight highest-scoring adventurers"' + (canAssignBestParty(bestParty()) ? '' : ' disabled') +
+    '><span aria-hidden="true">✦</span> Best</button></div></div>' +
     '<div class="party-cards roster-strip" role="region" aria-label="Party cards" tabindex="0">' +
     save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
@@ -1243,14 +1250,13 @@ function replacePartyMember(id, slot) {
 }
 function assignBestParty() {
   if (page !== 'Guild Hall' || battle) return;
-  const best = Object.keys(units).filter(id => save.collection[id].level > 0)
-    .sort(compareRosterScore).slice(0, partySize);
-  if (best.length !== partySize) return;
+  const best = bestParty();
+  if (!canAssignBestParty(best)) return;
   save.team = best;
   persist();
   render();
   app.querySelector('.party-cards').scrollLeft = 0;
-  app.querySelector('[data-act="best-party"]').focus({ preventScroll: true });
+  app.querySelector('[data-party-slot="0"]').focus({ preventScroll: true });
 }
 document.addEventListener('pointerup', event => endDrag(event, true));
 document.addEventListener('pointercancel', event => endDrag(event, false));

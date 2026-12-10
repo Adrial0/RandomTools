@@ -161,6 +161,7 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .party-tools{display:flex;align-items:center;gap:8px}
 .party-tools .best-party{padding:2px 8px;border-color:#bb9862;background:#493824;color:#ffe2a3;font-size:clamp(10px,1.6dvh,13px);font-weight:800}
 .party-tools .best-party:hover:not(:disabled){background:#634b2e;border-color:var(--gold)}
+.party-tools .best-party:disabled{background:#303633;border-color:#555f5a;color:#a1aaa4;opacity:1}
 .party-cards,.collection-cards{display:grid;gap:clamp(2px,.58vw,8px);align-items:start}
 .roster-strip{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#758976 #18271f;padding:2px 2px 4px;scroll-padding-inline:2px;touch-action:pan-x}
 .party-cards{grid-template-columns:repeat(8,var(--party-size))}
