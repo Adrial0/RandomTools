@@ -225,14 +225,15 @@ function supportEffect(id, level) {
 }
 const currentAttack = unit => Math.max(1, unit.attack + unit.buff - (unit.weakened ?? 0));
 function stats(id, level) {
-  const [, rarity, reach, hp, attack] = units[id];
+  const [, rarity, reach, hp, attack, , ability] = units[id];
   const scale = rarityStrength[rarity];
   const levels = level - 1;
   const ranged = reach === 'ranged';
   const fragile = ranged && attack > hp * 1.5;
+  const attackScale = ability === 'extra-attack' ? scale * .55 : scale;
   return {
     hp: Math.round((hp + (fragile ? Math.floor(levels / 2) : levels)) * scale),
-    atk: Math.round((attack + (ranged ? levels : Math.floor(levels / 2))) * scale),
+    atk: Math.max(1, Math.round((attack + (ranged ? levels : Math.floor(levels / 2))) * attackScale)),
   };
 }
 const rarityPower = [[100, 10], [120, 15], [200, 20], [350, 35], [500, 50]];
