@@ -5,54 +5,54 @@ const currencyIcon = (currency, label = '') => '<img class="currency-icon" src="
   '.png" alt="' + label + '" draggable="false">';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const units = {
-  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'block', 'Ironclad', 'Order', 'Soldiers'],
-  bow: ['Archer', 0, 'ranged', 2, 7, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild', 'Scouts'],
-  rogue: ['Rogue', 1, 'melee', 9, 5, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos', 'Raiders'],
-  priest: ['Priest', 1, 'ranged', 7, 4, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Clergy', 'Order'],
-  mage: ['Fire Mage', 2, 'ranged', 6, 6, 'classes/mage', 'deploy', 'Cinderfall', 'Order', 'Mages'],
-  thorn: ['Knight', 2, 'melee', 12, 5, 'classes/paladin', 'thorns', 'Briar Mail', 'Order', 'Soldiers'],
-  elder: ['Necromancer', 3, 'ranged', 8, 6, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos', 'Undead'],
-  chief: ['Warlord', 4, 'melee', 14, 7, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Raiders', 'Chaos', 'board'],
-  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order', 'Mages'],
-  healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Clergy', 'Order', 'board'],
-  hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Scouts', 'Beasts'],
-  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'extra-attack', 'Twin Blades', 'Order', 'Soldiers'],
-  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'lifesteal', 'Blood Blade', 'Chaos', 'Raiders'],
-  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'fireball', 'Fireball', 'Chaos', 'Mages'],
-  storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Druids', 'Wild'],
-  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'block', 'Barkskin', 'Wild', 'Druids'],
-  saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Clergy', 'Order', 'board'],
-  sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order', 'Scouts'],
-  raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos', 'Raiders'],
-  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'ally-aid', 'Warm Light', 'Order', 'Clergy', 'Soldiers'],
-  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'ally-arrives', 'Welcome', 'Order', 'Mages'],
-  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'regeneration', 'Blessing', 'Order', 'Clergy'],
-  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'ally-block', 'Shield Prayer', 'Order', 'Soldiers'],
-  paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Soldiers', 'Order'],
-  hunter: ['Hunter', 0, 'ranged', 5, 4, 'roster/hunter', 'extra-attack', 'Quick Shot', 'Wild', 'Scouts'],
-  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild', 'Druids'],
-  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'regeneration', 'Second Wind', 'Wild', 'Beasts'],
-  stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Beasts', 'Beasts'],
-  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'lifesteal', 'Bloodlust', 'Chaos', 'Raiders'],
-  berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
-  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos', 'Beasts'],
-  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'enemy-death', 'Soul Harvest', 'Chaos', 'Undead'],
-  guardian: ['Guardian', 2, 'melee', 15, 5, 'subclasses/guardian', 'block', 'Shield Wall', 'Order', 'Soldiers'],
-  acolyte: ['Acolyte', 1, 'ranged', 7, 5, 'subclasses/battle-priest', 'heal', 'Prayer', 'Order', 'Clergy', 'Clergy'],
-  goblin: ['Goblin', 0, 'melee', 7, 4, 'enemies/forest-goblin', 'lifesteal', 'Scavenge', 'Chaos', 'Raiders'],
-  boar: ['Boar', 2, 'melee', 12, 6, 'enemies/thornback-boar', 'charge', 'Rush', 'Wild', 'Beasts'],
-  serpent: ['Venomancer', 3, 'ranged', 8, 8, 'subclasses/venomancer', 'weaken', 'Venom Cloud', 'Chaos', 'Mages'],
-  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'regeneration', 'Renew', 'Wild', 'Druids'],
-  bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild', 'Beasts'],
-  herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos', 'Mages'],
-  lookout: ['Lookout', 0, 'ranged', 5, 3, 'enemies/highway-bandit', 'ally-arrives', '', 'Chaos', 'Scouts', 'Scouts'],
-  pollen: ['Pollen Sprite', 1, 'ranged', 6, 4, 'enemies/pollen-sprite', 'row-heal', '', 'Wild', 'Druids', 'Druids'],
-  lurker: ['Creek Lurker', 1, 'melee', 13, 4, 'enemies/creek-lurker', 'weaken', '', 'Wild', 'Beasts'],
-  ram: ['Rock Ram', 2, 'melee', 11, 6, 'enemies/rockhorn-ram', 'charge', '', 'Wild', 'Beasts'],
-  poacher: ['Poacher', 2, 'ranged', 5, 7, 'enemies/greenwood-poacher', 'pierce', '', 'Chaos', 'Scouts'],
-  captain: ['Hill Captain', 3, 'melee', 11, 7, 'enemies/hill-brigand', 'kill', '', 'Chaos', 'Raiders', 'Chaos'],
-  ashhound: ['Ash Hound', 3, 'melee', 12, 6, 'enemies/prairie-wolf', 'thorns', '', 'Chaos', 'Beasts'],
-  packleader: ['Packleader', 4, 'melee', 12, 6, 'enemies/grey-wolf', 'charge', '', 'Wild', 'Beasts', 'Beasts'],
+  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'block', 'Ironclad', 'Order'],
+  bow: ['Archer', 0, 'ranged', 2, 7, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild'],
+  rogue: ['Rogue', 1, 'melee', 9, 5, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos'],
+  priest: ['Priest', 1, 'ranged', 7, 4, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Order'],
+  mage: ['Fire Mage', 2, 'ranged', 6, 6, 'classes/mage', 'deploy', 'Cinderfall', 'Order'],
+  thorn: ['Knight', 2, 'melee', 12, 5, 'classes/paladin', 'thorns', 'Briar Mail', 'Order'],
+  elder: ['Necromancer', 3, 'ranged', 8, 6, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos'],
+  chief: ['Warlord', 4, 'melee', 14, 7, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Chaos', 'board'],
+  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order'],
+  healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Order', 'board'],
+  hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Wild'],
+  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'extra-attack', 'Twin Blades', 'Order'],
+  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'lifesteal', 'Blood Blade', 'Chaos'],
+  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'fireball', 'Fireball', 'Chaos'],
+  storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Wild'],
+  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'block', 'Barkskin', 'Wild'],
+  saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Order', 'board'],
+  sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order'],
+  raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos'],
+  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'ally-aid', 'Warm Light', 'Order', 'Order'],
+  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'ally-arrives', 'Welcome', 'Order'],
+  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'regeneration', 'Blessing', 'Order'],
+  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'ally-block', 'Shield Prayer', 'Order'],
+  paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Order'],
+  hunter: ['Hunter', 0, 'ranged', 5, 4, 'roster/hunter', 'extra-attack', 'Quick Shot', 'Wild'],
+  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild'],
+  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'regeneration', 'Second Wind', 'Wild'],
+  stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Wild'],
+  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'lifesteal', 'Bloodlust', 'Chaos'],
+  berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos'],
+  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos'],
+  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'enemy-death', 'Soul Harvest', 'Chaos'],
+  guardian: ['Guardian', 2, 'melee', 15, 5, 'subclasses/guardian', 'block', 'Shield Wall', 'Order'],
+  acolyte: ['Acolyte', 1, 'ranged', 7, 5, 'subclasses/battle-priest', 'heal', 'Prayer', 'Order', 'Order'],
+  goblin: ['Goblin', 0, 'melee', 7, 4, 'enemies/forest-goblin', 'lifesteal', 'Scavenge', 'Chaos'],
+  boar: ['Boar', 2, 'melee', 12, 6, 'enemies/thornback-boar', 'charge', 'Rush', 'Wild'],
+  serpent: ['Venomancer', 3, 'ranged', 8, 8, 'subclasses/venomancer', 'weaken', 'Venom Cloud', 'Chaos'],
+  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'regeneration', 'Renew', 'Wild'],
+  bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild'],
+  herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos'],
+  lookout: ['Lookout', 0, 'ranged', 5, 3, 'enemies/highway-bandit', 'ally-arrives', '', 'Chaos', 'Chaos'],
+  pollen: ['Pollen Sprite', 1, 'ranged', 6, 4, 'enemies/pollen-sprite', 'row-heal', '', 'Wild', 'Wild'],
+  lurker: ['Creek Lurker', 1, 'melee', 13, 4, 'enemies/creek-lurker', 'weaken', '', 'Wild'],
+  ram: ['Rock Ram', 2, 'melee', 11, 6, 'enemies/rockhorn-ram', 'charge', '', 'Wild'],
+  poacher: ['Poacher', 2, 'ranged', 5, 7, 'enemies/greenwood-poacher', 'pierce', '', 'Chaos'],
+  captain: ['Hill Captain', 3, 'melee', 11, 7, 'enemies/hill-brigand', 'kill', '', 'Chaos', 'Chaos'],
+  ashhound: ['Ash Hound', 3, 'melee', 12, 6, 'enemies/prairie-wolf', 'thorns', '', 'Chaos'],
+  packleader: ['Packleader', 4, 'melee', 12, 6, 'enemies/grey-wolf', 'charge', '', 'Wild', 'Wild'],
 };
 const secondAbilityLevel = 10;
 const secondAbilities = {
@@ -78,9 +78,7 @@ const unitLeague = {
   serpent: 26, wisp: 28, bear: 21, herald: 18,
   ram: 29, poacher: 27, captain: 25, ashhound: 23, packleader: 16,
 };
-const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
 const factions = ['Order', 'Wild', 'Chaos'];
-const subgroups = [...new Set(Object.values(units).map(unit => unit[9]))].sort();
 const pets = {
   fox: ['Briar Fox', 'briar-fox', 'Your melee recruits deploy with +1 Attack.'],
   slime: ['Moss Slime', 'moss-slime', 'All recruits deploy with +2 HP.'],
@@ -205,7 +203,6 @@ let revealedTavernShards = null;
 let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
-let rosterSubgroup = '';
 let rosterRarity = '';
 let cardDrag = null;
 let suppressCardClick = false;
@@ -254,7 +251,7 @@ function abilityPower(id, level, effect = units[id][6]) {
 }
 const chargeDamage = (id, level) => abilityPower(id, level) + units[id][1];
 function supportEffect(id, level) {
-  const board = units[id][11] === 'board';
+  const board = units[id][10] === 'board';
   const healing = units[id][6] === 'heal';
   const power = abilityPower(id, level);
   const bonus = board ? Math.ceil(power / 2) : power;
@@ -310,7 +307,7 @@ const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
 const maxLevel = 75;
 const abilityText = (id, level, effect = units[id][6]) => {
   const power = abilityPower(id, level, effect);
-  const tag = units[id][10];
+  const tag = units[id][9];
   const support = supportEffect(id, level);
   const allies = 'other ' + (tag ? tag + ' ' : '') + 'allies' + (support.board ? '' : ' in this row');
   const ward = wardEffect(id, level);
@@ -341,8 +338,7 @@ const abilityText = (id, level, effect = units[id][6]) => {
       (tag ? ' (' + tag + ' only).' : '.'),
     'row-ward': 'On deploy · Give ' + (ward.board ? 'allies' : 'other allies in this row') + ' ' + ward.amount + ' Block.',
     'block-rally': 'Ally block triggered · Gain +' + power + ' Attack on your next turn. Does not stack.',
-    'kill-command': 'On kill · Give ' + (tag === 'Beasts' ? 'other allied Beasts' : 'other ' + (tag ?? 'Chaos') + ' allies') +
-      ' +' + power + ' Attack.',
+    'kill-command': 'On kill · Give other ' + (tag ?? 'Chaos') + ' allies +' + power + ' Attack.',
   }[effect];
 };
 
@@ -490,7 +486,7 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   }
   openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
     '"><span class="info-rarity ' + tiers[unit[1]] + '">' + tiers[unit[1]] + '</span><h2 id="unit-info-name">' + name(id) + '</h2>' +
-    '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[9] + '</span><span>' + unit[2] + '</span></div>' +
+    '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[2] + '</span></div>' +
     '<div class="info-figure">' + portraitArtwork(id) + '</div><div class="info-power">Power <b>' +
     rosterScore(id, deployed?.level ?? entry.level) + '</b></div></div>' +
     '<div class="info-panel"><h3 class="info-level">' + levelLabel + '</h3><div class="info-stats">' +
@@ -614,15 +610,15 @@ async function reactToCombat(trigger, side, left, targetIndex = null) {
     if (trigger === 'enemy-death') await healHero(side, left, index, unit, power);
     else if (!target) continue;
     else if (trigger === 'ally-arrives') {
-      const tag = units[unit.id][10];
-      if (tag && !hasTag(target.id, tag)) continue;
+      const tag = units[unit.id][9];
+      if (tag && units[target.id][8] !== tag) continue;
       target.arrivalBuff = (target.arrivalBuff ?? 0) + power;
       await showAbility('buff', unit.id, mark(left, index), [mark(left, targetIndex, '+' + power + ' ATK')]);
     } else if (trigger === 'ally-block') {
       await healUnit(side, left, index, targetIndex, unit, power + 1);
     } else if (trigger === 'ally-aid' && rowOf(index) === rowOf(targetIndex)) {
-      const tag = units[unit.id][10];
-      if (!tag || hasTag(target.id, tag)) await healUnit(side, left, index, targetIndex, unit, tag ? power * 2 : power);
+      const tag = units[unit.id][9];
+      if (!tag || units[target.id][8] === tag) await healUnit(side, left, index, targetIndex, unit, tag ? power * 2 : power);
     }
   }
 }
@@ -656,10 +652,10 @@ async function defeatedUnit(side, left, index, fallen, source) {
   }
   if (attacker && hasAbility(attacker, 'kill-command')) {
     const bonus = abilityPower(attacker.id, attacker.level, 'kill-command');
-    const tag = units[attacker.id][10] ?? 'Chaos';
+    const tag = units[attacker.id][9] ?? 'Chaos';
     const targets = [];
     for (const [allyIndex, ally] of attackerSide.grid.entries()) {
-      if (!ally || ally === attacker || !hasTag(ally.id, tag)) continue;
+      if (!ally || ally === attacker || units[ally.id][8] !== tag) continue;
       ally.attack += bonus;
       targets.push(mark(!left, allyIndex, '+' + bonus + ' ATK'));
     }
@@ -740,8 +736,8 @@ async function deploy(side, enemy, slot, index, left) {
         ally.grantedBlock = ward.amount;
         targets.push(mark(left, allyIndex, '+' + ward.amount + ' Block'));
       } else {
-        const tag = unit[10];
-        if (tag && !hasTag(ally.id, tag)) continue;
+        const tag = unit[9];
+        if (tag && units[ally.id][8] !== tag) continue;
         const healed = Math.min(ally.maxHp - ally.hp, tag ? 2 * power + 1 : power + 1);
         if (!healed) continue;
         ally.hp += healed;
@@ -777,8 +773,8 @@ async function attackPhase(side, defender, left) {
     for (const allyIndex of support.board ? order : rowIndices(index)) {
       const ally = side.grid[allyIndex];
       if (!ally || ally === unit) continue;
-      const tag = units[unit.id][10];
-      if (tag && !hasTag(ally.id, tag)) continue;
+      const tag = units[unit.id][9];
+      if (tag && units[ally.id][8] !== tag) continue;
       const amount = support.amount + (tag ? support.bonus : 0);
       if (ability === 'heal') {
         const healed = Math.min(ally.maxHp - ally.hp, amount);
@@ -1151,7 +1147,7 @@ function collectionScreen() {
       '</button></div>';
   };
   const visible = Object.keys(units).filter(id => availableAdventurer(id) && (!rosterFaction || units[id][8] === rosterFaction) &&
-    (!rosterSubgroup || units[id][9] === rosterSubgroup) && (!rosterRarity || tiers[units[id][1]] === rosterRarity))
+    (!rosterRarity || tiers[units[id][1]] === rosterRarity))
     .sort(compareRosterScore);
   const owned = visible.filter(id => save.collection[id].level > 0);
   const locked = visible.filter(id => !save.collection[id].level);
@@ -1165,7 +1161,6 @@ function collectionScreen() {
     save.team.map((id, slot) => rosterCard(id, slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
     rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('rarity', 'Rarities', tiers.slice().reverse(), rosterRarity) +
-    rosterSelect('subgroup', 'Subgroups', subgroups, rosterSubgroup) +
     '</div></div>' + (visible.length ? '<div class="collection-cards roster-strip" role="region" aria-label="Collection cards" tabindex="0" style="--collection-rows:' +
       collectionRows + '">' + owned.map(id => rosterCard(id)).join('') + collectionGap(owned.length, locked.length) +
       locked.map(id => rosterCard(id)).join('') + '</div>' :
@@ -1840,10 +1835,9 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const { id, value } = event.target;
-  if (id === 'roster-faction' || id === 'roster-subgroup' || id === 'roster-rarity') {
+  if (id === 'roster-faction' || id === 'roster-rarity') {
     if (id === 'roster-faction') rosterFaction = value;
-    else if (id === 'roster-rarity') rosterRarity = value;
-    else rosterSubgroup = value;
+    else rosterRarity = value;
     render();
     document.getElementById(id).focus();
     return;
