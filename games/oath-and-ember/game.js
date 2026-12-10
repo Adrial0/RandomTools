@@ -81,10 +81,11 @@ const saveKey = 'oath-ember-v1';
 const starters = ['guard', 'bow', 'rogue', 'priest', 'hunt', 'sentinel', 'sniper', 'raider'];
 const partySize = starters.length;
 const rarityStrength = [1, 1.15, 1.35, 1.65, 2];
-const hireOdds = [72, 21, 5.5, 1.3, .2];
-const chestOdds = [74, 19, 6, 1];
+const hireOdds = [75.85, 20, 3.5, .6, .05];
+const chestOdds = [80, 16.5, 3, .5];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
-const legendaryChestChance = .02;
+const legendaryChestChance = .005;
+const shardOffers = { 3: { amount: 5, gems: 40 }, 4: { amount: 5, gems: 100 } };
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestSeconds = 10 * 60;
 const visibleArenaChestSlots = 4;
@@ -197,6 +198,7 @@ let arenaClient;
 let arenaPending = false;
 let arenaRating = null;
 let revealedArenaChest = null;
+let revealedTavernShards = null;
 let toastTimeout;
 let selectedPet = null;
 let rosterFaction = '';
@@ -245,7 +247,7 @@ function stats(id, level) {
     atk: Math.round((attack + (ranged ? levels : Math.floor(levels / 2))) * scale),
   };
 }
-const rarityPower = [[100, 10], [120, 15], [150, 20], [200, 25], [300, 35]];
+const rarityPower = [[100, 10], [120, 15], [200, 20], [350, 35], [500, 50]];
 function rosterScore(id, level) {
   const [base, perLevel] = rarityPower[units[id][1]];
   return base + Math.max(0, level - 1) * perLevel;
@@ -880,6 +882,13 @@ function drawUnit(odds, excluded = []) {
 }
 const between = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 const dropShards = id => between(...shardRanges[units[id][1]]);
+function grantShards(id, amount) {
+  const entry = save.collection[id];
+  const reward = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
+  entry.shards += amount;
+  reward.unlocked = unlockFromShards(entry);
+  return reward;
+}
 function grantChest(chest) {
   const gold = 24 + chest.stage * 5 + (chest.arena ? 10 : 0);
   const rewards = {};
@@ -887,12 +896,7 @@ function grantChest(chest) {
   const bundles = legendary ? 1 : between(2, 3);
   for (let count = 0; count < bundles; count++) {
     const id = drawUnit(legendary ? [0, 0, 0, 0, 1] : chestOdds, Object.keys(rewards));
-    const amount = dropShards(id);
-    const entry = save.collection[id];
-    const reward = { amount, before: entry.shards, goal: entry.level >= maxLevel ? null : shardCost(entry.level) };
-    entry.shards += amount;
-    reward.unlocked = unlockFromShards(entry);
-    rewards[id] = reward;
+    rewards[id] = grantShards(id, dropShards(id));
   }
   const roll = Math.random();
   const tier = eggDropThresholds.findIndex(threshold => roll < threshold);
@@ -903,7 +907,7 @@ function grantChest(chest) {
   save.gems += gems;
   return { gold, gems, rewards, egg };
 }
-function showChest({ gold, gems, rewards, egg }, animate = false) {
+function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest' }, animate = false) {
   animate = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cards = Object.entries(rewards).map(([id, reward]) => {
     const unit = units[id];
@@ -918,10 +922,10 @@ function showChest({ gold, gems, rewards, egg }, animate = false) {
   }).join('');
   const lootCard = (style, image, label, amount) => '<div class="portrait-card loot-card loot-' + style + '">' +
     image + '<span><b>+' + amount + '</b><small>' + label + '</small></span></div>';
-  const loot = lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) +
+  const loot = (gold ? lootCard('gold', '<img src="../guildmaster/images/gold.png" alt="">', 'Gold', gold) : '') +
     (gems ? lootCard('gems', img('items/accessories/rimeglass-shard'), 'Gems', gems) : '') +
     (egg !== null ? lootCard('egg ' + tiers[egg], '<i class="loot-egg-icon" aria-hidden="true"></i>', tiers[egg] + ' egg', 1) : '');
-  openDialog('<section class="chest-reveal"><h2>Victory chest</h2><div class="reward-cards">' +
+  openDialog('<section class="chest-reveal"><h2>' + title + '</h2><div class="reward-cards">' +
     cards + loot + '</div><div class="chest-plinth"><img src="victory-chest.webp" alt=""></div></section>', false, true);
   const startTime = performance.now();
   for (const [index, card] of [...dialog.querySelectorAll('.reward-card')].entries()) {
@@ -961,14 +965,9 @@ function showChest({ gold, gems, rewards, egg }, animate = false) {
     requestAnimationFrame(tick);
   }
 }
-function recruit(payment) {
-  if (payment === 'gold') {
-    if (save.gold < 90) return;
-    save.gold -= 90;
-  } else {
-    if (save.gems < 3) return;
-    save.gems -= 3;
-  }
+function recruit() {
+  if (page !== 'Tavern' || save.gems < 3) return;
+  save.gems -= 3;
   const id = drawUnit(hireOdds);
   const entry = save.collection[id];
   const duplicate = entry.level ? dropShards(id) : 0;
@@ -987,9 +986,52 @@ function tavernScreen() {
   return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
     '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
     '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
-    '<button class="primary" data-act="recruit" data-id="gems"' + (save.gems < 3 ? ' disabled' : '') +
-    '>Post notice · 3 gems</button><button data-act="recruit" data-id="gold"' + (save.gold < 90 ? ' disabled' : '') +
-    '>Post notice · 90 gold</button></div></div></section>';
+    '<button class="primary" data-act="recruit"' + (save.gems < 3 ? ' disabled' : '') +
+    '>Post notice · 3 gems</button></div><div class="tavern-offers"><h2>Choose your shards</h2><div class="row">' +
+    Object.entries(shardOffers).map(([tier, offer]) => '<button data-act="shard-catalog" data-id="' + tier + '">' +
+      tiers[tier] + ' · ' + offer.amount + ' shards · ◆ ' + offer.gems + '</button>').join('') +
+    '</div></div></div></section>';
+}
+function openShardCatalog(tier) {
+  const offer = shardOffers[tier];
+  if (page !== 'Tavern' || !offer) return;
+  const cards = Object.keys(units).filter(id => units[id][1] === tier).map(id =>
+    '<button class="' + portraitClass(id) + ' guild-card" data-act="shard-offer" data-id="' + id +
+    '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, save.collection[id].level) +
+    guildShardMeter(save.collection[id], false) + '</button>').join('');
+  openDialog('<h2>' + tiers[tier] + ' shards</h2><p>Choose an adventurer to buy ' + offer.amount + ' shards for ' +
+    offer.gems + ' gems.</p><div class="tavern-catalog">' + cards + '</div>');
+}
+function openShardOffer(id) {
+  const tier = units[id]?.[1];
+  const offer = shardOffers[tier];
+  if (page !== 'Tavern' || !offer) return;
+  openDialog('<div class="tavern-shard-offer"><h2>' + name(id) + '</h2><div class="' + portraitClass(id) +
+    ' guild-card recruit-card">' + portraitContents(id, save.collection[id].level) + guildShardMeter(save.collection[id], false) +
+    '</div><div class="row"><button data-act="shard-catalog" data-id="' + tier + '">Back</button>' +
+    '<button class="primary" data-act="buy-shards" data-id="' + id + '"' +
+    (save.gems < offer.gems ? ' disabled' : '') + '>Buy ' + offer.amount + ' shards · ◆ ' + offer.gems +
+    '</button></div><p>Balance · ' + save.gems + ' gems</p></div>');
+}
+async function buyTavernShards(id, button) {
+  const offer = shardOffers[units[id]?.[1]];
+  if (page !== 'Tavern' || !offer) return;
+  button.disabled = true;
+  const gained = await withRewardSave(() => {
+    if (save.gems < offer.gems) return null;
+    save.gems -= offer.gems;
+    const shards = grantShards(id, offer.amount);
+    persist();
+    return shards;
+  });
+  if (page !== 'Tavern') return;
+  render();
+  if (!gained) {
+    if (dialog.open) openShardOffer(id);
+    return;
+  }
+  revealedTavernShards = { title: 'Tavern purchase', rewards: { [id]: gained } };
+  showChest(revealedTavernShards, true);
 }
 function hatchTime(seconds) {
   return seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
@@ -1310,13 +1352,16 @@ document.addEventListener('click', event => {
       break;
     }
     case 'reward': {
-      const reward = battle?.reward ?? (page === 'Arena' && !battle ? revealedArenaChest : null);
+      const reward = battle?.reward ?? (page === 'Arena' ? revealedArenaChest : page === 'Tavern' ? revealedTavernShards : null);
       if (reward) showChest(reward);
       break;
     }
     case 'reward-details': details(id, null, true); break;
     case 'arena-chest': void claimArenaChest(id); break;
-    case 'recruit': recruit(id); break;
+    case 'recruit': recruit(); break;
+    case 'shard-catalog': openShardCatalog(number); break;
+    case 'shard-offer': openShardOffer(id); break;
+    case 'buy-shards': void buyTavernShards(id, button); break;
     case 'fight': void findMatch(); break;
     case 'leave-battle': {
       const lastLevel = battle.result === 'victory' && !stageUnlocked(battle.stage + 1);
