@@ -35,6 +35,19 @@ const units = {
   berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos', 'Raiders'],
   minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos', 'Beasts'],
   lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'enemy-death', 'Soul Harvest', 'Chaos', 'Undead'],
+  guardian: ['Guardian', 2, 'melee', 15, 5, 'subclasses/guardian', 'block', 'Shield Wall', 'Order', 'Soldiers'],
+  acolyte: ['Acolyte', 1, 'ranged', 7, 5, 'subclasses/battle-priest', 'heal', 'Prayer', 'Order', 'Clergy', 'Clergy'],
+  goblin: ['Goblin', 0, 'melee', 7, 4, 'enemies/forest-goblin', 'lifesteal', 'Scavenge', 'Chaos', 'Raiders'],
+  boar: ['Boar', 2, 'melee', 12, 6, 'enemies/thornback-boar', 'charge', 'Rush', 'Wild', 'Beasts'],
+  serpent: ['Venomancer', 3, 'ranged', 8, 8, 'subclasses/venomancer', 'weaken', 'Venom Cloud', 'Chaos', 'Mages'],
+  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'regeneration', 'Renew', 'Wild', 'Druids'],
+  bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild', 'Beasts'],
+  herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos', 'Mages'],
+};
+const unitLeague = {
+  viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
+  paladin: 25, stagking: 24, lich: 22, guardian: 29, acolyte: 29, goblin: 29, boar: 27,
+  serpent: 26, wisp: 28, bear: 21, herald: 18,
 };
 const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
 const factions = ['Order', 'Wild', 'Chaos'];
@@ -98,7 +111,8 @@ function completeParty(ids, collection) {
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
-  gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, eggs: [1,0,0,0,0],
+  gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, bestLeague: 30, lastRating: 1000, eggs: [1,0,0,0,0],
+  leagueRewards: [],
   gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
   pets: [], activePet: null, hatch: null, team: starters.slice(),
@@ -166,15 +180,8 @@ function gemRewardOptions() {
     ...quest, claimed: quest.id === 'daily' ? daily.claimed : save.gemClaims.includes(quest.id),
   }));
 }
-function openGemRewards() {
-  const cards = gemRewardOptions().map(quest => '<div class="gem-quest"><div><strong>' + quest.title +
-    '</strong><small>' + Math.min(quest.progress, quest.goal) + ' / ' + quest.goal + '</small></div>' +
-    (quest.claimed ? '<small>Claimed</small>' : '<button data-act="claim-gems" data-id="' + quest.id + '"' +
-      (quest.progress < quest.goal ? ' disabled' : '') + '>Claim ◆ ' + quest.gems + '</button>') + '</div>').join('');
-  openDialog('<h2>Gem rewards</h2><div class="gem-quests">' + cards + '</div>');
-}
 async function claimGemReward(id) {
-  if (!dialog.querySelector('.gem-quests')) return;
+  if (page !== 'Quests') return;
   const claimed = await withRewardSave(() => {
     const quest = gemRewardOptions().find(option => option.id === id);
     if (!quest || quest.claimed || quest.progress < quest.goal) return false;
@@ -185,7 +192,6 @@ async function claimGemReward(id) {
     return true;
   });
   if (claimed) render();
-  if (dialog.open && dialog.querySelector('.gem-quests')) openGemRewards();
 }
 
 const app = document.querySelector('#app');
@@ -209,6 +215,16 @@ let rosterRarity = '';
 let cardDrag = null;
 let suppressCardClick = false;
 let selectedZone = null;
+const leagueForRating = rating => Math.max(1, 30 - Math.max(0, Math.floor((rating - 1000) / 100)));
+const availableAdventurer = id => save.collection[id]?.level > 0 || (unitLeague[id] ?? 30) >= save.bestLeague;
+function recordLeagueRating(rating) {
+  if (!Number.isFinite(rating)) return;
+  arenaRating = rating;
+  save.lastRating = rating;
+  const league = leagueForRating(rating);
+  for (let promoted = save.bestLeague - 1; promoted >= league; promoted--) save.leagueRewards.push(promoted);
+  save.bestLeague = Math.min(save.bestLeague, league);
+}
 const stageZone = stage => Math.floor(stage / levelsPerZone);
 const stageLevel = stage => stage % levelsPerZone;
 const zoneUnlocked = zone => zone >= 0 && zone < zones.length &&
@@ -331,16 +347,19 @@ function openDialog(content, backToRewards = false, chest = false, unitInfo = fa
 }
 const destinations = [
   ['Tavern', 'Recruit adventurers'],
-  ['Guild Hall', 'Manage your party'],
+  ['Guild Hall', 'Manage your guild'],
   ['Hatchery', 'Raise companions'],
   ['Arena', 'Find a rival'],
   ['Campaign', 'Set out on an expedition'],
+  ['Roster', 'Manage your party'],
 ];
 function townScreen() {
   return '<section class="town"><div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
     '<div class="town-map">' + destinations.map(([title, description], index) => '<button class="town-stop stop-' + index +
     '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong><small>' + description +
-    '</small></button>').join('') + '</div></section>';
+    '</small></button>').join('') + '</div><nav class="town-actions" aria-label="Town shortcuts">' +
+    [['Chat','◈'],['Friends','♟'],['Quests','▤']].map(([title, icon]) => '<button data-act="page" data-id="' + title +
+      '"><b aria-hidden="true">' + icon + '</b>' + title + '</button>').join('') + '</nav></section>';
 }
 function campaignScreen() {
   if (selectedZone !== null && zoneUnlocked(selectedZone)) {
@@ -981,7 +1000,7 @@ function openHeroInfo() {
 }
 function upgradeHero() {
   const level = validHeroLevel(save.heroLevel);
-  if (page !== 'Guild Hall' || battle || level >= maxHeroLevel || partyPower() < heroPowerGoal(level)) return;
+  if (page !== 'Roster' || battle || level >= maxHeroLevel || partyPower() < heroPowerGoal(level)) return;
   save.heroLevel = level + 1;
   persist();
   render();
@@ -1011,12 +1030,12 @@ function collectionScreen() {
       (inParty ? '<span class="party-check" aria-hidden="true">✓</span><span class="visually-hidden">In your party</span>' : '') +
       '</button></div>';
   };
-  const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
+  const visible = Object.keys(units).filter(id => availableAdventurer(id) && (!rosterFaction || units[id][8] === rosterFaction) &&
     (!rosterSubgroup || units[id][9] === rosterSubgroup) && (!rosterRarity || tiers[units[id][1]] === rosterRarity))
     .sort(compareRosterScore);
   const owned = visible.filter(id => save.collection[id].level > 0);
   const locked = visible.filter(id => !save.collection[id].level);
-  return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
+  return '<section class="screen roster compact-roster"><h1>Roster</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><div class="party-tools">' +
     '<small>Drag an unlocked adventurer onto a party slot.</small><button class="hero-info-button" data-act="hero-info">Hero Lv. ' +
     validHeroLevel(save.heroLevel) + '</button><button class="best-party" data-act="best-party" ' +
@@ -1033,7 +1052,7 @@ function collectionScreen() {
       '<p>No adventurers match those filters.</p>') + '</section></section>';
 }
 function drawUnit(odds, excluded = []) {
-  const available = Object.keys(units).filter(id => !excluded.includes(id) && odds[units[id][1]] > 0);
+  const available = Object.keys(units).filter(id => availableAdventurer(id) && !excluded.includes(id) && odds[units[id][1]] > 0);
   const pools = odds.map((weight, tier) => {
     const ids = available.filter(id => units[id][1] === tier);
     return { ids, weight: ids.length ? weight : 0 };
@@ -1152,7 +1171,7 @@ function tavernDay(date = new Date()) {
 }
 function dailyShardOffers(day = tavernDay()) {
   const pickOffers = (tier, count) => {
-    const pool = Object.keys(units).filter(id => units[id][1] === tier);
+    const pool = Object.keys(units).filter(id => availableAdventurer(id) && units[id][1] === tier);
     return Array.from({ length: count }, (_, slot) => pool[(count * day + slot) % pool.length]);
   };
   return [...pickOffers(4, 1), ...pickOffers(3, 2)];
@@ -1250,10 +1269,11 @@ function arenaChestSlots() {
 function arenaScreen() {
   const queued = Math.max(0, save.arenaChests.length - visibleArenaChestSlots);
   return '<section class="arena-screen"><div class="arena-matchmaking"><h1>Arena</h1>' +
-    '<div class="arena-rating"><span>' + (arenaRating === null ? 'Rated matchmaking' : 'Rating') + '</span>' +
-    (arenaRating === null ? '' : '<strong>' + arenaRating + '</strong>') + '</div>' +
+    '<div class="arena-rating"><span>League ' + leagueForRating(arenaRating ?? save.lastRating) + '</span>' +
+    '<strong>' + (arenaRating ?? save.lastRating) + '</strong></div>' +
     '<p>Challenge a player near your rating.</p><button class="primary" data-act="fight"' + (arenaPending ? ' disabled' : '') + '>' +
-    (arenaPending ? 'Finding an opponent…' : 'Fight') + '</button></div>' +
+    (arenaPending ? 'Finding an opponent…' : 'Fight') + '</button>' + (save.leagueRewards.length ?
+      '<button data-act="league-quests">League rewards (' + save.leagueRewards.length + ')</button>' : '') + '</div>' +
     '<section class="arena-chests"><div class="row"><h2>Arena chests</h2><small>' +
     (queued ? queued + ' more in your queue' : 'Wins unlock chests in ' + arenaChestSeconds / 60 + ' minutes') +
     '</small></div><div class="arena-slots">' + arenaChestSlots() + '</div></section></section>';
@@ -1315,10 +1335,9 @@ async function arenaRpc(name, parameters) {
     if (signIn.error) throw signIn.error;
   }
   const { data, error } = await arenaClient.rpc(name, parameters);
-  if (error?.code === 'PGRST202') throw new Error('Oath & Ember’s arena database is awaiting deployment.');
-  if (name === 'oath_find_match' && error?.message === 'Invalid adventurer.' &&
-    parameters.roster.ids.some(id => units[id][5].startsWith('roster/'))) {
-    throw new Error('The Arena database needs the factions migration to accept the new adventurers.');
+  if (error?.code === 'PGRST202' && name !== 'oath_social') throw new Error('Oath & Ember’s arena database is awaiting deployment.');
+  if (name === 'oath_find_match' && error?.message === 'Invalid adventurer.') {
+    throw new Error('The Arena database needs the latest Oath & Ember migration to accept this roster.');
   }
   if (error) throw error;
   return data;
@@ -1333,7 +1352,7 @@ async function findMatch() {
       heroLevel: validHeroLevel(save.heroLevel),
     };
     const result = await arenaRpc('oath_find_match', { roster });
-    arenaRating = result.rating;
+    await withRewardSave(() => { recordLeagueRating(result.rating); persist(); });
     if (!result.opponent) {
       say('No players near your rating yet. Your defense is available for other players to challenge.');
     } else if (page === 'Arena') {
@@ -1351,7 +1370,7 @@ async function finishArena(completed) {
   completed.arenaReward = false;
   try {
     const report = await arenaRpc('oath_finish_match', { match_id: completed.match, outcome: completed.result });
-    arenaRating = report.rating;
+    await withRewardSave(() => { recordLeagueRating(report.rating); persist(); });
     completed.arenaReport = 'Rating ' + report.rating + ' (' + (report.change >= 0 ? '+' : '') + report.change + ')';
     if (completed.result === 'victory') {
       completed.arenaReward = await withRewardSave(() => {
@@ -1382,13 +1401,15 @@ function render() {
   else if (battle) app.innerHTML = battleScreen();
   else if (page === 'Town') app.innerHTML = townScreen();
   else if (page === 'Campaign') app.innerHTML = campaignScreen();
-  else if (page === 'Guild Hall') {
+  else if (page === 'Roster') {
     const offsets = [...app.querySelectorAll('.roster-strip')].map(strip => strip.scrollLeft);
     app.innerHTML = collectionScreen();
     app.querySelectorAll('.roster-strip').forEach((strip, index) => { strip.scrollLeft = offsets[index] ?? 0; });
   }
   else if (page === 'Tavern') app.innerHTML = tavernScreen();
   else if (page === 'Hatchery') app.innerHTML = hatchScreen();
+  else if (page === 'Quests') app.innerHTML = questScreen();
+  else if (['Chat', 'Friends', 'Guild Hall'].includes(page)) app.innerHTML = socialScreen();
   else app.innerHTML = arenaScreen();
 }
 function navigate(to, zone = null) {
@@ -1399,6 +1420,7 @@ function navigate(to, zone = null) {
   selectedZone = to === 'Campaign' ? zone : null;
   if (to === 'Arena') save = readSave(save);
   render();
+  if (['Chat', 'Friends', 'Guild Hall', 'Arena'].includes(to)) void refreshSocial();
 }
 async function resignBattle() {
   if (!battle || battle.busy || battle.result) return;
@@ -1461,7 +1483,7 @@ function endDrag(event, drop) {
   else void playRound(Number(target.dataset.drop), Number(drag.card.dataset.id));
 }
 function replacePartyMember(id, slot) {
-  if (page !== 'Guild Hall' || battle || !save.collection[id]?.level || !Number.isInteger(slot) ||
+  if (page !== 'Roster' || battle || !save.collection[id]?.level || !Number.isInteger(slot) ||
     slot < 0 || slot >= partySize || save.team[slot] === id) return;
   const previous = save.team.indexOf(id);
   if (previous >= 0) save.team[previous] = save.team[slot];
@@ -1470,7 +1492,7 @@ function replacePartyMember(id, slot) {
   render();
 }
 function assignBestParty() {
-  if (page !== 'Guild Hall' || battle) return;
+  if (page !== 'Roster' || battle) return;
   const best = bestParty();
   if (!canAssignBestParty(best)) return;
   save.team = best;
@@ -1524,11 +1546,11 @@ document.addEventListener('click', event => {
     case 'zone': if (zoneUnlocked(number)) navigate('Campaign', number); break;
     case 'world-map': navigate('Campaign'); break;
     case 'best-party': assignBestParty(); break;
-    case 'hero-info': if (page === 'Guild Hall' && !battle) openHeroInfo(); break;
+    case 'hero-info': if (page === 'Roster' && !battle) openHeroInfo(); break;
     case 'hero-upgrade': upgradeHero(); break;
     case 'keyword': showKeyword(id); break;
     case 'close-keyword': keywordWindow.hidePopover(); break;
-    case 'gem-rewards': openGemRewards(); break;
+    case 'gem-rewards': navigate('Quests'); break;
     case 'claim-gems': void claimGemReward(id); break;
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
@@ -1540,7 +1562,8 @@ document.addEventListener('click', event => {
       break;
     }
     case 'reward': {
-      const reward = battle?.reward ?? (page === 'Arena' ? revealedArenaChest : page === 'Tavern' ? revealedTavernShards : null);
+      const reward = battle?.reward ?? (page === 'Arena' ? revealedArenaChest : page === 'Tavern' ? revealedTavernShards :
+        page === 'Quests' ? revealedQuestReward : null);
       if (reward) showChest(reward);
       break;
     }

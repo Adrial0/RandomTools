@@ -111,10 +111,6 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .loot-gems{--rarity:#a1ddda;background:radial-gradient(ellipse at 50% 43%,#376e74,#1b3338 74%)}
 #wallet{display:flex;align-items:center;gap:clamp(4px,1vw,10px);font-size:clamp(10px,2.7vw,14px)}
 .wallet-gems{color:#bcece5;border-color:#63938a;background:#233b37;font-weight:800;padding:.25rem .42rem;white-space:nowrap}
-.gem-quests{display:grid;gap:4px;margin:7px 0}
-.gem-quest{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:clamp(3px,1.1dvh,9px);border:1px solid #537366;background:#1d3128;border-radius:5px}
-.gem-quest strong,.gem-quest small{display:block;font-size:clamp(10px,2.2dvh,14px)}
-.gem-quest button{padding:3px 6px;white-space:nowrap;color:#bcece5}
 .tavern-offers{margin-top:clamp(5px,1.5dvh,14px);padding-top:clamp(4px,1.2dvh,11px);border-top:1px solid #66785b}
 .tavern-offers h2{font-size:clamp(14px,3dvh,21px)}
 .tavern .row{justify-content:flex-start;gap:5px}
