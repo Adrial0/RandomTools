@@ -45,6 +45,14 @@ const units = {
   wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'regeneration', 'Renew', 'Wild', 'Druids'],
   bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild', 'Beasts'],
   herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos', 'Mages'],
+  lookout: ['Lookout', 0, 'ranged', 5, 3, 'enemies/highway-bandit', 'ally-arrives', '', 'Chaos', 'Scouts', 'Scouts'],
+  pollen: ['Pollen Sprite', 1, 'ranged', 6, 4, 'enemies/pollen-sprite', 'row-heal', '', 'Wild', 'Druids', 'Druids'],
+  lurker: ['Creek Lurker', 1, 'melee', 13, 4, 'enemies/creek-lurker', 'weaken', '', 'Wild', 'Beasts'],
+  ram: ['Rock Ram', 2, 'melee', 11, 6, 'enemies/rockhorn-ram', 'charge', '', 'Wild', 'Beasts'],
+  poacher: ['Poacher', 2, 'ranged', 5, 7, 'enemies/greenwood-poacher', 'pierce', '', 'Chaos', 'Scouts'],
+  captain: ['Hill Captain', 3, 'melee', 11, 7, 'enemies/hill-brigand', 'kill', '', 'Chaos', 'Raiders', 'Chaos'],
+  ashhound: ['Ash Hound', 3, 'melee', 12, 6, 'enemies/prairie-wolf', 'thorns', '', 'Chaos', 'Beasts'],
+  packleader: ['Packleader', 4, 'melee', 12, 6, 'enemies/grey-wolf', 'charge', '', 'Wild', 'Beasts', 'Beasts'],
 };
 const secondAbilityLevel = 10;
 const secondAbilities = {
@@ -56,15 +64,19 @@ const secondAbilities = {
   minotaur: 'kill', serpent: 'fireball',
   chief: 'kill-command', healer: 'ally-block', storm: 'row-heal', paladin: 'block-rally',
   stagking: 'ally-aid', lich: 'kill', bear: 'regeneration', herald: 'weaken',
+  pollen: 'ally-aid', lurker: 'thorns', ram: 'weaken', poacher: 'rear-weaken',
+  captain: 'kill-command', ashhound: 'lifesteal', packleader: 'kill-command',
 };
 const legendaryAbilities = {
   chief: 'kill', healer: 'row-ward', storm: 'ally-arrives', paladin: 'row-ward',
   stagking: 'row-heal', lich: 'lifesteal', bear: 'thorns', herald: 'pierce',
+  packleader: 'ally-arrives',
 };
 const unitLeague = {
   viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
   paladin: 25, stagking: 24, lich: 22, guardian: 29, acolyte: 29, goblin: 29, boar: 27,
   serpent: 26, wisp: 28, bear: 21, herald: 18,
+  ram: 29, poacher: 27, captain: 25, ashhound: 23, packleader: 16,
 };
 const hasTag = (id, tag) => Boolean(tag && (units[id][8] === tag || units[id][9] === tag));
 const factions = ['Order', 'Wild', 'Chaos'];
@@ -287,8 +299,11 @@ function bestParty() {
 function canAssignBestParty(best) {
   return best.length === partySize && best.some((id, slot) => id !== save.team[slot]);
 }
+const shardCosts = [5, 10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 350, 400, 500, 600, 700, 850, 1000];
 function shardCost(level) {
-  return 5 * 2 ** level;
+  if (level < shardCosts.length) return shardCosts[level];
+  const steps = level - (shardCosts.length - 1);
+  return shardCosts.at(-1) + 150 * steps + 10 * steps ** 2;
 }
 const shardLabel = count => BigInt(count).toLocaleString('en-US');
 const goldCost = level => Math.ceil(12 + 5 * level ** 1.45);
@@ -317,14 +332,17 @@ const abilityText = (id, level, effect = units[id][6]) => {
     charge: 'First attack · Deal ' + chargeDamage(id, level) + ' extra damage.',
     fireball: 'Attacks · Deal ' + (power + 2) + ' extra damage to enemies in the target’s row.',
     weaken: 'On deploy · Give enemies in this row −' + power + ' Attack for their next turn.',
-    'ally-arrives': 'Ally appears · Give the new ' + (tag ? tag + ' ' : '') + 'ally +' + power + ' Attack this turn.',
-    'ally-aid': 'Ally attacked · Heal the ' + (tag ? tag + ' ' : '') + 'ally for ' + (tag ? power * 2 : power) + ' HP if in this row.',
+    'rear-weaken': ' · Pierce also gives its target −' + power + ' Attack for its next turn.',
+    'ally-arrives': 'Ally appears · Give the new ally +' + power + ' Attack this turn' + (tag ? ' (' + tag + ' only).' : '.'),
+    'ally-aid': 'Ally attacked · Heal an ally in this row for ' + (tag ? power * 2 : power) + ' HP' + (tag ? ' (' + tag + ' only).' : '.'),
     'ally-block': 'Ally block triggered · Heal the blocking ally for ' + (power + 1) + ' HP.',
     'enemy-death': 'Enemy death · Heal your hero for ' + power + ' HP.',
-    'row-heal': 'On deploy · Heal other ' + (tag ? tag + ' ' : '') + 'allies in this row for ' + (tag ? 2 * power + 1 : power + 1) + ' HP.',
+    'row-heal': 'On deploy · Heal other allies in this row for ' + (tag ? 2 * power + 1 : power + 1) + ' HP' +
+      (tag ? ' (' + tag + ' only).' : '.'),
     'row-ward': 'On deploy · Give ' + (ward.board ? 'allies' : 'other allies in this row') + ' ' + ward.amount + ' Block.',
     'block-rally': 'Ally block triggered · Gain +' + power + ' Attack on your next turn. Does not stack.',
-    'kill-command': 'On kill · Give other Chaos allies +' + power + ' Attack.',
+    'kill-command': 'On kill · Give ' + (tag === 'Beasts' ? 'other allied Beasts' : 'other ' + (tag ?? 'Chaos') + ' allies') +
+      ' +' + power + ' Attack.',
   }[effect];
 };
 
@@ -417,7 +435,8 @@ function showKeyword(id) {
 }
 const abilityIcons = { block:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
   charge:'⚔', fireball:'✹', weaken:'↓', 'extra-attack':'⚔', lifesteal:'♥', regeneration:'✚', 'ally-arrives':'↑',
-  'ally-aid':'✚', 'ally-block':'⬟', 'enemy-death':'✦', 'row-heal':'✚', 'row-ward':'⬟', 'block-rally':'↑', 'kill-command':'↑' };
+  'ally-aid':'✚', 'ally-block':'⬟', 'enemy-death':'✦', 'row-heal':'✚', 'row-ward':'⬟', 'block-rally':'↑',
+  'kill-command':'↑', 'rear-weaken':'↓' };
 function infoAbility(id, level, effect, { locked = false, upgrade = false } = {}) {
   const [trigger, description] = abilityText(id, level, effect).split(' · ');
   const stacking = description.match(/ Once per (side|row) for this adventurer\.$/);
@@ -637,9 +656,10 @@ async function defeatedUnit(side, left, index, fallen, source) {
   }
   if (attacker && hasAbility(attacker, 'kill-command')) {
     const bonus = abilityPower(attacker.id, attacker.level, 'kill-command');
+    const tag = units[attacker.id][10] ?? 'Chaos';
     const targets = [];
     for (const [allyIndex, ally] of attackerSide.grid.entries()) {
-      if (!ally || ally === attacker || !hasTag(ally.id, 'Chaos')) continue;
+      if (!ally || ally === attacker || !hasTag(ally.id, tag)) continue;
       ally.attack += bonus;
       targets.push(mark(!left, allyIndex, '+' + bonus + ' ATK'));
     }
@@ -652,10 +672,22 @@ function applyBlock(target, amount) {
   const block = hasAbility(target, 'block') ? abilityPower(target.id, target.level, 'block') : 0;
   return Math.min(amount, block + (target.grantedBlock ?? 0));
 }
-async function abilityDamage(kind, id, source, side, left, index, amount) {
+function weakenAttack(unit, amount) {
+  const weakened = unit.weakened ?? 0;
+  const reduction = Math.min(amount, Math.max(0, unit.attack - weakened - 1));
+  unit.weakened = weakened + reduction;
+  return reduction;
+}
+async function abilityDamage(kind, id, source, side, left, index, amount, weaken = 0) {
   const blocked = applyBlock(side.grid[index], amount);
-  const fallen = damageUnit(side, index, amount - blocked);
-  if (amount > blocked) await showAbility(kind, id, source, [mark(left, index, '−' + (amount - blocked))]);
+  const damage = amount - blocked;
+  const fallen = damageUnit(side, index, damage);
+  const target = side.grid[index];
+  const reduction = weaken && target ? weakenAttack(target, weaken) : 0;
+  if (damage || reduction) {
+    const feedback = [damage ? '−' + damage : '', reduction ? '−' + reduction + ' ATK' : ''].filter(Boolean).join(' · ');
+    await showAbility(kind, id, source, [mark(left, index, feedback)]);
+  }
   await defeatedUnit(side, left, index, fallen, source);
   if (blocked) await reactToCombat('ally-block', side, left, index);
 }
@@ -688,10 +720,8 @@ async function deploy(side, enemy, slot, index, left) {
     for (const target of rowIndices(index)) {
       const opponent = enemy.grid[target];
       if (!opponent) continue;
-      const weakened = opponent.weakened ?? 0;
-      const reduction = Math.min(abilityPower(id, level, 'weaken'), Math.max(0, opponent.attack - weakened - 1));
+      const reduction = weakenAttack(opponent, abilityPower(id, level, 'weaken'));
       if (!reduction) continue;
-      opponent.weakened = weakened + reduction;
       targets.push(mark(!left, target, '−' + reduction + ' ATK'));
     }
     if (targets.length) await showAbility('debuff', id, mark(left, index), targets);
@@ -823,7 +853,8 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   await reactToCombat('ally-aid', defender, !left, hit);
   const behind = hit + (left ? 1 : -1);
   if (hasAbility(unit, 'pierce') && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
-    await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level, 'pierce'));
+    const weaken = hasAbility(unit, 'rear-weaken') ? abilityPower(unit.id, unit.level, 'rear-weaken') : 0;
+    await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level, 'pierce'), weaken);
   }
   if (hasAbility(unit, 'fireball')) {
     const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
