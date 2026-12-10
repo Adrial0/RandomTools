@@ -1552,6 +1552,12 @@ dialog.addEventListener('click', event => {
 dialog.addEventListener('close', () => {
   if (!dialog.open) app.querySelector('[data-act="next-battle"]')?.focus();
 });
+document.addEventListener('click', event => {
+  if (!dialog.open || !dialog.classList.contains('unit-dialog') ||
+      dialog.contains(event.target) || keywordWindow.contains(event.target)) return;
+  if (keywordWindow.matches(':popover-open')) keywordWindow.hidePopover();
+  dialog.close();
+}, true);
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && keywordWindow.matches(':popover-open')) keywordWindow.hidePopover();
 });
