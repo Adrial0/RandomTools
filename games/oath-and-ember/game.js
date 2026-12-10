@@ -677,8 +677,13 @@ function collectionScreen() {
   };
   const visible = Object.keys(units).filter(id => (!rosterFaction || units[id][8] === rosterFaction) &&
     (!rosterSubgroup || units[id][9] === rosterSubgroup) && (!rosterRarity || tiers[units[id][1]] === rosterRarity))
-    .sort((first, second) => rosterScore(second, save.collection[second].level) - rosterScore(first, save.collection[first].level) ||
-      name(first).localeCompare(name(second)));
+    .sort((first, second) => {
+      const firstLevel = save.collection[first].level;
+      const secondLevel = save.collection[second].level;
+      return Number(secondLevel > 0) - Number(firstLevel > 0) ||
+        rosterScore(second, secondLevel) - rosterScore(first, firstLevel) ||
+        name(first).localeCompare(name(second));
+    });
   return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf">' +
     '<div class="row"><h2>Party <small>8/8</small></h2><small>Drag an unlocked adventurer onto a party slot.</small></div>' +
     '<div class="party-cards">' + save.team.map((id, slot) => rosterCard(id, slot)).join('') +
