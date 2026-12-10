@@ -156,6 +156,7 @@ const shardOffers = { 3: { amount: 5, gems: 400 }, 4: { amount: 5, gems: 1000 } 
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestMinutes = [1, 2, 3, 5, 7, 10, 14, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 const arenaChestMultipliers = [1, 2, 3, 5, 10];
+const arenaChestTimeMultiplier = 2;
 const visibleArenaChestSlots = 4;
 function completeParty(ids, collection) {
   const owned = Object.keys(units).filter(id => collection[id]?.level > 0);
@@ -1281,15 +1282,19 @@ function grantShards(id, amount) {
   if (!availableAdventurer(id)) reward.league = unitLeague[id];
   return reward;
 }
+function arenaShardOdds(rarity, firstBundle) {
+  return tiers.map((_, tier) => tier === rarity ? (firstBundle ? 100 : 80) :
+    (!firstBundle && tier === rarity + 1 ? 20 : 0));
+}
 function grantChest(chest) {
   save.chestsOpened++;
   const gold = 24 + chest.stage * 5 + (chest.arena ? 10 : 0);
   const rewards = {};
-  const rarity = chest.rarity;
+  const rarity = chest.arena ? (chest.rarity ?? 0) : chest.rarity;
   const legendary = rarity === undefined ? Math.random() < legendaryChestChance : rarity === 4;
   const bundles = legendary ? 1 : between(2, 3);
   for (let count = 0; count < bundles; count++) {
-    const odds = rarity === undefined
+    const odds = chest.arena ? arenaShardOdds(rarity, count === 0) : rarity === undefined
       ? (legendary ? [0, 0, 0, 0, 1] : chestOdds)
       : count === 0 ? tiers.map((_, tier) => Number(tier === rarity)) : chestOdds.slice(0, rarity + 1);
     const id = drawUnit(odds, Object.keys(rewards));
@@ -1486,7 +1491,7 @@ function hatchScreen() {
 }
 const chestRemaining = (chest, now = Date.now()) => Math.max(0, Math.ceil((chest.ready - now) / 1000));
 function arenaChestBaseMinutes(league) {
-  return arenaChestMinutes[Math.min(30 - league, arenaChestMinutes.length - 1)];
+  return arenaChestMinutes[Math.min(30 - league, arenaChestMinutes.length - 1)] * arenaChestTimeMultiplier;
 }
 function rollArenaChestRarity(league, roll = Math.random() * 100) {
   const progress = (30 - league) / 29;
@@ -1503,15 +1508,19 @@ function arenaChestSlots() {
   const now = Date.now();
   const slots = save.arenaChests.slice(0, visibleArenaChestSlots).map(chest => {
     const remaining = chestRemaining(chest, now);
-    const rarity = tiers[chest.rarity];
-    return '<button class="arena-chest-slot ' + (rarity ?? 'Common') + (remaining ? ' waiting' : ' ready') +
+    const rarity = tiers[chest.rarity ?? 0];
+    return '<button class="arena-chest-slot ' + rarity + (remaining ? ' waiting' : ' ready') +
       '" data-act="arena-chest" data-id="' +
       chest.id + '" data-ready="' + chest.ready + '"' + (remaining ? ' disabled' : '') + '>' +
-      '<img src="victory-chest.webp" alt=""><strong>' + (rarity ? rarity + ' chest' : 'Arena chest') + '</strong><span>' +
-      (remaining ? hatchTime(remaining) : 'Open chest') + '</span></button>';
+      '<img src="victory-chest.webp" alt=""><strong>' + rarity + ' chest</strong><span>' +
+      (remaining ? arenaChestTime(remaining) : 'Open chest') + '</span></button>';
   });
   return slots.concat('<div class="arena-chest-slot empty"><span aria-hidden="true">◇</span><small>Empty slot</small></div>'
     .repeat(visibleArenaChestSlots - slots.length)).join('');
+}
+function arenaChestTime(seconds) {
+  if (seconds < 3600) return hatchTime(seconds);
+  return Math.floor(seconds / 3600) + 'h ' + Math.floor(seconds % 3600 / 60) + 'm';
 }
 function arenaScreen() {
   const queued = Math.max(0, save.arenaChests.length - visibleArenaChestSlots);
@@ -1530,7 +1539,7 @@ function updateArenaChestTimers() {
   for (const button of app.querySelectorAll('.arena-chest-slot.waiting')) {
     const remaining = chestRemaining({ ready: Number(button.dataset.ready) }, now);
     if (remaining) {
-      button.lastElementChild.textContent = hatchTime(remaining);
+      button.lastElementChild.textContent = arenaChestTime(remaining);
     } else {
       button.lastElementChild.textContent = 'Open chest';
       button.classList.replace('waiting', 'ready');
