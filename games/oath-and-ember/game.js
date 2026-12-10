@@ -42,7 +42,7 @@ const units = {
   goblin: ['Goblin', 0, 'melee', 7, 4, 'enemies/forest-goblin', 'lifesteal', 'Scavenge', 'Chaos'],
   boar: ['Boar', 2, 'melee', 12, 6, 'enemies/thornback-boar', 'charge', 'Rush', 'Wild'],
   serpent: ['Venomancer', 3, 'ranged', 8, 8, 'subclasses/venomancer', 'weaken', 'Venom Cloud', 'Chaos'],
-  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'regeneration', 'Renew', 'Wild'],
+  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'pierce', '', 'Wild'],
   bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild'],
   herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos'],
   lookout: ['Lookout', 0, 'ranged', 5, 3, 'enemies/highway-bandit', 'ally-arrives', '', 'Chaos', 'Chaos'],
@@ -53,30 +53,56 @@ const units = {
   captain: ['Hill Captain', 3, 'melee', 11, 7, 'enemies/hill-brigand', 'kill', '', 'Chaos', 'Chaos'],
   ashhound: ['Ash Hound', 3, 'melee', 12, 6, 'enemies/prairie-wolf', 'thorns', '', 'Chaos'],
   packleader: ['Packleader', 4, 'melee', 12, 6, 'enemies/grey-wolf', 'charge', '', 'Wild', 'Wild'],
+  mossling: ['Mossling', 0, 'melee', 12, 3, 'enemies/moss-slime', 'thorns', '', 'Wild'],
+  meadowhare: ['Meadow Hare', 0, 'ranged', 5, 3, 'enemies/thunder-hare', 'row-heal', '', 'Wild', 'Wild'],
+  shieldmarshal: ['Shield Marshal', 3, 'melee', 15, 4, 'subclasses/crusader', 'row-ward', '', 'Order'],
+  groveharpy: ['Grove Harpy', 3, 'ranged', 8, 5, 'enemies/redstone-harpy', 'heal', '', 'Wild', 'Wild'],
+  dreadguard: ['Dreadguard', 3, 'melee', 12, 6, 'subclasses/assassin', 'block', '', 'Chaos'],
+  spellhawk: ['Spellhawk', 4, 'ranged', 8, 7, 'enemies/dust-hawk', 'deploy', '', 'Order'],
+  bloodreaver: ['Blood Reaver', 4, 'melee', 13, 6, 'enemies/sunfield-raider', 'thorns', '', 'Chaos'],
 };
+const evolutionLines = [
+  { name: 'Shieldwall', stages: ['guard', 'sentinel', 'guardian', 'shieldmarshal', 'paladin'] },
+  { name: 'Field Medics', stages: ['pilgrim', 'priest', 'beacon', 'saint', 'healer'] },
+  { name: 'Spellcasters', stages: ['apprentice', 'acolyte', 'mage', 'frost', 'spellhawk'] },
+  { name: 'Armor Breakers', stages: ['bow', 'gnome', 'poacher', 'serpent', 'herald'] },
+  { name: 'Vanguard', stages: ['hunter', 'hunt', 'boar', 'minotaur', 'packleader'] },
+  { name: 'Thornhide', stages: ['mossling', 'lurker', 'ram', 'ashhound', 'bear'] },
+  { name: 'Grove Healers', stages: ['meadowhare', 'pollen', 'harpy', 'groveharpy', 'stagking'] },
+  { name: 'Warband', stages: ['lookout', 'raider', 'crusader', 'captain', 'chief'] },
+  { name: 'Soul Harvest', stages: ['goblin', 'rogue', 'viper', 'elder', 'lich'] },
+  { name: 'Retaliation', stages: ['bandit', 'berserker', 'thorn', 'dreadguard', 'bloodreaver'] },
+  { name: 'Volley', stages: ['sniper', 'wisp', 'blade', 'pyre', 'storm'] },
+];
+const evolutionByUnit = Object.fromEntries(evolutionLines.flatMap(line => line.stages.map(id => [id, line])));
+const evolutionRate = 5;
 const secondAbilityLevel = 10;
 const secondAbilities = {
   rogue: 'lifesteal', priest: 'row-heal', hunt: 'ally-arrives', sentinel: 'regeneration',
-  raider: 'lifesteal', acolyte: 'row-ward', berserker: 'thorns', wisp: 'row-heal',
+  raider: 'lifesteal', acolyte: 'row-ward', berserker: 'thorns', wisp: 'regeneration', gnome: 'pierce',
   mage: 'fireball', thorn: 'block', blade: 'kill', viper: 'kill', beacon: 'row-ward',
   crusader: 'row-ward', guardian: 'block-rally', boar: 'kill', harpy: 'lifesteal',
   elder: 'enemy-death', frost: 'weaken', pyre: 'deploy', saint: 'row-heal',
   minotaur: 'kill', serpent: 'fireball',
-  chief: 'kill-command', healer: 'ally-block', storm: 'row-heal', paladin: 'block-rally',
+  chief: 'kill-command', healer: 'ally-block', storm: 'fireball', paladin: 'block-rally',
   stagking: 'ally-aid', lich: 'kill', bear: 'regeneration', herald: 'weaken',
   pollen: 'ally-aid', lurker: 'thorns', ram: 'weaken', poacher: 'rear-weaken',
   captain: 'kill-command', ashhound: 'lifesteal', packleader: 'kill-command',
+  shieldmarshal: 'ally-block', groveharpy: 'row-heal', dreadguard: 'thorns',
+  spellhawk: 'fireball', bloodreaver: 'kill',
 };
 const legendaryAbilities = {
   chief: 'kill', healer: 'row-ward', storm: 'ally-arrives', paladin: 'row-ward',
   stagking: 'row-heal', lich: 'lifesteal', bear: 'thorns', herald: 'pierce',
   packleader: 'ally-arrives',
+  spellhawk: 'weaken', bloodreaver: 'lifesteal',
 };
 const unitLeague = {
   viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
   paladin: 25, stagking: 24, lich: 22, guardian: 29, acolyte: 29, goblin: 29, boar: 27,
   serpent: 26, wisp: 28, bear: 21, herald: 18,
   ram: 29, poacher: 27, captain: 25, ashhound: 23, packleader: 16,
+  shieldmarshal: 26, groveharpy: 25, dreadguard: 24, spellhawk: 19, bloodreaver: 17,
 };
 const factions = ['Order', 'Wild', 'Chaos'];
 const pets = {
@@ -457,7 +483,9 @@ function infoStat(label, icon, value, next = null) {
   return '<div class="info-stat"><span>' + label + '</span><strong><i aria-hidden="true">' + icon + '</i> ' + value + '</strong>' +
     (next !== null && next !== value ? '<b aria-label="Next level: ' + next + '">→ ' + next + '</b>' : '') + '</div>';
 }
+let evolutionOrigin;
 function details(id, deployed = null, fromReward = false, mirrored = true, offer = null) {
+  evolutionOrigin = { id, deployed, fromReward, mirrored, offer };
   const entry = save.collection[id];
   const level = deployed?.level ?? Math.max(1, entry.level);
   const unit = units[id];
@@ -490,7 +518,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
     '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[2] + '</span></div>' +
     '<div class="info-figure">' + portraitArtwork(id) + '</div><div class="info-power">Power <b>' +
     rosterScore(id, deployed?.level ?? entry.level) + '</b></div></div>' +
-    '<div class="info-panel"><h3 class="info-level">' + levelLabel + '</h3><div class="info-stats">' +
+    '<div class="info-panel"><div class="info-panel-heading"><h3 class="info-level">' + levelLabel +
+    '</h3><button data-act="evolution" data-id="' + id + '">Evolution</button></div><div class="info-stats">' +
     infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
     infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
     '<div class="info-abilities">' + infoAbility(id, level, unit[6], { upgrade: upgradeAbility }) +
@@ -499,6 +528,79 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
       { locked: secondaryLocked, upgrade: upgradeAbility && !secondaryLocked }) : '') +
     '</div>' + progression + '</div></section>', fromReward, false, true);
 }
+
+function evolutionQuote(id) {
+  const line = evolutionByUnit[id];
+  const next = line?.stages[units[id][1] + 1];
+  const entry = save.collection[id];
+  const max = next ? Math.floor(entry.shards / evolutionRate) : 0;
+  const reason = !next ? 'Legendary is the final stage.' :
+    !availableAdventurer(next) ? 'Reach League ' + unitLeague[next] + ' to evolve into ' + name(next) + '.' :
+    !entry.level ? 'Unlock ' + name(id) + ' to convert shards.' :
+    battle ? 'Shard conversion is available after battle.' :
+    max < 1 ? 'Collect ' + evolutionRate + ' shards to make a conversion.' : '';
+  return { line, next, max, reason };
+}
+function evolutionCard(id) {
+  const rarity = tiers[units[id][1]];
+  const entry = save.collection[id];
+  return '<article class="evolution-card ' + portraitClass(id) + '">' + portraitArtwork(id) +
+    '<small>' + rarity + '</small><strong>' + name(id) + '</strong><span>' + shardLabel(entry.shards) +
+    ' shards</span></article>';
+}
+function showEvolution(id) {
+  if (!evolutionOrigin || !Object.hasOwn(evolutionByUnit, id)) return;
+  const { line, next, max, reason } = evolutionQuote(id);
+  const path = line.stages.map(stage => '<button data-act="evolution" data-id="' + stage + '"' +
+    (stage === id ? ' aria-current="step"' : '') + '><small class="info-rarity ' + tiers[units[stage][1]] + '">' +
+    tiers[units[stage][1]] + '</small><span>' + name(stage) + '</span></button>').join('');
+  const preview = next ? '<span class="evolution-arrow" aria-hidden="true">→</span>' + evolutionCard(next) : '';
+  const exchange = reason ? '<p>' + reason + '</p>' : '<form data-evolution-source="' + id +
+    '"><div class="evolution-quantity"><label>Shards to receive <input type="number" name="quantity" min="1" max="' +
+    max + '" value="1" required></label><button type="button" data-act="evolution-max">Max</button></div>' +
+    '<output>Spend 5 shards · Receive 1 shard</output><button class="primary" type="submit">Convert shards</button></form>';
+  openDialog('<section class="evolution-view"><div class="row"><h2 id="unit-info-name">' + line.name +
+    '</h2><button data-act="evolution-info">‹ Info</button></div><nav class="evolution-path" aria-label="Evolution stages">' +
+    path + '</nav><div class="evolution-preview">' + evolutionCard(id) + preview + '</div>' +
+    (next ? '<p class="evolution-rate">5 source shards → 1 ' + name(next) + ' shard · Up to ' + shardLabel(max) +
+      ' from your balance</p>' : '') + exchange + '</section>', evolutionOrigin.fromReward, false, true);
+}
+function updateEvolutionQuantity(form) {
+  const input = form.elements.quantity;
+  const amount = input.valueAsNumber;
+  form.querySelector('output').textContent = input.validity.valid ? 'Spend ' + shardLabel(amount * evolutionRate) +
+    ' shards · Receive ' + shardLabel(amount) + (amount === 1 ? ' shard' : ' shards') : 'Enter an amount from 1 to ' + input.max + '.';
+}
+async function convertEvolutionShards(form) {
+  const id = form.dataset.evolutionSource;
+  const amount = form.elements.quantity.valueAsNumber;
+  if (!Number.isSafeInteger(amount) || amount < 1 || form.dataset.busy || !Object.hasOwn(evolutionByUnit, id)) return;
+  form.dataset.busy = 'true';
+  form.querySelector('[type="submit"]').disabled = true;
+  const gained = await withRewardSave(() => {
+    if (!dialog.open || !dialog.contains(form)) return null;
+    const { next, max, reason } = evolutionQuote(id);
+    if (reason || amount > max) return null;
+    save.collection[id].shards -= amount * evolutionRate;
+    const reward = grantShards(next, amount);
+    persist();
+    return { next, unlocked: reward.unlocked };
+  });
+  if (gained) render();
+  if (dialog.open && dialog.contains(form)) showEvolution(id);
+  if (!gained) return;
+  if (gained.unlocked && typeof playGameSound === 'function') playGameSound('unlock');
+  say(gained.unlocked ? name(gained.next) + ' unlocked!' : '+' + shardLabel(amount) + ' ' + name(gained.next) + ' shards');
+}
+dialog.addEventListener('input', event => {
+  const form = event.target.closest('form[data-evolution-source]');
+  if (form) updateEvolutionQuantity(form);
+});
+dialog.addEventListener('submit', event => {
+  if (!event.target.matches('form[data-evolution-source]')) return;
+  event.preventDefault();
+  void convertEvolutionShards(event.target);
+});
 
 function createSide(ids, levels, pet, heroHp, heroLevel = null) {
   const health = heroHp + (pet === 'hare' ? 10 : 0);
@@ -1744,6 +1846,19 @@ document.addEventListener('click', event => {
     case 'hand-details': if (battle?.left.hand[number]) details(battle.left.hand[number]); break;
     case 'deploy': void playRound(number); break;
     case 'details': details(id); break;
+    case 'evolution': showEvolution(id); break;
+    case 'evolution-info':
+      if (evolutionOrigin) {
+        const { id, deployed, fromReward, mirrored, offer } = evolutionOrigin;
+        details(id, deployed, fromReward, mirrored, offer);
+      }
+      break;
+    case 'evolution-max': {
+      const form = button.form;
+      form.elements.quantity.value = form.elements.quantity.max;
+      updateEvolutionQuantity(form);
+      break;
+    }
     case 'inspect': {
       const side = button.dataset.side === 'right' ? 'right' : 'left';
       const deployed = battle?.[side].grid[number];
