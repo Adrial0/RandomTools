@@ -97,7 +97,7 @@
   .profile-lineup .portrait-card{width:min(100%,clamp(33px,12dvh,80px))}
 }
 .pass-screen{display:flex;flex-direction:column;gap:clamp(6px,1.5dvh,16px);min-height:0;flex:1;padding:clamp(7px,2vw,24px);border:1px solid #5f7d79;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 10%,#24646a 0,#173e49 42%,#12252c 78%)}
-.campaign-pass{height:100%;background:radial-gradient(ellipse at 90% 0,#655234,#253c35 55%,#1b2c25)}
+.campaign-pass{--reward-height:clamp(76px,24dvh,202px);--marker-height:clamp(25px,5.3dvh,48px);--reward-gap:clamp(4px,1.4dvh,13px);--campaign-column:clamp(106px,13vw,186px);height:100%;background:radial-gradient(ellipse at 45% 36%,#41584b,#203530 56%,#142522 87%)}
 .pass-screen h1,.pass-screen h2{margin:0;color:#ffe0a2}
 .pass-screen .quest-meter{min-height:clamp(14px,2.5dvh,24px)}
 .pass-screen progress{accent-color:#efc474}
@@ -107,7 +107,35 @@
 .pass-screen .trophy-column button:disabled{opacity:.8}
 .pass-screen .trophy-column button:not(:disabled){border-color:#f4ce7e;box-shadow:inset 0 0 14px #ffcf5750}
 .pass-screen .trophy-column button:not(:disabled):hover{background:radial-gradient(ellipse at 50% 35%,#5b7357,#243b35 72%)}
-.campaign-pass .trophy-column button:first-child{background:radial-gradient(ellipse at 50% 35%,#735c36,#382c20 75%);border-color:#ad8959}
+.campaign-pass-heading{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:5px;text-align:center}
+.campaign-pass-heading button{justify-self:start;padding:4px 9px;color:#f3dba3;font-size:clamp(10px,1.4vw,14px)}
+.campaign-pass-heading h1{padding:4px clamp(6px,3vw,35px);border-block:1px solid #9e9464;background:linear-gradient(90deg,transparent,#254b3e 10% 90%,transparent);font-size:clamp(15px,3.8dvh,36px)}
+.campaign-pass-heading p{margin:2px 0;color:#e9d8ac;font-weight:700;font-size:clamp(10px,1.7dvh,15px)}
+.campaign-pass .trophy-board{align-items:start;align-content:center;gap:0;grid-template-columns:clamp(52px,12vw,160px) minmax(0,1fr)}
+.campaign-pass .trophy-strip{display:block;overflow-x:auto;overflow-y:hidden;padding:0;scrollbar-color:#7a6c46 #182923}
+.campaign-track{position:relative;isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:var(--campaign-column);width:max-content}
+.campaign-pass .trophy-column,.campaign-pass .trophy-lane-labels{grid-template-rows:var(--reward-height) var(--marker-height) var(--reward-height);gap:var(--reward-gap)}
+.campaign-pass .trophy-column{padding-inline:clamp(4px,1vw,10px)}
+.campaign-progress-rail{position:absolute;z-index:-1;inset-inline:0;top:calc(var(--reward-height) + var(--reward-gap) + var(--marker-height) / 2);height:clamp(8px,2.6dvh,20px);transform:translateY(-50%);overflow:hidden;border-block:2px solid #121c15;background:#101c18;box-shadow:0 2px 5px #080d0780}
+.campaign-progress-rail i{display:block;height:100%;background:linear-gradient(#fff0a7,#e5a941 58%,#f0c373);box-shadow:0 0 8px #e6ae57}
+.campaign-pass .trophy-step{align-self:center;display:grid;place-items:center;box-sizing:border-box;width:var(--marker-height);aspect-ratio:1;padding:0;border:2px solid #576753;border-radius:50%;background:#14251e;color:#e6dcba;font-size:clamp(10px,2.4dvh,20px);font-weight:850;text-shadow:0 1px #000}
+.campaign-pass .trophy-step.reached{border-color:#ecc26e;color:#ffe3a4;box-shadow:0 0 7px #d49a5366}
+.campaign-pass .trophy-lane-labels b{display:grid;place-content:center;gap:3px;border:0;border-block-start:2px solid #c69b5d;border-radius:5px 5px 0 0;clip-path:polygon(0 0,100% 0,100% 88%,50% 100%,0 88%);background:linear-gradient(150deg,#765629,#3e2d19);font:800 clamp(10px,1.65vw,19px) Cinzel,Georgia,serif}
+.campaign-pass .trophy-lane-labels b:last-child{border-color:#87ac98;background:linear-gradient(150deg,#375c51,#1b3533)}
+.campaign-pass .trophy-lane-labels i{display:block;color:#ffe1a4;font:normal clamp(18px,7dvh,58px)/1 Georgia,serif;text-shadow:0 2px 6px #1e1b10}
+.campaign-pass .trophy-lane-labels small{font:600 clamp(8px,1.2vw,12px) system-ui,sans-serif;color:#e5cc9a}
+.campaign-pass .trophy-column .trophy-reward{--reward-glow:#91a991;--reward-shade:#21362c;align-content:center;gap:3px;border:2px solid var(--reward-glow);border-radius:8px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--reward-glow) 52%,var(--reward-shade)),var(--reward-shade) 75%);color:#fff2ce;opacity:1}
+.campaign-pass .trophy-reward.reward-gold{--reward-glow:#d2a55b;--reward-shade:#49331e}
+.campaign-pass .trophy-reward.reward-gems{--reward-glow:#70bd77;--reward-shade:#1d3c28}
+.campaign-pass .trophy-reward.reward-uncommon{--reward-glow:#9db070;--reward-shade:#303b27}
+.campaign-pass .trophy-reward.reward-rare{--reward-glow:#699fbc;--reward-shade:#253945}
+.campaign-pass .trophy-reward.reward-epic{--reward-glow:#aa83c1;--reward-shade:#392a49}
+.campaign-pass .trophy-reward.reward-legendary{--reward-glow:#e6b865;--reward-shade:#533b20}
+.campaign-pass .trophy-column .trophy-reward.claimable{border-color:#ffdb7c;box-shadow:inset 0 0 16px #fff1a953,0 0 10px #eac06b6b}
+.campaign-pass .trophy-column .trophy-reward.claimable:hover{filter:brightness(1.14)}
+.campaign-pass .trophy-reward.claimed img{opacity:.55}
+.campaign-pass .trophy-reward.claimed small{color:#c5eaaa}
+.campaign-pass .trophy-reward.locked small{color:#e2d3af}
 .season-pass .season-strip{margin-block:auto;align-content:center}
 .season-pass .trophy-column{grid-template-rows:auto clamp(78px,27dvh,225px) auto;gap:8px}
 .pass-screen .trophy-column>small{text-align:center;color:#d1e0dc}

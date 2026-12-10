@@ -219,8 +219,9 @@ function questMeter(value, max, label) {
   return '<div class="quest-meter"><progress aria-label="' + label + '" value="' + Math.min(value, max) +
     '" max="' + max + '"></progress><span>' + Math.min(value, max) + ' / ' + max + '</span></div>';
 }
-function questButton(action, id, key, label, disabled = false) {
-  return '<button data-act="' + action + '" data-id="' + id + '"' + (key ? ' data-period-key="' + key + '"' : '') +
+function questButton(action, id, key, label, disabled = false, classes = '') {
+  return '<button data-act="' + action + '" data-id="' + id + '"' + (classes ? ' class="' + classes + '"' : '') +
+    (key ? ' data-period-key="' + key + '"' : '') +
     (disabled ? ' disabled' : '') + '>' + label + '</button>';
 }
 function questTaskScreen(tab, now) {
@@ -254,10 +255,21 @@ function trophyCard(reward, action, goal, key, ready, claimed, premium) {
   const chest = reward.chest !== undefined;
   const label = chest ? tiers[reward.chest] + ' chest' : reward.gold ? reward.gold.toLocaleString() + ' gold' : reward.gems + ' gems';
   const status = premium ? '🔒 Premium' : claimed ? '✓ Claimed' : ready ? 'Claim' : 'Locked';
+  const category = chest ? tiers[reward.chest].toLowerCase() : reward.gold ? 'gold' : 'gems';
+  const classes = ['trophy-reward', 'reward-' + category, claimed ? 'claimed' : ready ? 'claimable' : 'locked'].join(' ');
   return questButton(action, goal, key,
     (chest ? '<img class="trophy-chest ' + tiers[reward.chest] + '" src="victory-chest.webp" alt="" draggable="false">' :
       currencyIcon(reward.gold ? 'gold' : 'gems')) +
-    '<b>' + label + '</b><small>' + status + '</small>', premium || claimed || !ready);
+    '<b>' + label + '</b><small>' + status + '</small>', premium || claimed || !ready, classes);
+}
+function campaignTrackFill(cleared) {
+  const nextIndex = campaignTrophies.findIndex(([goal]) => goal > cleared);
+  if (nextIndex < 0) return 100;
+  const next = campaignTrophies[nextIndex][0];
+  const previous = nextIndex ? campaignTrophies[nextIndex - 1][0] : 0;
+  const from = nextIndex ? nextIndex - .5 : 0;
+  const to = nextIndex + .5;
+  return 100 * (from + (to - from) * (cleared - previous) / (next - previous)) / campaignTrophies.length;
 }
 function campaignTrophyScreen() {
   const cleared = save.campaignProgress.reduce((sum, count) => sum + count, 0);
@@ -267,10 +279,14 @@ function campaignTrophyScreen() {
     '<span class="trophy-step' + (cleared >= goal ? ' reached' : '') + '">' + goal + '</span>' +
     trophyCard(free, 'campaign-trophy', goal, '', cleared >= goal, save.gemClaims.includes('campaign-trophy:' + goal), false) +
     '</div>').join('');
-  return '<section class="pass-screen campaign-pass"><div class="row"><h1>Campaign Trophies</h1>' +
-    '<button data-act="campaign-trophies">‹ World map</button></div>' + questMeter(cleared, max, 'Campaign levels cleared') +
-    '<div class="trophy-board"><div class="trophy-lane-labels"><b>Premium<br><small>Unavailable</small></b><span>Levels</span><b>Free</b></div>' +
-    '<div class="trophy-strip" tabindex="0" aria-label="Campaign trophy track">' + columns + '</div></div></section>';
+  return '<section class="pass-screen campaign-pass"><div class="campaign-pass-heading"><button data-act="campaign-trophies">‹ World map</button>' +
+    '<div><h1>Campaign Trophies</h1><p>' + cleared + ' / ' + max + ' levels cleared</p></div></div>' +
+    '<div class="trophy-board"><div class="trophy-lane-labels"><b><i aria-hidden="true">✦</i>Premium<small>Unavailable</small></b>' +
+    '<span aria-hidden="true"></span><b><i aria-hidden="true">⬟</i>Free</b></div>' +
+    '<div class="trophy-strip" tabindex="0" role="region" aria-label="Campaign trophy track"><div class="campaign-track">' +
+    '<div class="campaign-progress-rail" role="progressbar" aria-label="Campaign levels cleared" aria-valuemin="0" aria-valuenow="' +
+    Math.min(cleared, max) + '" aria-valuemax="' + max + '"><i style="width:' + campaignTrackFill(cleared) + '%"></i></div>' +
+    columns + '</div></div></div></section>';
 }
 function seasonTrophyScreen(now) {
   const season = questSeason(now);
