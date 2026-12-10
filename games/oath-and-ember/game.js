@@ -181,7 +181,7 @@ function completeParty(ids, collection) {
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
-  gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, bestLeague: 30, lastRating: 1000, eggs: [1,0,0,0,0],
+  gold: 150, gems: 0, wins: 0, arenaWins: 0, heroLevel: 1, bestLeague: 30, lastRating: 0, ratingScale: 0, eggs: [1,0,0,0,0],
   leagueRewards: [], promoReceipts: [], chestsOpened: 0,
   gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
@@ -203,6 +203,7 @@ function readSave(fallback) {
     if (!raw) return fallback;
     const { maxStage, seals, ...stored } = JSON.parse(raw);
     const loaded = { ...structuredClone(initial), ...stored };
+    if (stored.ratingScale !== 0) loaded.lastRating = fromLegacyRating(stored.lastRating) ?? 0;
     if (stored.gems === undefined && Number.isFinite(seals)) loaded.gems = Math.max(0, seals);
     if (!Array.isArray(stored.campaignProgress)) {
       const oldWins = Math.max(0, Math.floor(Number(maxStage) || 0));
@@ -250,7 +251,10 @@ let rosterRarity = '';
 let cardDrag = null;
 let suppressCardClick = false;
 let selectedZone = null;
-const leagueForRating = rating => Math.max(1, 30 - Math.max(0, Math.floor((rating - 1000) / 100)));
+function fromLegacyRating(rating) {
+  return Number.isFinite(rating) ? Math.max(0, rating - 1000) : rating;
+}
+const leagueForRating = rating => Math.max(1, 30 - Math.max(0, Math.floor(rating / 100)));
 const availableAdventurer = id => save.collection[id]?.level > 0 || (unitLeague[id] ?? 30) >= save.bestLeague;
 function recordLeagueRating(rating) {
   if (!Number.isFinite(rating)) return;
@@ -1627,6 +1631,17 @@ async function arenaRpc(name, parameters) {
     throw new Error('The Arena database needs the latest Oath & Ember migration to accept this roster.');
   }
   if (error) throw error;
+  if (data && data.rating_scale !== 0) {
+    if (name === 'oath_find_match' || name === 'oath_finish_match') {
+      if (Number.isFinite(data.change)) data.change = fromLegacyRating(data.rating) - fromLegacyRating(data.rating - data.change);
+      data.rating = fromLegacyRating(data.rating);
+      data.opponent_rating = fromLegacyRating(data.opponent_rating);
+    } else if (name === 'oath_social') {
+      const players = [data.me, ...(data.friends ?? []), ...(data.suggestions ?? []), ...(data.requests ?? []),
+        ...(data.guild?.members ?? [])];
+      for (const player of players) if (player) player.rating = fromLegacyRating(player.rating);
+    }
+  }
   return data;
 }
 async function findMatch() {
