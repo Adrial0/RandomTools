@@ -1,0 +1,85 @@
+body{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header{min-height:0;padding:.45rem 3vw;gap:.25rem .8rem}
+header .logo{background:none;border:0;padding:0}
+nav button{padding:.4rem .55rem}
+main{height:100%;min-height:0;width:100%;padding:clamp(5px,1.4vh,16px) clamp(7px,2vw,24px);overflow:hidden}
+h1{font-size:clamp(21px,3.5vh,35px)}
+.heading{margin-bottom:6px}
+.heading p{margin:0}
+.panel{padding:clamp(7px,1.5vh,16px)}
+.screen,.battle-screen{height:100%;min-height:0;display:flex;flex-direction:column}
+.battle-screen .heading{flex:none}
+.battlefield{min-height:0;flex:1;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-block:clamp(3px,1.4vh,13px)}
+.round{margin:0 0 4px}
+.field{min-height:0}
+.board{height:100%;grid-template-rows:repeat(4,minmax(0,1fr));max-width:min(740px,100%);min-height:0}
+.tile{min-height:0;aspect-ratio:auto}
+.hero img{max-height:min(17vh,120px)}
+.battletext{min-height:18px;margin:3px 0 0}
+.dock{display:block;flex:none;margin-top:6px}
+.dock .panel{padding:5px 9px}
+.dock .row{min-height:24px}
+.dock button{padding:.28rem .55rem}
+.hand{margin-top:4px}
+.card{min-height:0;padding:4px}
+.hand .card img{height:clamp(28px,8.3vh,76px)}
+.hand .card strong{padding:2px 0}
+.hand .card-actions{margin-top:2px}
+.card-actions button{min-height:25px}
+.card small{line-height:1.2}
+.result h2,.result p{margin:2px 0}
+.roster .cards{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));min-height:0;flex:1;gap:7px}
+.roster .card{justify-content:center}
+.roster .card-face{flex:0}
+.roster .card img{height:clamp(22px,12vh,105px)}
+.campaign-map{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;align-content:start}
+.campaign-stop{display:grid;place-content:end start;text-align:left;min-height:clamp(65px,22vh,190px);background:linear-gradient(transparent,#121d15e8),var(--stage-art) center/cover}
+.campaign-stop:hover:not(:disabled){background:linear-gradient(#fff2,#121d15e8),var(--stage-art) center/cover}
+.campaign-stop strong{font-family:Cinzel,Georgia,serif}
+.town,.tavern{height:100%;border-radius:13px;border:1px solid var(--line);overflow:hidden;position:relative}
+.town{display:grid;grid-template-rows:auto minmax(0,1fr);padding:clamp(7px,2vw,25px);background:linear-gradient(#111b14c9,#16281920 42%,#0f181397),url('emberwatch.png') center/cover}
+.town-title{text-align:center;text-shadow:0 2px 6px #000}
+.town-title p{color:var(--text);margin:0}
+.town-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(4px,1.4vw,14px);width:min(760px,100%);margin:auto;min-height:0;height:100%;align-items:center}
+.town-stop{min-width:0;text-align:center;background:#18271ee8;border-color:#b2b186;border-radius:9px;padding:clamp(4px,1.1vh,12px);display:grid;gap:3px;box-shadow:0 6px 18px #0007}
+.town-stop::before{content:'✦';font-size:clamp(14px,3.8vh,34px);color:var(--gold);line-height:1}
+.town-stop strong{font-family:Cinzel,Georgia,serif;color:var(--gold)}
+.town-stop small{line-height:1.15}
+.stop-0{grid-area:2/1/3/3}.stop-0::before{content:'♨'}
+.stop-1{grid-area:1/3/2/5}.stop-1::before{content:'♜'}
+.stop-2{grid-area:3/2/4/4}.stop-2::before{content:'◈'}
+.stop-3{grid-area:2/5/3/7}.stop-3::before{content:'⚔'}
+.stop-4{grid-area:3/4/4/6}.stop-4::before{content:'⚑'}
+.tavern{display:flex;align-items:flex-end;padding:clamp(8px,2vw,22px);background:linear-gradient(transparent,#101814b8),url('../guildmaster/images/backgrounds/guildhall.png') center/cover}
+.tavern .panel{background:#17231bef;width:min(100%,505px)}
+[data-screen="hatchery"] .subgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+[data-screen="hatchery"] .list{gap:4px;margin-top:5px}
+[data-screen="hatchery"] button{padding:.35rem .45rem}
+[data-screen="hatchery"] select{min-width:0;width:100%;font:inherit;color:var(--text);background:#101a14;border:1px solid var(--line);border-radius:5px;padding:4px}
+[data-screen="hatchery"] .list .panel{padding:4px 5px;gap:2px}
+[data-screen="hatchery"] .list .panel img{width:24px;height:24px;vertical-align:middle}
+[data-screen="hatchery"] .list .panel p{margin:0;font-size:11px}
+dialog{max-height:100dvh;overflow:hidden}
+@media(max-width:620px){
+  header{gap:3px;padding:.3rem .45rem}
+  nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+  nav button{font-size:clamp(9px,2.5vw,13px);padding:.35rem .1rem}
+  .hand .card strong,.hand .card small{font-size:9px}
+  .town-stop strong{font-size:11px}.town-stop small{font-size:9px}
+}
+@media(max-height:520px){
+  header{padding-block:3px}
+  .battle-screen .heading .eyebrow{margin:0;font-size:9px}
+  .battle-screen .heading h1{font-size:17px;margin:0}
+  .battle-screen .heading button{padding:.24rem .4rem}
+  .battletext,.round{font-size:10px}
+  .hand .card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .hand .card img{height:clamp(15px,5vh,26px)}
+  .hand .card-actions{margin:0}
+  .hand .card strong,.hand .card small{font-size:9px}
+  .roster .card img{height:min(10vh,48px)}
+  [data-screen="hatchery"] .list .panel p{line-height:1}
+  dialog{padding:9px}
+  dialog p{line-height:1.25;margin:3px 0}
+  dialog .detail-art{width:70px;height:70px}
+}

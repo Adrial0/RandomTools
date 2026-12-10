@@ -15,6 +15,14 @@ const units = {
   healer: ['Dawn Templar', 4, 'melee', 14, 4, 'subclasses/templar', 'heal', 'Daybreak'],
   hunt: ['Fox Warden', 1, 'ranged', 8, 3, 'subclasses/beastmaster', 'buff', 'Hunting Call'],
   blade: ['Hollow Duelist', 2, 'melee', 8, 6, 'subclasses/duelist', 'kill', 'Riposte Stance'],
+  viper: ['Viperblade', 2, 'melee', 7, 7, 'subclasses/venomblade', 'deploy', 'Venom Cut'],
+  pyre: ['Pyre Caller', 3, 'ranged', 7, 6, 'subclasses/pyromancer', 'pierce', 'Cinder Bolt'],
+  storm: ['Storm Herald', 4, 'ranged', 10, 5, 'subclasses/stormcaller', 'buff', 'Thunder Chant'],
+  sentinel: ['Oak Sentinel', 1, 'melee', 13, 2, 'subclasses/warden', 'thorns', 'Bark Spines'],
+  saint: ['Lantern Saint', 3, 'ranged', 9, 3, 'subclasses/life-priest', 'death', 'Vigil'],
+  sniper: ['Greywatch Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot'],
+  raider: ['Red Banner Raider', 1, 'melee', 8, 5, 'subclasses/berserker', 'kill', 'Frenzy'],
+  beacon: ['Sunward Beacon', 2, 'melee', 11, 3, 'subclasses/beacon', 'heal', 'Warm Light'],
 };
 const pets = {
   fox: ['Briar Fox', 'briar-fox', 'Your melee recruits deploy with +1 Attack.'],
@@ -44,7 +52,10 @@ const initial = {
 let save = structuredClone(initial);
 try {
   const stored = localStorage.getItem(saveKey);
-  if (stored) save = JSON.parse(stored);
+  if (stored) {
+    save = JSON.parse(stored);
+    save.collection = { ...initial.collection, ...save.collection };
+  }
 } catch {}
 function persist() {
   try { localStorage.setItem(saveKey, JSON.stringify(save)); }
@@ -55,13 +66,17 @@ const app = document.querySelector('#app');
 const nav = document.querySelector('#nav');
 const dialog = document.querySelector('#dialog');
 const notice = document.querySelector('#notice');
-let page = 'Campaign';
+let page = 'Town';
 let battle = null;
 let arenaOpponent = null;
 let arenaClient;
 let arenaPending = false;
 let arenaRating = null;
 let toastTimeout;
+let rosterPage = 0;
+let rosterFilter = 'all';
+let selectedPet = null;
+let chapterPage = Math.floor(save.maxStage / chapters.length);
 const pick = array => array[Math.floor(Math.random() * array.length)];
 function shuffle(ids) {
   const deck = ids.slice();
@@ -101,6 +116,33 @@ function say(message) {
 function openDialog(content) {
   dialog.innerHTML = content + '<form method="dialog"><button class="wide">Close</button></form>';
   if (!dialog.open) dialog.showModal();
+}
+const destinations = [
+  ['Tavern', 'Recruit adventurers'],
+  ['Guild Hall', 'Manage your party'],
+  ['Hatchery', 'Raise companions'],
+  ['Arena', 'Find a rival'],
+  ['Campaign', 'Set out on an expedition'],
+];
+function townScreen() {
+  return '<section class="town"><div class="town-title"><h1>Emberwatch</h1><p>Where adventurers come to find work.</p></div>' +
+    '<div class="town-map">' + destinations.map(([title, description], index) => '<button class="town-stop stop-' + index +
+    '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong><small>' + description +
+    '</small></button>').join('') + '</div></section>';
+}
+function campaignScreen() {
+  const count = chapters.length;
+  const latest = Math.floor(save.maxStage / count);
+  return '<section class="screen"><div class="heading"><h1>Campaign</h1><div class="row"><button data-act="chapter" data-id="-1"' +
+    (!chapterPage ? ' disabled' : '') + '>←</button><strong>Act ' + (chapterPage + 1) +
+    '</strong><button data-act="chapter" data-id="1"' + (chapterPage >= latest ? ' disabled' : '') +
+    '>→</button></div></div><div class="campaign-map">' + chapters.map(([title, background], index) => {
+      const stage = chapterPage * count + index;
+      return '<button class="campaign-stop" style="--stage-art:url(' + art + 'backgrounds/' + background +
+        '.png)" data-act="stage" data-id="' + stage + '"' + (stage > save.maxStage ? ' disabled' : '') +
+        '><strong>' + title + '</strong><small>' + (stage < save.maxStage ? 'Cleared' : stage === save.maxStage ? 'Ready' : 'Locked') +
+        '</small></button>';
+    }).join('') + '</div></section>';
 }
 function card(id, level, { selected = false, locked = false, extra = '' } = {}) {
   const unit = units[id];
@@ -154,7 +196,7 @@ function refill(side, slot) {
   side.hand[slot] = side.deck.shift();
 }
 function start(stage, opponent = null) {
-  if (battle?.busy) return;
+  if (battle && !battle.result) return;
   const chapter = chapters[stage % chapters.length];
   const act = Math.floor(stage / chapters.length);
   const cpuIds = opponent?.ids ?? chapter[4];
@@ -183,7 +225,7 @@ function endCheck() {
     save.wins++;
     if (battle.mode === 'Campaign') {
       save.maxStage = Math.max(save.maxStage, battle.stage + 1);
-      save.chests.push({ stage: battle.stage, arena: false });
+      battle.reward = grantChest({ stage: battle.stage, arena: false });
     }
     persist();
   }
@@ -316,6 +358,7 @@ async function playRound(index = null) {
   if (battle.result && battle.match) await finishArena(battle);
   battle.busy = false;
   render();
+  if (battle.reward) showChest(battle.reward);
 }
 
 function hero(side, left, title, portrait) {
@@ -366,49 +409,47 @@ function battleScreen() {
     extra: '<div class="card-actions"><button data-act="select" data-id="' + slot + '"' +
     (b.busy || b.result ? ' disabled' : '') + '>' + (b.selected === slot ? 'Selected' : 'Deploy') + '</button></div>',
   })).join('');
-  const stageList = chapters.map(([title], index) => {
-    const stage = Math.floor(b.stage / chapters.length) * chapters.length + index;
-    return '<button data-act="stage" data-id="' + stage + '" class="' + (stage === b.stage ? 'stage-active' : '') + '"' +
-      (stage > save.maxStage || b.busy ? ' disabled' : '') + '>' + (index + 1) + '. ' + title + '</button>';
-  }).join('');
-  return '<div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
+  return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
     (Math.floor(b.stage / chapters.length) + 1) + ' · Stage ' + (b.stage % chapters.length + 1)) +
     '</div><h1>' + (arena ? 'Challenge Battle' : b.chapter[0]) + '</h1></div><button data-act="' +
-    (arena ? 'leave-arena' : 'retry') + '"' + (b.busy ? ' disabled' : '') + '>' +
-    (arena ? 'Back to Arena' : 'Restart') + '</button></div>' + battlefield() +
+    (b.result ? 'leave-battle' : 'resign') + '"' + (b.busy ? ' disabled' : '') + '>' +
+    (b.result ? (arena ? 'Back to Arena' : 'Campaign map') : 'Resign') + '</button></div>' + battlefield() +
     '<div class="dock"><section class="panel"><div class="row"><strong>Deployment hand</strong>' +
-    (!b.result && !b.busy ? '<button data-act="pass">Pass round</button>' : '') + '</div>' +
+    (!b.result ? '<button data-act="pass"' + (b.busy ? ' disabled' : '') + '>Pass round</button>' : '') + '</div>' +
     (b.result && !b.busy ? '<div class="result"><h2>' + ({victory:'Victory', defeat:'Defeat', draw:'Draw'})[b.result] +
-      '</h2><p>' + (b.result === 'victory' ? (b.arenaReward === false ? 'The battle ended before the server confirmed your reward.' :
-        'A victory chest has been added to your vault.') : 'Change your party or try another battle.') +
-      '</p><div class="compact">' + (b.result === 'victory' ? '<button class="primary" data-act="vault">Open vault</button> ' : '') +
+      '</h2><p>' + (b.result === 'victory' ? (b.reward ? 'Your chest rewards have been collected.' :
+        'Arena rewards could not be confirmed.') : 'Change your party or try another battle.') +
+      '</p><div class="compact">' + (b.reward ? '<button data-act="reward">View rewards</button> ' : '') +
       (b.result === 'victory' && !arena ? '<button data-act="stage" data-id="' + (b.stage + 1) + '">Next stage</button>' :
-      arena ? '<button data-act="leave-arena">Find another opponent</button>' : '<button data-act="retry">Rematch</button>') +
+      arena ? '<button data-act="leave-battle">Find another opponent</button>' : '<button data-act="retry">Rematch</button>') +
       (b.arenaReport ? '<p>' + b.arenaReport + '</p>' : '') + '</div></div>' : '<div class="hand">' + hand + '</div>') +
-    '</section><aside class="panel">' + (arena ? '<h2>Arena</h2><p>Opponent rating ' + arenaOpponent.rating +
-      '. Their defense is controlled by the game.</p>' :
-    '<h2>Campaign trail</h2><div class="list">' + stageList + '</div>') + '</aside></div>';
+    '</section></div></section>';
 }
 function collectionScreen() {
-  return '<div class="heading"><div><h1>Adventurers</h1><p>' + save.team.length +
-    ' / 8 in your party. Party changes apply to your next fight.</p></div></div><div class="cards">' +
-    Object.keys(units).map(id => {
+  const ids = rosterFilter === 'party' ? save.team : Object.keys(units);
+  const pages = Math.ceil(ids.length / 6);
+  rosterPage = Math.min(rosterPage, pages - 1);
+  return '<section class="screen roster"><div class="heading"><div><h1>Guild Hall</h1><p>' + save.team.length +
+    ' / 8 adventurers in your party</p></div><div class="row"><button data-act="roster-filter">' +
+    (rosterFilter === 'party' ? 'Show everyone' : 'Show party') + '</button><button data-act="roster-page" data-id="-1" aria-label="Previous page"' +
+    (!rosterPage ? ' disabled' : '') + '>←</button><strong>' + (rosterPage + 1) + '/' + pages +
+    '</strong><button data-act="roster-page" data-id="1" aria-label="Next page"' +
+    (rosterPage + 1 >= pages ? ' disabled' : '') + '>→</button></div></div><div class="cards">' +
+    ids.slice(rosterPage * 6, rosterPage * 6 + 6).map(id => {
       const entry = save.collection[id];
       const inParty = save.team.includes(id);
       return card(id, entry.level, { locked: !entry.level, extra: '<small>' + (entry.level ? 'Lv. ' + entry.level : 'Locked') +
         ' · ' + entry.shards + (entry.level >= maxLevel ? '' : '/' + shardCost(entry.level)) +
         ' shards</small>' + (entry.level ? '<div class="card-actions"><button data-act="party" data-id="' + id + '">' +
-        (inParty ? 'Remove' : 'Add') + '</button></div>' : '') });
-    }).join('') + '</div>';
+        (inParty ? 'In party · Remove' : 'Add to party') + '</button></div>' : '') });
+    }).join('') + '</div></section>';
 }
 function drawUnit() {
   const roll = Math.random() * 100;
   const tier = roll < 48 ? 0 : roll < 75 ? 1 : roll < 91 ? 2 : roll < 98 ? 3 : 4;
   return pick(Object.keys(units).filter(id => units[id][1] === tier));
 }
-function collectChest() {
-  const chest = save.chests.shift();
-  if (!chest) return;
+function grantChest(chest) {
   const gold = 24 + chest.stage * 5 + (chest.arena ? 10 : 0);
   const rewards = {};
   for (let count = 0; count < 3; count++) {
@@ -421,32 +462,39 @@ function collectChest() {
   const egg = roll < .15 ? 0 : roll < .24 ? 1 : roll < .29 ? 2 : roll < .32 ? 3 : roll < .33 ? 4 : null;
   if (egg !== null) save.eggs[egg]++;
   save.gold += gold;
-  save.seals += chest.arena ? 2 : 1;
-  persist();
-  render();
-  openDialog('<h2>Victory chest</h2><p>+' + gold + ' gold · +' + (chest.arena ? 2 : 1) +
+  const seals = chest.arena ? 2 : 1;
+  save.seals += seals;
+  return { gold, seals, rewards, egg };
+}
+function showChest({ gold, seals, rewards, egg }) {
+  openDialog('<h2>Victory chest opened</h2><p>+' + gold + ' gold · +' + seals +
     ' recruitment seals</p>' + Object.entries(rewards).map(([id, amount]) => '<p>+' + amount + ' ' + name(id) +
     ' shards</p>').join('') + (egg !== null ? '<p>+' + tiers[egg] + ' egg</p>' : ''));
 }
-function recruit() {
-  if (save.seals < 3) return;
-  save.seals -= 3;
+function recruit(payment) {
+  if (payment === 'gold') {
+    if (save.gold < 90) return;
+    save.gold -= 90;
+  } else {
+    if (save.seals < 3) return;
+    save.seals -= 3;
+  }
   const id = drawUnit();
   const entry = save.collection[id];
-  const reward = entry.level ? '+8 ' + name(id) + ' shards' : name(id) + ' joins your roster';
+  const reward = entry.level ? '+8 ' + name(id) + ' shards' : name(id) + ' joins your guild';
   if (entry.level) entry.shards += 8;
   else entry.level = 1;
   persist();
   render();
   openDialog('<h2>' + reward + '</h2>' + card(id, entry.level));
 }
-function vaultScreen() {
-  return '<h1>Vault</h1><div class="subgrid"><section class="panel"><h2>Victory chests</h2><p>' +
-    save.chests.length + ' ready to open. Chests contain gold, adventurer shards, a recruitment seal, and a chance at an egg.</p>' +
-    '<button class="primary" data-act="chest"' + (save.chests.length ? '' : ' disabled') +
-    '>Open chest</button></section><section class="panel"><h2>Recruitment</h2><p>Spend 3 seals to recruit an adventurer. Duplicate recruits give 8 shards.</p>' +
-    '<p class="hint">Common 48% · Uncommon 27% · Rare 16% · Epic 7% · Legendary 2%</p><button class="primary" data-act="recruit"' +
-    (save.seals < 3 ? ' disabled' : '') + '>Recruit · 3 seals</button></section></div>';
+function tavernScreen() {
+  return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
+    '<p>An adventurer answers your notice. If they already belong to your guild, you receive 8 of their shards.</p>' +
+    '<p class="hint">Common 48% · Uncommon 27% · Rare 16% · Epic 7% · Legendary 2%</p><div class="row">' +
+    '<button class="primary" data-act="recruit" data-id="seals"' + (save.seals < 3 ? ' disabled' : '') +
+    '>Post notice · 3 seals</button><button data-act="recruit" data-id="gold"' + (save.gold < 90 ? ' disabled' : '') +
+    '>Post notice · 90 gold</button></div></div></section>';
 }
 function hatchTime(seconds) {
   return seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
@@ -458,14 +506,18 @@ function hatchStatus() {
     '<button class="primary" data-act="hatch"' + (time ? ' disabled' : '') + '>Hatch egg</button>';
 }
 function hatchScreen() {
+  if (!save.pets.includes(selectedPet)) selectedPet = save.activePet ?? save.pets[0];
+  const companion = pets[selectedPet];
   return '<h1>Hatchery</h1><div class="subgrid"><section class="panel"><h2>Incubator</h2><div id="hatch-status">' +
     hatchStatus() + '</div><div class="list">' + save.eggs.map((count, tier) => '<button data-act="incubate" data-id="' + tier + '"' +
     (!count || save.hatch ? ' disabled' : '') + '>' + tiers[tier] + ' egg ×' + count + ' · ' + hatchTime(eggTimes[tier]) +
     '</button>').join('') + '</div></section><section class="panel"><h2>Companions</h2><p>One companion can support your party in each battle.</p>' +
-    (save.pets.length ? '<div class="list">' + save.pets.map(id => '<div class="panel row"><div>' +
-    img('enemies/' + pets[id][1]).replace('<img ', '<img width="48" height="48" ') +
-    '<strong>' + pets[id][0] + '</strong><p>' + pets[id][2] + '</p></div><button data-act="equip" data-id="' + id +
-    '">' + (save.activePet === id ? 'Unequip' : 'Equip') + '</button></div>').join('') + '</div>' :
+    (companion ? '<div class="list"><select id="pet-picker" aria-label="Companion">' + save.pets.map(id =>
+    '<option value="' + id + '"' + (id === selectedPet ? ' selected' : '') + '>' + pets[id][0] +
+    (save.activePet === id ? ' · Active' : '') + '</option>').join('') + '</select><div class="panel row"><div>' +
+    img('enemies/' + companion[1]).replace('<img ', '<img width="48" height="48" ') +
+    '<strong>' + companion[0] + '</strong><p>' + companion[2] + '</p></div><button data-act="equip" data-id="' + selectedPet +
+    '">' + (save.activePet === selectedPet ? 'Unequip' : 'Equip') + '</button></div></div>' :
     '<p>Hatch your first egg to meet a companion.</p>') + '</section></div>';
 }
 function arenaScreen() {
@@ -529,7 +581,7 @@ async function finishArena(completed) {
     if (completed.result === 'victory') {
       completed.arenaReward = true;
       save.arenaWins++;
-      save.chests.push({ stage: 0, arena: true });
+      completed.reward = grantChest({ stage: 0, arena: true });
       persist();
     }
   } catch (error) {
@@ -538,21 +590,38 @@ async function finishArena(completed) {
   }
 }
 function render() {
-  nav.innerHTML = ['Campaign', 'Adventurers', 'Vault', 'Hatchery', 'Arena'].map(label => '<button data-act="page" data-id="' +
-    label + '" class="' + (label === page ? 'active' : '') + '"' + (battle?.busy ? ' disabled' : '') + '>' + label +
-    (label === 'Vault' && save.chests.length ? ' (' + save.chests.length + ')' : '') + '</button>').join('');
+  const locked = Boolean(battle && (battle.busy || !battle.result));
+  nav.innerHTML = ['Town', ...destinations.map(([title]) => title)].map(label => '<button data-act="page" data-id="' +
+    label + '" class="' + (label === page ? 'active' : '') + '"' + (locked ? ' disabled' : '') + '>' + label + '</button>').join('');
+  document.querySelector('.logo').disabled = locked;
   document.querySelector('#wallet').textContent = save.gold + ' gold · ' + save.seals + ' seals';
-  if (page === 'Campaign' || page === 'Arena' && battle?.mode === 'Arena') app.innerHTML = battleScreen();
-  else if (page === 'Adventurers') app.innerHTML = collectionScreen();
-  else if (page === 'Vault') app.innerHTML = vaultScreen();
+  app.dataset.screen = battle ? 'battle' : page.toLowerCase();
+  if (battle) app.innerHTML = battleScreen();
+  else if (page === 'Town') app.innerHTML = townScreen();
+  else if (page === 'Campaign') app.innerHTML = campaignScreen();
+  else if (page === 'Guild Hall') app.innerHTML = collectionScreen();
+  else if (page === 'Tavern') app.innerHTML = tavernScreen();
   else if (page === 'Hatchery') app.innerHTML = hatchScreen();
   else app.innerHTML = arenaScreen();
 }
 function navigate(to) {
-  if (battle?.busy) return;
+  if (battle && (battle.busy || !battle.result)) return;
+  if (battle?.mode === 'Campaign') chapterPage = Math.floor(save.maxStage / chapters.length);
+  battle = null;
   page = to;
-  if (to === 'Campaign' && battle?.mode !== 'Campaign') start(save.maxStage);
-  else render();
+  render();
+}
+async function resignBattle() {
+  if (!battle || battle.busy || battle.result) return;
+  dialog.close();
+  battle.result = 'defeat';
+  if (battle.match) {
+    battle.busy = true;
+    render();
+    await finishArena(battle);
+    battle.busy = false;
+  }
+  navigate(battle.mode);
 }
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-act]');
@@ -561,9 +630,11 @@ document.addEventListener('click', event => {
   const number = Number(id);
   switch (act) {
     case 'page': navigate(id); break;
-    case 'vault': navigate('Vault'); break;
-    case 'retry': start(battle.stage, battle.mode === 'Arena' ? arenaOpponent : null); break;
+    case 'retry': if (battle?.result) start(battle.stage); break;
     case 'stage': if (number <= save.maxStage) start(number); break;
+    case 'chapter': chapterPage += number; render(); break;
+    case 'roster-page': rosterPage += number; render(); break;
+    case 'roster-filter': rosterFilter = rosterFilter === 'all' ? 'party' : 'all'; rosterPage = 0; render(); break;
     case 'select': battle.selected = battle.selected === number ? null : number; render(); break;
     case 'deploy': void playRound(number); break;
     case 'pass': void playRound(); break;
@@ -573,10 +644,14 @@ document.addEventListener('click', event => {
       if (deployed) details(deployed.id, deployed);
       break;
     }
-    case 'chest': collectChest(); break;
-    case 'recruit': recruit(); break;
+    case 'reward': if (battle?.reward) showChest(battle.reward); break;
+    case 'recruit': recruit(id); break;
     case 'fight': void findMatch(); break;
-    case 'leave-arena': battle = null; render(); break;
+    case 'leave-battle': navigate(battle.mode); break;
+    case 'resign':
+      openDialog('<h2>Resign battle?</h2><p>Your party withdraws and earns no rewards.</p><p><button data-act="confirm-resign">Resign battle</button></p>');
+      break;
+    case 'confirm-resign': void resignBattle(); break;
     case 'party':
       if (save.team.includes(id)) {
         if (save.team.length === 1) return say('Keep at least one adventurer in the party.');
@@ -617,6 +692,7 @@ document.addEventListener('click', event => {
         save.pets.push(id);
         save.activePet ??= id;
       }
+      selectedPet = id;
       save.hatch = null;
       persist();
       render();
@@ -631,6 +707,12 @@ document.addEventListener('click', event => {
       break;
   }
 });
+document.addEventListener('change', event => {
+  if (event.target.id !== 'pet-picker' || !save.pets.includes(event.target.value)) return;
+  selectedPet = event.target.value;
+  render();
+  document.querySelector('#pet-picker').focus();
+});
 setInterval(() => {
   const status = document.querySelector('#hatch-status');
   if (status && save.hatch) {
@@ -638,4 +720,9 @@ setInterval(() => {
     if (status.innerHTML !== update) status.innerHTML = update;
   }
 }, 500);
-start(save.maxStage);
+if (save.chests?.length) {
+  for (const chest of save.chests) grantChest(chest);
+  save.chests = [];
+  persist();
+}
+render();

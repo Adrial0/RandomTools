@@ -46,7 +46,10 @@ begin
     raise exception 'Invalid party.';
   end if;
   for unit_id in select jsonb_array_elements_text(roster->'ids') loop
-    if unit_id is null or unit_id not in ('guard','bow','rogue','priest','mage','thorn','elder','chief','frost','healer','hunt','blade')
+    if unit_id is null or unit_id not in (
+      'guard','bow','rogue','priest','mage','thorn','elder','chief','frost','healer','hunt','blade',
+      'viper','pyre','storm','sentinel','saint','sniper','raider','beacon'
+    )
        or unit_id = any(seen) then raise exception 'Invalid adventurer.'; end if;
     unit_level := roster->'levels'->unit_id;
     if jsonb_typeof(unit_level) is distinct from 'number' or unit_level::text !~ '^[1-9][0-9]?$' then
