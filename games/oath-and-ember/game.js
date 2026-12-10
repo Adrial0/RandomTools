@@ -163,11 +163,16 @@ const saveKey = 'oath-ember-v1';
 const starters = ['guard', 'bow', 'rogue', 'priest', 'hunt', 'sentinel', 'sniper', 'raider'];
 const partySize = starters.length;
 const rarityStrength = [1, 1.15, 1.35, 1.65, 2];
-const hireOdds = [75.85, 20, 3.5, .6, .05];
 const chestOdds = [80, 16.5, 3, .5];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
 const legendaryChestChance = .005;
-const hirePrice = 50;
+const legendaryShopLeague = 20;
+const summonOffers = {
+  rare: { title: 'Rare Contract', gems: 100, odds: [0, 0, 100], portraits: ['thorn', 'mage', 'blade'] },
+  mixed: { title: 'Royal Contract', gems: 200, odds: [0, 0, 88, 10, 2], portraits: ['poacher', 'frost', 'chief'] },
+  legendary: { title: 'Legendary Contract', gems: 1200, odds: [0, 0, 0, 0, 100], portraits: ['healer', 'storm', 'chief'], league: legendaryShopLeague },
+};
+const goldPacks = [{ gold: 250, gems: 35 }, { gold: 1000, gems: 120 }, { gold: 3000, gems: 300 }];
 const shardOffers = { 3: { amount: 5, gems: 400 }, 4: { amount: 5, gems: 1000 } };
 const eggDropThresholds = [.05, .07, .077, .0795, .08];
 const arenaChestMinutes = [1, 2, 3, 5, 7, 10, 14, 20, 25, 30, 35, 40, 45, 50, 55, 60];
@@ -237,6 +242,7 @@ const dialog = document.querySelector('#dialog');
 const keywordWindow = document.querySelector('#keyword-window');
 const notice = document.querySelector('#notice');
 let page = 'Town';
+let tavernTab = 'Summons';
 let battle = null;
 let arenaOpponent = null;
 let arenaClient;
@@ -1420,22 +1426,27 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest', p
     requestAnimationFrame(tick);
   }
 }
-function recruit() {
-  if (page !== 'Tavern' || save.gems < hirePrice) return;
-  save.gems -= hirePrice;
-  const id = drawUnit(hireOdds);
-  const entry = save.collection[id];
-  const duplicate = entry.level ? dropShards(id) : 0;
-  const reward = duplicate ? '+' + duplicate + ' adventurer shards' : 'New adventurer recruited';
-  if (duplicate) entry.shards += duplicate;
-  else {
-    entry.level = 1;
-    entry.isNew = true;
-  }
-  persist();
+async function purchaseTavernOffer(kind, id, button) {
+  const offer = kind === 'summon' ? (Object.hasOwn(summonOffers, id) ? summonOffers[id] : null) : goldPacks[Number(id)];
+  if (page !== 'Tavern' || !offer) return;
+  button.disabled = true;
+  const reward = await withRewardSave(() => {
+    if (page !== 'Tavern' || save.gems < offer.gems || save.bestLeague > (offer.league ?? 30)) return null;
+    const unit = kind === 'summon' ? drawUnit(offer.odds) : null;
+    if (kind === 'summon' && !unit) return null;
+    save.gems -= offer.gems;
+    const rewards = unit ? { [unit]: grantShards(unit, dropShards(unit)) } : {};
+    const gold = offer.gold ?? 0;
+    save.gold += gold;
+    persist();
+    return { title: unit ? offer.title : 'Gold purchased', rewards, gold };
+  });
+  if (page !== 'Tavern') return;
   render();
-  openDialog('<h2>' + reward + '</h2><button class="' + portraitClass(id) + ' guild-card recruit-card" data-act="details" data-id="' + id +
-    '" aria-label="' + cardLabel(id) + '">' + portraitContents(id, entry.level) + guildShardMeter(entry) + '</button>');
+  if (reward) {
+    revealedTavernShards = reward;
+    showChest(reward, true);
+  }
 }
 function tavernDay(date = new Date()) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
@@ -1443,11 +1454,11 @@ function tavernDay(date = new Date()) {
 function dailyShardOffers(day = tavernDay()) {
   const pickOffers = (tier, count) => {
     const pool = Object.keys(units).filter(id => availableAdventurer(id) && units[id][1] === tier);
-    return Array.from({ length: count }, (_, slot) => pool[(count * day + slot) % pool.length]);
+    return Array.from({ length: Math.min(count, pool.length) }, (_, slot) => pool[(count * day + slot) % pool.length]);
   };
-  return [...pickOffers(4, 1), ...pickOffers(3, 2)];
+  return [...(save.bestLeague <= legendaryShopLeague ? pickOffers(4, 1) : []), ...pickOffers(3, 2)];
 }
-function tavernScreen() {
+function tavernDailyOffers() {
   const day = tavernDay();
   const cards = dailyShardOffers(day).map(id => {
     const tier = units[id][1];
@@ -1457,13 +1468,50 @@ function tavernScreen() {
       '<strong>' + name(id) + '</strong><small>' + tiers[tier] + ' · ' + offer.amount +
       ' shards</small><b>' + currencyIcon('gems', 'Gems') + ' ' + offer.gems.toLocaleString('en-US') + '</b></button>';
   }).join('');
-  return '<section class="tavern"><div class="panel"><h1>Tavern</h1><h2>Post a hiring notice</h2>' +
-    '<p>An adventurer answers your notice. Duplicate recruits give shards based on rarity.</p>' +
-    '<p class="hint">' + tiers.map((tier, index) => tier + ' ' + hireOdds[index] + '%').join(' · ') + '</p><div class="row">' +
-    '<button class="primary" data-act="recruit"' + (save.gems < hirePrice ? ' disabled' : '') +
-    '>Post notice · ' + currencyIcon('gems') + ' ' + hirePrice + ' gems</button></div><div class="tavern-offers"><div class="row"><h2>Daily shard offers</h2>' +
+  return '<div class="tavern-offers"><div class="row"><h2>Daily shard offers</h2>' +
     '<small>Refresh at midnight</small></div><div class="tavern-shard-list" data-day="' + day + '">' +
-    cards + '</div></div></div></section>';
+    (cards || '<p>No offers available.</p>') + '</div></div>';
+}
+function tavernPrice(gems) {
+  return currencyIcon('gems', 'Gems') + ' ' + gems.toLocaleString('en-US');
+}
+function tavernOffers() {
+  return '<div class="summon-offers">' + Object.entries(summonOffers).map(([id, offer]) => {
+    const locked = save.bestLeague > (offer.league ?? 30);
+    const odds = offer.odds.map((chance, tier) => chance ? '<span class="info-rarity ' + tiers[tier] + '">' +
+      tiers[tier] + ' ' + chance + '%</span>' : '').filter(Boolean).join('<span aria-hidden="true"> · </span>');
+    return '<article class="summon-banner summon-' + id + '"><div class="summon-art" aria-hidden="true">' +
+      offer.portraits.map(unit => '<div>' + portraitArtwork(unit) + '</div>').join('') +
+      '</div><div class="summon-copy"><h2>' + offer.title + '</h2><p>' + odds + '</p>' +
+      (locked ? '<span class="summon-lock">🔒 League ' + offer.league + ' · ' + tavernPrice(offer.gems) + '</span>' :
+        '<button class="primary" data-act="summon-shards" data-id="' + id + '"' +
+        (save.gems < offer.gems ? ' disabled' : '') + '>Summon · ' + tavernPrice(offer.gems) + '</button>') + '</div></article>';
+  }).join('') + '</div>';
+}
+function tavernGoldShop() {
+  return '<div class="shop-pack-grid">' + goldPacks.map(({ gold, gems }, index) =>
+    '<article class="shop-pack"><h2>' + gold.toLocaleString('en-US') + ' gold</h2>' +
+    '<div class="shop-pack-art" aria-hidden="true">' + currencyIcon('gold') + '</div>' +
+    '<button class="primary" data-act="buy-gold" data-id="' + index + '"' + (save.gems < gems ? ' disabled' : '') +
+    '>Buy · ' + tavernPrice(gems) + '</button></article>').join('') + '</div>';
+}
+function tavernGemShop() {
+  return '<div class="gem-shop-banner"><h2>Earn gems</h2><p>Gem purchases are currently unavailable.</p></div>' +
+    '<div class="shop-pack-grid gem-sources">' + [
+      ['Quests', 'page', 'Quests'], ['Campaign Trophies', 'campaign-shop-trophies', 'Campaign'],
+      ['League rewards', 'league-quests', 'League'],
+    ].map(([label, action, id]) => '<article class="shop-pack"><h2>' + label + '</h2><div class="shop-pack-art" aria-hidden="true">' +
+      currencyIcon('gems') + '</div><button data-act="' + action + '" data-id="' + id + '">Go <span aria-hidden="true">→</span></button></article>')
+      .join('') + '</div>';
+}
+function tavernScreen() {
+  const sections = { Summons: tavernOffers, 'Daily Offers': tavernDailyOffers,
+    'Gem Shop': tavernGemShop, 'Gold Shop': tavernGoldShop };
+  const tabs = Object.keys(sections).map(tab => '<button data-act="tavern-tab" data-id="' + tab + '"' +
+    (tab === tavernTab ? ' aria-current="page"' : '') + '>' + tab + '</button>').join('');
+  return '<section class="tavern"><aside class="tavern-sidebar"><h1>Tavern</h1><nav aria-label="Tavern shops">' +
+    tabs + '</nav><button data-act="page" data-id="Town">‹ Town</button></aside><div class="tavern-content">' +
+    sections[tavernTab]() + '</div></section>';
 }
 function openShardOffer(id) {
   const tier = units[id]?.[1];
@@ -1752,6 +1800,7 @@ function navigate(to, zone = null) {
   page = to;
   campaignTrophiesOpen = false;
   selectedZone = to === 'Campaign' ? zone : null;
+  if (to === 'Tavern') tavernTab = 'Summons';
   if (to === 'Arena') save = readSave(save);
   render();
   if (['Chat', 'Friends', 'Guild Hall', 'Arena', 'Profile'].includes(to)) void refreshSocial();
@@ -1929,7 +1978,21 @@ document.addEventListener('click', event => {
     }
     case 'reward-details': details(id, null, true); break;
     case 'arena-chest': void claimArenaChest(id); break;
-    case 'recruit': recruit(); break;
+    case 'tavern-tab':
+      if (page === 'Tavern' && ['Summons', 'Daily Offers', 'Gem Shop', 'Gold Shop'].includes(id)) {
+        tavernTab = id;
+        render();
+      }
+      break;
+    case 'summon-shards': void purchaseTavernOffer('summon', id, button); break;
+    case 'buy-gold': void purchaseTavernOffer('gold', id, button); break;
+    case 'campaign-shop-trophies':
+      if (page === 'Tavern' && !battle) {
+        navigate('Campaign');
+        campaignTrophiesOpen = true;
+        render();
+      }
+      break;
     case 'shard-offer': openShardOffer(id); break;
     case 'buy-shards': void buyTavernShards(id, button); break;
     case 'fight': void findMatch(); break;
