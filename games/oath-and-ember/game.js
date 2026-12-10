@@ -74,7 +74,6 @@ let arenaPending = false;
 let arenaRating = null;
 let toastTimeout;
 let rosterPage = 0;
-let rosterFilter = 'all';
 let selectedPet = null;
 let handDrag = null;
 let suppressHandClick = false;
@@ -140,8 +139,8 @@ function campaignScreen() {
     (!chapterPage ? ' disabled' : '') + '>←</button><strong>Act ' + (chapterPage + 1) +
     '</strong><button data-act="chapter" data-id="1"' + (chapterPage >= latest ? ' disabled' : '') +
     '>→</button></div></div><div class="campaign-map"><div class="campaign-route">' +
-    '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="route-wide" points="11,70 30,38 50,59 70,32 89,51"/>' +
-    '<polyline class="route-narrow" points="32,12 68,31 32,50 68,69 32,88"/></svg>' + chapters.map(([title, background], index) => {
+    '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="20,69 26,22 48,51 73,22 89,40"/></svg>' +
+    chapters.map(([title, background], index) => {
       const stage = chapterPage * count + index;
       return '<button class="campaign-stop" style="--stage-art:url(' + art + 'backgrounds/' + background +
         '.png)" data-act="stage" data-id="' + stage + '"' + (stage > save.maxStage ? ' disabled' : '') +
@@ -381,6 +380,29 @@ function hero(side, left, title, portrait) {
     Math.max(0, side.health / side.maxHealth * 100) + '%"></i><span>' + side.health + ' / ' + side.maxHealth + '</span></div>' +
     (side.pet ? '<small>' + pets[side.pet][0] + '</small>' : '') + '</div>';
 }
+const boardDepth = [
+  { y: 9, width: 69 }, { y: 26, width: 76 }, { y: 46, width: 83 },
+  { y: 70, width: 91 }, { y: 98, width: 100 },
+];
+const boardPoint = (col, { y, width }) => [50 + (col / 6 - .5) * width, y];
+function projectTile(row, col) {
+  const far = boardDepth[row];
+  const near = boardDepth[row + 1];
+  const corners = [boardPoint(col, far), boardPoint(col + 1, far),
+    boardPoint(col + 1, near), boardPoint(col, near)];
+  const xs = corners.map(([x]) => x);
+  const left = Math.min(...xs);
+  const width = Math.max(...xs) - left;
+  const height = near.y - far.y;
+  const shape = corners.map(([x, y]) => ((x - left) / width * 100).toFixed(3) + '% ' +
+    ((y - far.y) / height * 100).toFixed(3) + '%').join(',');
+  return ' style="left:' + left + '%;top:' + far.y + '%;width:' + width +
+    '%;height:' + height + '%;clip-path:polygon(' + shape + ')"';
+}
+const boardLines = '<svg class="board-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+  boardDepth.map(depth => '<polyline points="' + [boardPoint(0, depth), boardPoint(6, depth)].join(' ') + '"/>').join('') +
+  Array.from({ length: 7 }, (_, col) => '<polyline' + (col === 3 ? ' class="center-line"' : '') + ' points="' +
+    boardDepth.map(depth => boardPoint(col, depth)).join(' ') + '"/>').join('') + '</svg>';
 function battlefield() {
   const b = battle;
   let tiles = '';
@@ -403,30 +425,35 @@ function battlefield() {
         (unit.attack + unit.buff) + '</b><b class="life">' + unit.hp + '</b></span>' : '') +
         (struck ? '<b class="impact-number">−' + effect.damage + '</b>' : '');
       const target = drop ? ' data-drop="' + index + '"' : '';
-      tiles += active ? '<button class="' + classes + '"' + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
+      const position = projectTile(row, col);
+      tiles += active ? '<button class="' + classes + '"' + position + target + ' data-act="deploy" data-id="' + index + '" aria-label="' + label +
         '">' + content + '</button>' : left && unit ? '<button class="' + classes +
-        '"' + target + ' data-act="inspect" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
-        '<div class="' + classes + '"' + target + ' title="' + label + '">' + content + '</div>';
+        '"' + position + target + ' data-act="inspect" data-id="' + index + '" aria-label="Inspect ' + label + '">' + content + '</button>' :
+        '<div class="' + classes + '"' + position + target + ' title="' + label + '">' + content + '</div>';
     }
   }
-  return '<div class="battlefield" style="--scene:url(' + art + 'backgrounds/' + b.chapter[1] + '.png)">' +
+  const background = b.stage % chapters.length === 0 ? 'briar-battle.webp' : art + 'backgrounds/' + b.chapter[1] + '.png';
+  return '<div class="battlefield" style="--scene:url(' + background + ')">' +
     '<div class="round">Round ' + b.round + (b.busy ? ' · Combat' : ' · Deployment') + '</div><div class="field">' +
-    hero(b.left, true, 'Your Hero', 'crusader') + '<div class="board">' + tiles + '</div>' +
+    hero(b.left, true, 'Your Hero', 'crusader') + '<div class="board">' + tiles + boardLines + '</div>' +
     hero(b.right, false, b.mode === 'Arena' ? 'Arena Challenger' : b.chapter[2], b.chapter[3]) +
     '</div><div class="battletext">' + b.line + '</div></div>';
 }
 
+function portraitContents(id, level, footer) {
+  const unit = units[id];
+  const numbers = stats(id, Math.max(1, level));
+  return '<span class="portrait-stats"><b class="damage">⚔ ' + numbers.atk + '</b><b class="life">♥ ' +
+    numbers.hp + '</b></span>' + img(unit[5]).replace('<img ', '<img draggable="false" ') +
+    '<span class="portrait-caption"><strong>' + name(id) + '</strong>' + (footer ? '<small>' + footer + '</small>' : '') + '</span>';
+}
 function battleScreen() {
   const b = battle;
   const arena = b.mode === 'Arena';
   const hand = b.left.hand.map((id, slot) => {
-    const unit = units[id];
-    const numbers = stats(id, b.left.levels[id]);
-    return '<button class="hand-card ' + tiers[unit[1]] + '" data-act="select" data-id="' + slot +
+    return '<button class="portrait-card hand-card ' + tiers[units[id][1]] + '" data-act="select" data-id="' + slot +
       '" aria-pressed="' + (b.selected === slot) + '"' + (b.busy || b.result ? ' disabled' : '') + '>' +
-      img(unit[5]).replace('<img ', '<img draggable="false" ') + '<span><strong>' + name(id) +
-      '</strong><small><span class="damage">⚔ ' + numbers.atk + '</span> <span class="life">♥ ' + numbers.hp +
-      '</span></small></span></button>';
+      portraitContents(id, b.left.levels[id], '') + '</button>';
   }).join('');
   return '<section class="battle-screen"><div class="heading"><div><div class="eyebrow">' + (arena ? 'Arena matchup' : 'Campaign · Act ' +
     (Math.floor(b.stage / chapters.length) + 1) + ' · Stage ' + (b.stage % chapters.length + 1)) +
@@ -444,23 +471,32 @@ function battleScreen() {
     '</section></div></section>';
 }
 function collectionScreen() {
-  const ids = rosterFilter === 'party' ? save.team : Object.keys(units);
-  const pages = Math.ceil(ids.length / 6);
+  const ids = Object.keys(units);
+  const size = 10;
+  const pages = Math.ceil(ids.length / size);
   rosterPage = Math.min(rosterPage, pages - 1);
-  return '<section class="screen roster"><div class="heading"><div><h1>Guild Hall</h1><p>' + save.team.length +
-    ' / 8 adventurers in your party</p></div><div class="row"><button data-act="roster-filter">' +
-    (rosterFilter === 'party' ? 'Show everyone' : 'Show party') + '</button><button data-act="roster-page" data-id="-1" aria-label="Previous page"' +
+  const rosterCard = (id, partySlot) => {
+    const entry = save.collection[id];
+    const inParty = save.team.includes(id);
+    const toggle = entry.level && (partySlot || !inParty);
+    const label = partySlot ? 'Remove ' + name(id) + ' from party' : 'Add ' + name(id) + ' to party';
+    return '<div class="roster-slot"><button class="portrait-card ' + tiers[units[id][1]] +
+      (!entry.level ? ' muted-card' : '') + '" data-act="details" data-id="' + id + '">' +
+      portraitContents(id, entry.level, partySlot ? 'Lv. ' + entry.level : entry.level >= maxLevel ? 'Max level' :
+        shardLabel(entry.shards) + '/' + shardLabel(shardCost(entry.level)) + ' shards') +
+      '</button>' + (toggle ? '<button class="party-toggle" data-act="party" data-id="' + id + '" aria-label="' + label + '" title="' +
+        label + '"' + (!partySlot && save.team.length >= 8 ? ' disabled' : '') + '>' + (partySlot ? '−' : '+') + '</button>' : '') +
+      '</div>';
+  };
+  return '<section class="screen roster compact-roster"><h1>Guild Hall</h1><section class="roster-shelf"><h2>Party <small>' +
+    save.team.length + '/8</small></h2><div class="party-cards">' + save.team.map(id => rosterCard(id, true)).join('') +
+    '<div class="empty-slot" aria-hidden="true"></div>'.repeat(8 - save.team.length) +
+    '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="row roster-pager">' +
+    '<button data-act="roster-page" data-id="-1" aria-label="Previous page"' +
     (!rosterPage ? ' disabled' : '') + '>←</button><strong>' + (rosterPage + 1) + '/' + pages +
     '</strong><button data-act="roster-page" data-id="1" aria-label="Next page"' +
-    (rosterPage + 1 >= pages ? ' disabled' : '') + '>→</button></div></div><div class="cards">' +
-    ids.slice(rosterPage * 6, rosterPage * 6 + 6).map(id => {
-      const entry = save.collection[id];
-      const inParty = save.team.includes(id);
-      return card(id, entry.level, { locked: !entry.level, extra: '<small>' + (entry.level ? 'Lv. ' + entry.level : 'Locked') +
-        ' · ' + shardLabel(entry.shards) + (entry.level >= maxLevel ? '' : '/' + shardLabel(shardCost(entry.level))) +
-        ' shards</small>' + (entry.level ? '<div class="card-actions"><button data-act="party" data-id="' + id + '">' +
-        (inParty ? 'In party · Remove' : 'Add to party') + '</button></div>' : '') });
-    }).join('') + '</div></section>';
+    (rosterPage + 1 >= pages ? ' disabled' : '') + '>→</button></div></div><div class="collection-cards">' +
+    ids.slice(rosterPage * size, rosterPage * size + size).map(id => rosterCard(id, false)).join('') + '</div></section></section>';
 }
 function drawUnit() {
   const roll = Math.random() * 100;
@@ -693,7 +729,6 @@ document.addEventListener('click', event => {
     case 'stage': if (number <= save.maxStage) start(number); break;
     case 'chapter': chapterPage += number; render(); break;
     case 'roster-page': rosterPage += number; render(); break;
-    case 'roster-filter': rosterFilter = rosterFilter === 'all' ? 'party' : 'all'; rosterPage = 0; render(); break;
     case 'select':
       if (suppressHandClick && event.detail) break;
       battle.selected = battle.selected === number ? null : number;
