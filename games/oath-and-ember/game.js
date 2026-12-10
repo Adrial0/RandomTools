@@ -60,19 +60,31 @@ const units = {
   dreadguard: ['Dreadguard', 3, 'melee', 12, 6, 'subclasses/assassin', 'block', '', 'Chaos'],
   spellhawk: ['Spellhawk', 4, 'ranged', 8, 7, 'enemies/dust-hawk', 'deploy', '', 'Order'],
   bloodreaver: ['Blood Reaver', 4, 'melee', 13, 6, 'enemies/sunfield-raider', 'thorns', '', 'Chaos'],
+  trailmarksman: ['Trail Marksman', 1, 'ranged', 6, 5, 'roster/trail-marksman.png', 'pierce', '', 'Order'],
+  fieldmarksman: ['Field Marksman', 2, 'ranged', 7, 5, 'roster/field-marksman.png', 'extra-attack', '', 'Order'],
+  veteranmarksman: ['Veteran Marksman', 3, 'ranged', 8, 7, 'roster/veteran-marksman.png', 'pierce', '', 'Order'],
+  crownmarksman: ['Crown Marksman', 4, 'ranged', 9, 7, 'roster/crown-marksman.png', 'pierce', '', 'Order'],
+  mote: ['Mote', 0, 'ranged', 5, 4, 'enemies/briar-wisp', 'pierce', '', 'Wild'],
+  glimmersprite: ['Glimmer Sprite', 2, 'ranged', 6, 6, 'enemies/pollen-sprite', 'pierce', '', 'Wild'],
+  skysprite: ['Sky Sprite', 3, 'ranged', 8, 6, 'enemies/dust-hawk', 'pierce', '', 'Wild'],
+  embernovice: ['Ember Novice', 0, 'melee', 9, 4, 'classes/paladin', 'deploy', '', 'Order'],
+  emberwarden: ['Ember Warden', 1, 'melee', 11, 4, 'subclasses/crusader', 'row-ward', '', 'Order'],
+  suntemplar: ['Sun Templar', 4, 'melee', 15, 6, 'subclasses/templar', 'row-ward', '', 'Order'],
 };
 const evolutionLines = [
   { name: 'Shieldwall', stages: ['guard', 'sentinel', 'guardian', 'shieldmarshal', 'paladin'] },
   { name: 'Field Medics', stages: ['pilgrim', 'priest', 'beacon', 'saint', 'healer'] },
-  { name: 'Spellcasters', stages: ['apprentice', 'acolyte', 'mage', 'frost', 'spellhawk'] },
+  { name: 'Spellcasters', stages: ['apprentice', 'acolyte', 'mage', 'frost', 'storm'] },
   { name: 'Armor Breakers', stages: ['bow', 'gnome', 'poacher', 'serpent', 'herald'] },
   { name: 'Vanguard', stages: ['hunter', 'hunt', 'boar', 'minotaur', 'packleader'] },
   { name: 'Thornhide', stages: ['mossling', 'lurker', 'ram', 'ashhound', 'bear'] },
   { name: 'Grove Healers', stages: ['meadowhare', 'pollen', 'harpy', 'groveharpy', 'stagking'] },
-  { name: 'Warband', stages: ['lookout', 'raider', 'crusader', 'captain', 'chief'] },
+  { name: 'Warband', stages: ['lookout', 'raider', 'blade', 'captain', 'chief'] },
   { name: 'Soul Harvest', stages: ['goblin', 'rogue', 'viper', 'elder', 'lich'] },
   { name: 'Retaliation', stages: ['bandit', 'berserker', 'thorn', 'dreadguard', 'bloodreaver'] },
-  { name: 'Volley', stages: ['sniper', 'wisp', 'blade', 'pyre', 'storm'] },
+  { name: 'Marksmen', stages: ['sniper', 'trailmarksman', 'fieldmarksman', 'veteranmarksman', 'crownmarksman'] },
+  { name: 'Arcane Familiars', stages: ['mote', 'wisp', 'glimmersprite', 'skysprite', 'spellhawk'] },
+  { name: 'Emberguard', stages: ['embernovice', 'emberwarden', 'crusader', 'pyre', 'suntemplar'] },
 ];
 const evolutionByUnit = Object.fromEntries(evolutionLines.flatMap(line => line.stages.map(id => [id, line])));
 const evolutionRate = 5;
@@ -90,12 +102,15 @@ const secondAbilities = {
   captain: 'kill-command', ashhound: 'lifesteal', packleader: 'kill-command',
   shieldmarshal: 'ally-block', groveharpy: 'row-heal', dreadguard: 'thorns',
   spellhawk: 'fireball', bloodreaver: 'kill',
+  trailmarksman: 'rear-weaken', fieldmarksman: 'pierce', veteranmarksman: 'rear-weaken', crownmarksman: 'rear-weaken',
+  glimmersprite: 'rear-weaken', skysprite: 'rear-weaken', emberwarden: 'ally-block', suntemplar: 'ally-block',
 };
 const legendaryAbilities = {
   chief: 'kill', healer: 'row-ward', storm: 'ally-arrives', paladin: 'row-ward',
   stagking: 'row-heal', lich: 'lifesteal', bear: 'thorns', herald: 'pierce',
   packleader: 'ally-arrives',
   spellhawk: 'weaken', bloodreaver: 'lifesteal',
+  crownmarksman: 'extra-attack', suntemplar: 'deploy',
 };
 const unitLeague = {
   viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
@@ -103,6 +118,7 @@ const unitLeague = {
   serpent: 26, wisp: 28, bear: 21, herald: 18,
   ram: 29, poacher: 27, captain: 25, ashhound: 23, packleader: 16,
   shieldmarshal: 26, groveharpy: 25, dreadguard: 24, spellhawk: 19, bloodreaver: 17,
+  fieldmarksman: 28, veteranmarksman: 24, crownmarksman: 18, glimmersprite: 28, skysprite: 24, suntemplar: 17,
 };
 const factions = ['Order', 'Wild', 'Chaos'];
 const pets = {
@@ -262,7 +278,10 @@ function shuffle(ids) {
   }
   return deck;
 }
-const img = (key, alt = '') => '<img src="' + (key.startsWith('roster/') ? key + '.webp' : art + key + '.png') + '" alt="' + alt + '">';
+function img(key, alt = '') {
+  const source = key.startsWith('roster/') ? (key.endsWith('.png') ? key : key + '.webp') : art + key + '.png';
+  return '<img src="' + source + '" alt="' + alt + '">';
+}
 const name = id => units[id][0];
 function hasAbility({ id, level }, effect) {
   return units[id][6] === effect || legendaryAbilities[id] === effect ||
@@ -292,12 +311,12 @@ function wardEffect(id, level) {
 }
 const currentAttack = unit => Math.max(1, unit.attack - (unit.weakened ?? 0));
 function stats(id, level) {
-  const [, rarity, reach, hp, attack, , ability] = units[id];
+  const [, rarity, reach, hp, attack] = units[id];
   const scale = rarityStrength[rarity];
   const levels = level - 1;
   const ranged = reach === 'ranged';
   const fragile = ranged && attack > hp * 1.5;
-  const attackScale = ability === 'extra-attack' ? scale * .55 : scale;
+  const attackScale = hasAbility({ id, level }, 'extra-attack') ? scale * .55 : scale;
   return {
     hp: Math.round((hp + (fragile ? Math.floor(levels / 2) : levels)) * scale),
     atk: Math.max(1, Math.round((attack + (ranged ? levels : Math.floor(levels / 2))) * attackScale)),
@@ -888,7 +907,7 @@ async function attackPhase(side, defender, left) {
     if (!unit) continue;
     const inFront = rowIndices(index).some(other => (left ? other > index : other < index) && side.grid[other]);
     if (units[unit.id][2] === 'melee' && inFront) continue;
-    const strikes = units[unit.id][6] === 'extra-attack' ? 2 : 1;
+    const strikes = hasAbility(unit, 'extra-attack') ? 2 : 1;
     for (let strike = 0; strike < strikes && side.grid[index] === unit; strike++) {
       if (await strikeWithUnit(side, defender, left, index, unit, strike > 0, strike + 1 < strikes)) return;
     }
