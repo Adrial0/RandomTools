@@ -943,14 +943,15 @@ let visibleCount=0
 let dotMap=new Uint8Array(0),dotIndices=new Uint32Array(0)
 const dotColors=[...colors,'#ffd895']
 const dotGroups=dotColors.map(()=>[])
+const shipRadius=7
 function renderFleet(){
  const auto=graphics.mode==='auto',full=graphics.mode==='full'
  const q=auto?quality:1
  // Limit work by screen density. Draw the chosen sprites last so dots cannot hide them.
  const proximity=Math.max(zoom,scale)
  const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||proximity>.48)
- const size=ships.length<24?Math.min(32,Math.max(14,15*scale)):Math.min(25,Math.max(5,13*Math.sqrt(proximity),4*Math.sqrt(scale)))
- const spacing=2*size*(1+.85/Math.max(1,proximity))/Math.sqrt(q)
+ const size=shipRadius*scale
+ const spacing=Math.max(18,2*size)*(1+.85/Math.max(1,proximity))/Math.sqrt(q)
  const limit=full?Infinity:Math.ceil(Math.min(900,160*proximity)*q)
  // Sample a stable cross-section of all classes before applying the density grid.
  const sample=full||proximity>=5?1:Math.min(1,limit*6/ships.length)
@@ -1007,8 +1008,8 @@ function renderFleet(){
  c.restore()
  }
  const effects=graphics.effects&&(!auto||q>.45)&&(full||ships.length<300||proximity>=1.8)
- for(let d of detailShips)drone(d,size/scale,effects)
- if(tracking)drone(ships[0],Math.max(19,size)/scale,graphics.effects)
+ for(let d of detailShips)drone(d,shipRadius,effects)
+ if(tracking)drone(ships[0],shipRadius,graphics.effects)
 }
 // Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
 let icons
@@ -1047,7 +1048,7 @@ function drone(d,r,effects){
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
- if(art.drones.complete&&art.drones.naturalWidth)sprite(c,smallFleetArt(),d.k,4,r)
+ if(art.drones.complete&&art.drones.naturalWidth)sprite(c,r*scale>40?art.drones:smallFleetArt(),d.k,4,r)
  else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
  if(d.load){c.fillStyle='#ffce6f';c.fillRect(-r,-r*.16,r*.34,r*.34)}
  c.restore()
