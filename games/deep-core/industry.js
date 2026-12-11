@@ -4,24 +4,53 @@ const mills=[
  ['Circuit plant','Electronics',{1:2,0:1},7,{0:30,1:5}],
  ['Crystal refinery','Precision crystals',{6:2},15,{10:25,11:15}],
  ['Alloy forge','Reinforced alloys',{5:2,10:2},12,{10:20,11:10}],
- ['Quantum lab','Quantum components',{7:1,11:2,12:1},24,{11:40,12:5,13:10}]
+ ['Quantum lab','Quantum components',{7:1,11:2,12:1},24,{11:40,12:5,13:10}],
+ ['Processor works','Processors',{11:5,4:2},9,{10:150,11:75,4:20}],
+ ['Cryogenic plant','Superconductors',{3:3,8:2},10,{13:100,15:25}],
+ ['Fusion reactor','Fusion cells',{16:2,13:3},12,{15:150,16:50}],
+ ['Nanofactory','Nanomachines',{14:3,15:5},16,{17:50,14:150}],
+ ['Matter stabilizer','Exotic matter',{9:5,17:2},20,{18:100,17:150}]
 ]
-const hulls=[[1,1],[3,1],[2,3,1],[0,2,1,1,1],[1,4],[5,1,0,1],[1,6,2],[2,4,2,1]]
-const ranks=['Industrial','Plasma','Fusion','Molecular','Quantum']
-const specialties=['+50% flight speed','Collect partial loads immediately','One extra sector per strike','One extra sector per strike','+15% mineral value','Three extra sectors per blast','+15% fleet drill speed','+40 km maximum pickup range']
+const hulls=[[1,1],[3,1],[3,5,2],[0,8,4,3,5],[2,6,1],[8,3,0,2],[4,10,4,1],[5,12,5,4,1]]
+const ranks=['Industrial','Plasma','Fusion','Molecular','Quantum','Antimatter','Void','Singularity']
+const specialties=['+20% flight at Mk II · 15% extra strike at III · 2 sectors at IV · 20% instant delivery at V · 3 sectors at VI · double damage at VII · 5 sectors at VIII','Collect partial loads at III · relay 25% of full loads instantly at VI · 50% at VIII','Extra sector at III, VI and VIII','Extra sector at III, VI and VIII','+15% mineral value at III · +30% at VI · +50% at VIII','Three extra sectors at III, VI and VIII','+15% fleet drill speed at III · +30% at VI · +50% at VIII','+40 km pickup limit at III, VI and VIII']
+const tierSteps=k=>Number(s.industry.mk[k]>=2)+Number(s.industry.mk[k]>=5)+Number(s.industry.mk[k]>=7)
 const evolved=k=>s.industry.mk[k]>=2
-const roles=['drilling speed','cargo capacity','drilling speed','drilling speed','survey bonus','blast frequency','support bonus','pickup radius before cap']
+const specialtyBoost=k=>s.units[k]?[1,1.15,1.3,1.5][tierSteps(k)]:1
+const roles=['drilling speed','cargo capacity','drilling speed','surface extraction speed','survey bonus','blast frequency','support bonus','pickup radius before cap']
 const parts=(row,n=1)=>Object.fromEntries(row.flatMap((v,i)=>v&&n?[[10+i,v*n]]:[]))
 const materialName=m=>m<10?minerals[m][0]:mills[m-10][1]
+const perkLevel=id=>s.perks[id]||0
+let offlineFactory=false,autoClock=0
 function initIndustry(){
- while(s.stock.length<15)s.stock.push(0)
+ while(s.stock.length<20)s.stock.push(0)
  while(s.builds.length<7)s.builds.push(0)
- s.industry??={levels:Array(5).fill(0),progress:Array(5).fill(0),off:Array(5).fill(false),mk:Array(8).fill(0),sell:Array(10).fill(0),carry:Array(10).fill(0)}
+ const a=s.industry??={mk:Array(8).fill(0)}
+ for(const key of ['levels','progress','off','sell','carry','limits','priority','auto']){
+ a[key]??=[]
+ while(a[key].length<10)a[key].push(key==='priority'?1:0)
+ }
+ a.route??=0
+ autoClock=0
 }
-const mkBonus=k=>1.5**(s.industry?.mk[k]||0)
+const modelBonus=[1,1.4,2,3,4.5,7,11,18]
+const mkBonus=k=>modelBonus[s.industry.mk[k]]
+const scales=[[10,1],[50,1.1],[100,1.3],[250,2],[500,3.5],[1000,7],[2500,20],[5000,50],[10000,120],[25000,400],[50000,1000]]
+function materialScale(n){
+ if(n<=10)return 1
+ for(let i=1;i<scales.length;i++){
+ const [end,b]=scales[i],[start,a]=scales[i-1]
+ if(n<=end)return a+(b-a)*(n-start)/(end-start)
+ }
+ return 1000
+}
 function droneParts(k,n){
- const free=Math.max(0,([10,1][k]||0)-s.units[k])
- return parts(hulls[k],Math.max(0,n-free))
+ const cost={},row=hulls[k],discount=1-.02*perkLevel('assembly')
+ for(let j=Math.max(s.units[k],[10,1][k]||0);j<s.units[k]+n;j++){
+ const factor=materialScale(j)*discount
+ for(let i=0;i<row.length;i++)if(row[i])cost[10+i]=(cost[10+i]||0)+Math.max(1,Math.round(row[i]*factor))
+ }
+ return cost
 }
 function receive(m,n){
  const a=s.industry
@@ -32,33 +61,70 @@ function receive(m,n){
  const extra=sold*minerals[m][3]
  s.cash+=extra;s.total+=extra;income+=extra
 }
-function millRate(i){
- return s.industry.levels[i]**2*(built(3)?3:1)/mills[i][3]
+const millUpgrades=[[],[5,3],[20,10],[75,40],[200,100,0,10],[500,250,0,50],[1200,600,0,150],[3000,1500,0,400,25],[7500,3000,0,1000,100],[15000,7500,0,2500,250],[35000,15000,0,6000,750],[75000,35000,0,15000,2000],[150000,75000,0,35000,5000],[350000,150000,0,75000,12000],[750000,350000,0,150000,30000]]
+const retrofitRecipes=[[25,10],[200,100,25],[2000,1000,0,500],[0,0,5000,10000,1000],[0,0,0,0,5000,25000,10000],[0,0,0,0,0,0,0,50000,25000],[0,0,0,0,0,0,0,0,100000,50000]]
+function millCost(i){const n=s.industry.levels[i];return n?parts(millUpgrades[n]):mills[i][4]}
+function retroCost(k){return parts(retrofitRecipes[s.industry.mk[k]])}
+function millRate(i,n=s.industry.levels[i]){
+ return n?1.55**(n-1)*(1+.15*s.builds[3]+(built(3)?.5:0))*(1+.1*perkLevel('industry'))/mills[i][3]:0
+}
+function room(i){
+ return s.perks.smart&&s.industry.limits[i]?Math.max(0,s.industry.limits[i]-s.stock[i+10]):Infinity
 }
 function produce(dt){
  const a=s.industry
- for(let i=0;i<5;i++){
- if(!a.levels[i]||a.off[i])continue
+ if(offlineFactory)dt*=1+.1*perkLevel('temporal')
+ for(let i=0;i<10;i++){
+ if(!a.levels[i]||a.off[i]||!room(i))continue
  const recipe=mills[i][2]
  if(!enough(recipe))continue
  a.progress[i]+=dt*millRate(i)
  if(a.progress[i]<1)continue
- let qty=Math.floor(a.progress[i])
+ let qty=Math.min(room(i),Math.floor(a.progress[i]))
  for(const m in recipe)qty=Math.min(qty,Math.floor(s.stock[m]/recipe[m]))
- for(const m in recipe)s.stock[m]-=qty*recipe[m]
+ let paid=qty
+ if(s.perks.recycle)for(let j=0;j<qty;j++)if(rnd()<.02*s.perks.recycle)paid--
+ for(const m in recipe)s.stock[m]-=paid*recipe[m]
  s.stock[10+i]+=qty
  a.progress[i]%=1
  }
 }
-function millCost(i){
- const n=s.industry.levels[i]
- if(!n)return mills[i][4]
- return {10:3*n*n,11:2*n*n,...(n>=4?{13:n*n}:{}),...(n>=7?{14:n*n}:{})}
+const haulModes=['Balanced','Factory supply','Profit','Clearance','Manual']
+const needs=new Float64Array(10),urgency=new Float64Array(10)
+function prioritize(){
+ const a=s.industry
+ needs.fill(0);urgency.fill(0)
+ for(let i=0;i<10;i++)if(a.levels[i]&&!a.off[i]&&room(i)){
+ const recipe=mills[i][2],rate=millRate(i)
+ for(const m in recipe)if(m<10){
+ needs[m]+=rate*recipe[m]
+ if(s.stock[m]<recipe[m])urgency[m]=12
+ }
+ }
+ for(let m=0;m<10;m++){
+ const sec=s.stock[m]/needs[m]
+ let p=urgency[m]||(sec<60?6:sec<300?3:needs[m]&&sec>1800?.4:1)
+ urgency[m]=[p,needs[m]?p*p:.2,Math.sqrt(minerals[m][3]),1,a.priority[m]][a.route]
+ }
 }
-function retroCost(k){
- const n=s.industry.mk[k]
- return parts([[10,5],[50,25,5],[200,100,25,40],[800,400,100,150,50]][n],k+1)
+function autoBuild(dt){
+ if(!s.perks.shipyard||(autoClock+=dt)<5)return
+ autoClock%=5
+ let changed=false
+ for(let k=0;k<8;k++)if(s.industry.auto[k]&&available(k)&&count()<cap()){
+ const price=cost(k,1),co=droneParts(k,1)
+ if(s.cash>=price&&enough(co)){s.cash-=price;spend(co);s.units[k]++;changed=true}
+ }
+ if(changed){syncFleet();dirty=true}
 }
+function haulSelect(depot=false){
+ return '<label class="haul">Hauling <select id="'+(depot?'haulDepot':'haulMode')+'">'+haulModes.map((name,i)=>'<option value="'+i+'" '+(s.industry.route===i?'selected':'')+'>'+name+'</option>').join('')+'</select></label><p>'+['Prioritize stalled inputs, then supplies under one and five minutes.','Prefer active factory inputs.','Prioritize high-value ore.','Clear large nearby piles first.','Set ore weights in Earth → Depot.'][s.industry.route]+'</p>'
+}
+function age(){
+ const n=s.industry.levels.filter(Boolean).length,b=s.builds.filter(v=>v===10).length
+ return b===7?6:b>=3?5:n===10?4:n>=8?3:n>=5?2:n>=2?1:0
+}
+const eras=['Frontier','Industrial','Manufacturing','Advanced','Fusion','Planetary','Interstellar']
 function surfaceLink(){return '<button data-land="1">Visit Earth · Industry ↗</button>'}
 let districtTab=0
 function openSurface(){
@@ -85,45 +151,53 @@ document.getElementById('surface').onclose=()=>{
 function showDistrict(){
  const a=s.industry
  $('groundNav').innerHTML=['Factories','Retrofits','Orbitals','Depot'].map((title,i)=>'<button class="'+(i===districtTab?'chosen':'')+'" data-district="'+i+'">'+title+'</button>').join('')
- const plotNames=[...mills.map(m=>m[0]),'Spaceport']
- $('plots').innerHTML=plotNames.map((name,i)=>{
- let level=i===5?1+s.bays:a.levels[i]
- return '<button class="plot '+(level?'built':'empty')+'" data-plot="'+i+'">'+(level?'<i style="background-position:'+(i%3*50)+'% '+(i<3?0:100)+'%;--growth:'+Math.min(1.18,.87+level*.045)+'"></i>':'')+'<span>'+(level?'':'+ ')+name+(level?' · '+level:'')+'</span></button>'
+ const era=age(),advanced=a.levels.slice(5).some(Boolean)||era>=2
+ $('valley').dataset.era=era
+ $('valley').classList.toggle('expanded',advanced)
+ $('valley').classList.toggle('hasLift',built(1)||era>=5)
+ $('valley').classList.toggle('hasMoon',built(6))
+ const slots=advanced?[0,1,2,3,4,5,6,7,8,9]:[0,1,2,3,4,10]
+ $('plots').innerHTML=slots.map(i=>{
+ const level=i===10?1+s.bays:a.levels[i],name=i===10?'Spaceport':mills[i][0]
+ const pos=i===10?5:i%5,stage=Math.min(3,Math.floor(level/5))
+ return '<button class="plot '+(level?'built':'empty')+'" data-plot="'+i+'" data-phase="'+stage+'">'+(level?'<i style="background-image:url('+(i>=5&&i<10?'advanced':'plants')+'.png);background-position:'+(pos%3*50)+'% '+(pos<3?0:100)+'%;--growth:'+(.87+stage*.065)+'"></i><em></em>':'')+'<span>'+(level?'':'+ ')+name+(level?' · '+level:'')+'</span></button>'
  }).join('')
  const action=(type,i,label)=>'<div id="cost-'+type+i+'"></div><button data-order="'+type+'" data-index="'+i+'">'+label+'</button>'
  let h=''
  if(!districtTab){
- h='<small>Production lines · Permanent</small><p>Unlock copper and iron with Drill power in the Earth tab, then mine Nyx and Vesta. Lines use stock automatically, even offline. Pause a line to save inputs for upgrades.</p>'
+ h='<small>Production lines · Permanent</small><p>Unlock copper and iron with Drill power in the Earth tab, then mine Nyx and Vesta. Lines use stock automatically, even offline. Keep steel and electronics ahead of demand. Pause processors and alloys when saving for upgrades.</p>'
  h+=mills.map(([name,out,recipe],i)=>{
  const level=a.levels[i]
  return '<article id="mill'+i+'"><b>'+name+'</b><strong class="push">Lv. '+level+'</strong><p>'+Object.entries(recipe).map(([m,n])=>n+' '+materialName(m)).join(' + ')+' → 1 '+out+'</p>'+
  (level?'<progress max="1" id="line'+i+'"></progress><p id="output'+i+'"></p><button data-stop="'+i+'">'+(a.off[i]?'Resume':'Pause')+' line</button>':'')+
- (level<12?action('mill',i,(level?'Upgrade':'Construct')+' · '+fmt((level+1)**2*(built(3)?3:1)*60/mills[i][3],1)+'/min'):'Maximum level')+'</article>'
+ (s.perks.smart&&level?'<label>Stop at (0 = unlimited) <input type="number" min="0" max="1000000000" data-limit="'+i+'" value="'+a.limits[i]+'"></label>':'')+
+ (level<15?action('mill',i,(level?'Upgrade':'Construct')+' · '+fmt(millRate(i,level+1)*60,1)+'/min'):'Maximum level')+'</article>'
  }).join('')
  }else if(districtTab===1){
- h='<small>Fleet evolution</small><p>Refit all present and future ships of one class. Each generation adds 50% to its current specialty. Retrofits survive prestige.</p>'
+ h='<small>Fleet evolution</small><p>Refit all present and future ships of one class. Retrofits improve class performance and unlock abilities. Retrofits survive prestige.</p>'
  h+=names.map((name,i)=>{
  let n=a.mk[i]
- return '<article><div class="row"><div class="ship" style="background-position:'+i%4*100/3+'% '+(i<4?0:100)+'%"></div><b>'+ranks[n]+' '+name+' · Mk '+(n+1)+'</b></div><p>+'+((mkBonus(i)-1)*100).toFixed(1)+'% '+roles[i]+'</p><p>'+(n>=2?'<strong>Active</strong>':'Mk 3')+' · '+specialties[i]+'</p>'+(n===4?'Fully evolved':action('mk',i,'Refit to '+ranks[n]+' · Mk '+(n+2)))+'</article>'
+ return '<article><div class="row"><div class="ship" style="background-position:'+i%4*100/3+'% '+(i<4?0:100)+'%"></div><b>'+ranks[n]+' '+name+' · Mk '+(n+1)+'</b></div><p>+'+((mkBonus(i)-1)*100).toFixed(1)+'% '+roles[i]+'</p><p>'+specialties[i]+'</p>'+(s.perks.shipyard?'<label>Auto-build every 5s <input type="checkbox" data-auto="'+i+'" '+(a.auto[i]?'checked':'')+'></label>':'')+(n===7?'Fully evolved':action('mk',i,'Refit to '+ranks[n]+' · Mk '+(n+2)+' · '+modelBonus[n+1]+'×'))+'</article>'
  }).join('')
  }else if(districtTab===2){
  h='<small>Permanent megastructures</small><p>Every stage adds hardware in orbit. Complete all ten for the full benefit.</p>'+projectsInOrbit.map(([name,desc],i)=>'<article><b>'+name+'</b><strong class="push">'+s.builds[i]+'/10</strong><progress max="10" value="'+s.builds[i]+'"></progress><p>'+desc+'</p>'+(built(i)?'Operational':action('stage',i,'Build stage '+(s.builds[i]+1)))+'</article>').join('')
  }else{
- h='<small>Delivery routing</small><p>All deliveries earn their normal credits. Sell a share for extra base credits, or keep it for industry. Set sales to 0% to keep everything.</p>'+minerals.map(([name,,,price],i)=>'<article><div class="row"><b>'+name+'</b><strong id="raw'+i+'"></strong><select aria-label="'+name+' sales" class="push" data-sale="'+i+'">'+[0,25,50,75,100].map(n=>'<option value="'+n+'" '+(a.sell[i]===n?'selected':'')+'>Sell '+n+'%</option>').join('')+'</select></div><p>+₡ '+price+' per unit sold</p></article>').join('')
+ h=haulSelect(true)+'<small>Delivery routing</small><p>All deliveries earn their normal credits. Sell a share for extra base credits, or keep it for industry. Set sales to 0% to keep everything.</p>'+minerals.map(([name,,,price],i)=>'<article><div class="row"><b>'+name+'</b><strong id="raw'+i+'"></strong><select aria-label="'+name+' sales" class="push" data-sale="'+i+'">'+[0,25,50,75,100].map(n=>'<option value="'+n+'" '+(a.sell[i]===n?'selected':'')+'>Sell '+n+'%</option>').join('')+'</select></div><p>+₡ '+price+' per unit sold</p>'+(a.route===4?'<label>Pickup weight <select data-weight="'+i+'">'+[1,2,4,8,16].map(w=>'<option '+(a.priority[i]===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label>':'')+'</article>').join('')
  }
  $('groundPanel').innerHTML=h
  industryHud()
 }
 function orderCost(type,i){
  if(type==='stage')return !built(i)&&stageCost(i)
- if(type==='mill')return s.industry.levels[i]<12&&millCost(i)
- if(type==='mk')return s.industry.mk[i]<4&&retroCost(i)
+ if(type==='mill')return s.industry.levels[i]<15&&millCost(i)
+ if(type==='mk')return s.industry.mk[i]<7&&retroCost(i)
 }
 function industryHud(){
  if(!$('surface').open)return
  const a=s.industry
- $('district').textContent=(real?'Demo · ':'')+a.levels.filter(Boolean).length+' / 5 facilities'
+ $('district').textContent=(real?'Demo · ':'')+a.levels.filter(Boolean).length+' / 10 · '+eras[age()]
  $('balanceEarth').textContent='₡ '+fmt(s.cash)
+ $('valley').classList.toggle('paused',paused)
  $('plantPause').textContent=paused?'Resume':'Pause'
  $('groundGoods').innerHTML=mills.map(([,name],i)=>'<div>'+name+'<strong>'+fmt(s.stock[10+i])+'</strong></div>').join('')
  for(const el of $('groundPanel').querySelectorAll('[data-order]')){
@@ -136,7 +210,7 @@ function industryHud(){
  if(!$('line'+i))continue
  $('line'+i).value=a.progress[i]
  const missing=Object.entries(mills[i][2]).filter(([m,n])=>s.stock[m]<n).map(([m])=>materialName(m))
- $('output'+i).textContent=a.off[i]?'Line paused':missing.length?'Waiting for '+missing.join(' + '):fmt(millRate(i)*60,1)+' / min'+(paused?' · Game paused':'')
+ $('output'+i).textContent=a.off[i]?'Line paused':!room(i)?'Stock limit reached':missing.length?'Waiting for '+missing.join(' + '):fmt(millRate(i)*60,1)+' / min'+(paused?' · Game paused':'')
  }
 }
 document.getElementById('surface').onclick=e=>{
@@ -146,9 +220,9 @@ document.getElementById('surface').onclick=e=>{
  if(b.id==='depart')return $('surface').close()
  if(b.id==='plantPause')return $('pause').click()
  if(d.district!=null||d.plot!=null){
- districtTab=d.district!=null?+d.district:d.plot==='5'?2:0
+ districtTab=d.district!=null?+d.district:d.plot==='10'?2:0
  showDistrict();$('groundPanel').scrollTop=0
- if(d.plot!=null&&d.plot!=='5')$('mill'+d.plot).scrollIntoView({block:'nearest'})
+ if(d.plot!=null&&d.plot!=='10')$('mill'+d.plot).scrollIntoView({block:'nearest'})
  return
  }
  const a=s.industry
@@ -164,6 +238,11 @@ document.getElementById('surface').onclick=e=>{
  showDistrict();menu();save()
 }
 document.getElementById('surface').onchange=e=>{
+ const {weight,auto,limit}=e.target.dataset
+ if(e.target.id==='haulDepot'){s.industry.route=+e.target.value;showDistrict();menu();save()}
+ if(weight!=null){s.industry.priority[weight]=+e.target.value;save()}
+ if(auto!=null){s.industry.auto[auto]=e.target.checked;save()}
+ if(limit!=null){s.industry.limits[limit]=Math.max(0,Math.min(1e9,Math.floor(+e.target.value||0)));e.target.value=s.industry.limits[limit];save()}
  const m=e.target.dataset.sale
  if(m!=null){s.industry.sell[m]=+e.target.value;save()}
 }
@@ -184,10 +263,11 @@ function fleetModels(){
  ctx.save();ctx.translate((k%4+.5)*w,(Math.floor(k/4)+.5)*h);ctx.scale(w/100,h/100)
  for(let sign of [-1,1]){
  ctx.save();ctx.scale(1,sign)
- for(let j=0;j<n;j++){
+ for(let j=0;j<Math.min(n,4);j++){
  ctx.fillStyle='#1b344e';ctx.strokeStyle='#b1cadb';ctx.lineWidth=1
  ctx.beginPath();ctx.moveTo(-31+j*14,13);ctx.lineTo(-45+j*14,32+j*2);ctx.lineTo(-26+j*14,29+j*2);ctx.lineTo(-14+j*14,12);ctx.closePath();ctx.fill();ctx.stroke()
- ctx.fillStyle=['','#6affdd','#ffce65','#bf9bff','#90e9ff'][n]
+ ctx.fillStyle=['','#6affdd','#ffce65','#bf9bff','#90e9ff','#ff7846','#c668ff','#ffffff'][n]
+ if(n>4)ctx.fillRect(-39+j*14,29+j*2,3,(n-4)*4)
  ctx.fillRect(-40+j*14,28+j*2,10,2.5)
  }
  ctx.restore()
@@ -200,12 +280,12 @@ function fleetModels(){
 function drawIndustry(){
  const levels=s.industry.levels
  c.save()
- for(let i=0;i<5;i++){
+ for(let i=0;i<10;i++){
  if(!levels[i])continue
  const a=i*2.4+.3
- c.fillStyle=['#ffc987','#60f9ff','#e391ff','#ff9851','#95bbff'][i]
+ c.fillStyle=['#ffc987','#60f9ff','#e391ff','#ff9851','#95bbff'][i%5]
  for(let j=0;j<6+levels[i]*4;j++){
- const radius=22+i*4+7*Math.sin(j*5)
+ const radius=22+i%5*4+7*Math.sin(j*5)
  c.fillRect(Math.cos(a+Math.sin(j)*.27)*radius,Math.sin(a+Math.sin(j)*.27)*radius,1.2,1.2)
  }
  }
@@ -223,7 +303,7 @@ function drawIndustry(){
  }
  }
  if(s.builds[6]){
- c.rotate(phase*.04);c.translate(136,0)
+ c.rotate(s.clock*.04);c.translate(136,0)
  const r=2+s.builds[6]*1.4
  const g=c.createRadialGradient(-r*.4,-r*.4,.2,0,0,r)
  g.addColorStop(0,'#b7f8df');g.addColorStop(.55,'#3689ac');g.addColorStop(1,'#102940')

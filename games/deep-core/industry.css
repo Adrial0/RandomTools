@@ -1,3 +1,10 @@
+
+#valley:not([data-era="0"]) .road{position:absolute;left:0;right:0;top:53%;height:8px;background:#293244;border-block:1px solid #798497;box-shadow:0 2px 6px #01040e}
+.road i{position:absolute;height:5px;width:17px;background:linear-gradient(90deg,#ff8261 15%,#f6a144 16% 72%,#162638 73% 87%,#efffff 88%);animation:commute 17s linear infinite reverse}
+#valley:not([data-era="0"]) .warehouse{position:absolute;left:71%;top:36%;height:6%;width:19%;background:repeating-linear-gradient(90deg,#304256 0 8%,#f9b85a 8% 10%,#1b3548 10% 12%);border-top:5px solid #869dad;clip-path:polygon(0 28%,15% 0,30% 28%,50% 0,70% 28%,85% 0,100% 28%,100% 100%,0 100%)}
+.expanded .flyer{position:absolute;top:22%;left:8%;width:16px;height:14px;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%);background:#d8f0ff;animation:landing 13s ease-in-out infinite}
+@keyframes landing{0%{transform:translate(60vw,-24vh) rotate(-120deg)}55%,72%{transform:translate(0,12vh)}100%{transform:translate(2vw,-24vh)}}
+#valley.paused *,#valley.paused *:after{animation-play-state:paused!important}
 #surface{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#080f1a;color:#e7f4ff;padding:0;border:0;margin:0;border-radius:0;overflow:hidden}
 #surface[open]{display:flex;flex-direction:column}
 #valley{height:auto;min-height:0}
@@ -48,3 +55,44 @@
 #groundNav{padding:5px}
 #groundPanel{padding:10px}
 }
+.haul{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+#groundPanel input[type=number]{color:#d7f2ff;padding:7px;width:112px;background:#081621;border:1px solid #405470;border-radius:6px}
+#groundGoods{padding:7px 0;row-gap:6px;bottom:1%}
+#groundGoods strong{font-size:14px;margin:0}
+#plots{inset:32% 3% max(17%,104px)}
+#valley.expanded #plots{grid-template-columns:repeat(5,minmax(0,1fr))}
+#plots .plot{min-width:0}
+#plots .plot i{width:min(97%,21vh)}
+#plots .plot span{font-size:clamp(9px,.86vw,12px);padding:4px 6px;white-space:normal}
+#urban{position:absolute;inset:0;pointer-events:none}
+.city,.lift,.rail,.moon,.traffic,.port{position:absolute}
+.city{width:100%;height:38%;bottom:58%;background:url(skyline.png) center bottom/100% 100% no-repeat;transform-origin:bottom;transform:scaleY(var(--height,0));transition:transform 1.4s}
+[data-era="2"]{--height:.23}
+[data-era="3"]{--height:.46}
+[data-era="4"]{--height:.68}
+[data-era="5"]{--height:.85}
+[data-era="6"]{--height:1}
+.expanded .port{background:url(plants.png) 100% 100% /300% 200%;width:11%;aspect-ratio:1;bottom:57%;left:2%;filter:drop-shadow(0 4px 4px #031023)}
+.hasLift .lift{height:59%;top:-18%;left:81%;width:5px;background:linear-gradient(90deg,#293751,#d2e7fa,#3d617d);box-shadow:0 0 7px #73efff}
+.hasLift .lift:after{content:"";position:absolute;width:10px;height:19px;background:#ffca78;left:-3px;box-shadow:0 0 9px orange;animation:cabin 14s infinite alternate ease-in-out}
+.hasMoon .moon{width:10%;aspect-ratio:1;border-radius:50%;left:20%;top:6%;background:radial-gradient(circle at 27% 65%,#ddd6b9,#678faa 35%,#182745 68%);box-shadow:-2px 2px 12px #aceaff}
+#valley:not([data-era="0"]) .rail{width:100%;top:42%;height:5px;background:#19293a;border-block:1px solid #9db0bf;box-shadow:0 4px 5px #021120}
+.rail:after,.traffic:after{content:"";position:absolute;width:8%;height:100%;background:repeating-linear-gradient(to right,#a5fcff 0 6px,#36698a 6px 9px);animation:commute 12s linear infinite}
+.expanded .traffic{top:18%;width:100%;height:3px;transform:rotate(-5deg)}
+.traffic:after{background:linear-gradient(90deg,transparent,#cefaff);animation-duration:7s}
+.plot.built em{position:absolute;bottom:24%;right:20%;width:5px;height:5px;border-radius:50%;background:#ffda99;box-shadow:0 0 8px 2px #ffac42;animation:plantLight 2s infinite alternate}
+.plot.built:not([data-phase="0"]) i:after,.plot.built[data-phase="3"] i:before{content:"";position:absolute;bottom:0;left:-8%;width:44%;height:44%;background:inherit;filter:brightness(.82)}
+.plot.built[data-phase="3"] i:before{left:66%}
+.plot.built:is([data-phase="2"],[data-phase="3"]) em:after,.plot.built[data-plot="0"] em:after{content:"";position:absolute;bottom:7vh;right:3vw;width:12px;height:26px;background:radial-gradient(ellipse,#d4ebffa6,transparent 70%);animation:steam 3s infinite}
+@keyframes plantLight{to{opacity:.25}}
+@keyframes steam{to{transform:translate(12px,-34px) scale(2);opacity:0}}
+@keyframes commute{from{left:-10%}to{left:105%}}
+@keyframes cabin{from{top:28%}to{top:95%}}
+@media(max-width:900px),(max-aspect-ratio:6/5){
+#plots{inset:30% 1% max(25%,77px)}
+#plots .plot i{width:min(98%,9vh)}
+#plots .plot span{font-size:8px;padding:2px}
+#groundGoods{font-size:8px;padding:3px;row-gap:2px}
+#groundGoods strong{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){#valley *,#valley *:after{animation:none!important;transition:none!important}}

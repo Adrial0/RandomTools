@@ -22,7 +22,7 @@ const colors=['#65efcb','#ffc165','#ff7798','#b991ff','#64cdff','#ff9045','#9cff
 const names=['Miner','Hauler','Laser rig','Nanite','Surveyor','Demolition','Support','Gravity']
 const base=[5,35,350,32000,1100,1800,6500,18000],velocity=[1,1.8,1.3,1.65,1.6,1.1,1.4,1.2]
 const techFactor=(i,extra=0)=>(i===2?1.15:1.1)**(s.tech[i]+extra)
-const cap=()=>Math.min(50000,10*2**s.bays*(built(0)?2:1)),hold=()=>Math.floor((12+8*s.storage+(s.perks.bins?8:0))*(built(1)?2:1)*mkBonus(1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*techFactor(0)
+const cap=()=>Math.min(50000,Math.round(10*2**s.bays*(1+s.builds[0]/10))),hold=()=>Math.floor((12+8*s.storage+(s.perks.bins?8:0))*(1+s.builds[1]/10)*(1+.15*perkLevel("logistics"))*mkBonus(1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*techFactor(0)
 const limits=['','5 miners','First asteroid cleared + hauler','First prestige + hauler','3 asteroids cleared','3 asteroids + hauler','6 asteroids cleared','7 asteroids cleared']
 function available(i){return s.units[i]>0||[true,s.units[0]>=5,s.stage>=2&&s.units[1],s.cores&&s.units[1],s.stage>=4,s.stage>=4&&s.units[1],s.stage>=7,s.stage>=8][i]}
 function defaults(){
@@ -42,26 +42,24 @@ const sites=[
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
 const classBoost=(n,k,p=s.perks)=>mkBonus(k)*.1*Math.log2(1+n)*(k===4?(p.assay?2:p.spectra?1.5:1):(p.amplify?2:p.relay?1.5:1))
-const rangeLimit=()=>(s.perks.horizon?160:80)+s.industry.mk[7]*20+(evolved(7)?40:0)
+const rangeLimit=()=>(s.perks.horizon?160:80)+s.industry.mk[7]*20+40*tierSteps(7)
 const pickupRange=n=>Math.min(rangeLimit(),n*mkBonus(7)*(s.perks.field?20:12))
-const speedFactor=k=>velocity[k]*(k===0&&evolved(0)?1.5:1)*(k===0&&s.perks.shuttle||k===1&&s.perks.freight?1.5:k===3&&s.perks.nanoDrive?2:1)
-const strikeCount=k=>k===5?(s.perks.fracture?15:9)+(evolved(5)?3:0):1+Number(k===2&&!!s.perks.prism)+Number((k===2||k===3)&&evolved(k))
+const speedFactor=k=>velocity[k]*(k===0&&s.industry.mk[0]?1.2:1)*(k===0&&s.perks.shuttle||k===1&&s.perks.freight?1.5:k===3&&s.perks.nanoDrive?2:1)
+const strikeCount=k=>k===0?[1,1,1,2,2,3,3,5][s.industry.mk[0]]:k===5?(s.perks.fracture?15:9)+3*tierSteps(5):1+Number(k===2&&!!s.perks.prism)+((k===2||k===3)?tierSteps(k):0)
 const intervalFor=k=>drillSeconds[k]/mkBonus(k)/(k===0&&s.perks.auger?1.25:k===5&&s.perks.fuse?1.3:k===2&&s.perks.focus?1.35:k===3&&s.perks.swarm?1.5:1)
 const drillSeconds=[8,0,3,1,0,14]
 const output=Array(8).fill(0),unitSeconds=Array(8).fill(0)
-const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+classBoost(s.units[4],4))*(s.units[4]&&evolved(4)?1.15:1)
+const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+classBoost(s.units[4],4))*specialtyBoost(4)
 // Credits pay for deliveries. The minerals themselves go into construction inventory.
 const projectsInOrbit=[
- ['Orbital ring','Double dock capacity, up to 50,000 drones.',{0:500000,2:250000,5:100000}],
- ['Space elevator','Double every hauler’s cargo hold. Unload partial holds without waiting.',{2:1000000,5:500000,6:25000}],
- ['Planetary tractor beam','Pull up to 100 loose ore per second from every site to Earth.',{1:5000000,4:500000,7:100000}]
+ ['Orbital ring','+10% dock capacity per stage, up to 50,000.',{0:100000,10:20000,11:10000}],
+ ['Space elevator','+10% cargo per stage. At completion, unload partial holds immediately.',{10:100000,13:25000,12:10000}],
+ ['Planetary tractor beam','Pull 10 loose ore per second per stage from every site.',{11:250000,13:50000,14:10000}],
+ ['Dyson swarm','+15% factory output per stage and +50% on completion.',{10:500000,11:250000,15:50000}],
+ ['Orbital foundry','−3% drone credit prices per stage and −10% on completion.',{13:500000,15:100000,16:25000}],
+ ['Wormhole network','+25% loaded return speed per stage. Instant returns when complete.',{14:250000,17:100000,18:50000}],
+ ['Artificial planet','Collect 10% of new loose ore per stage. Unlock a second delivery port at completion.',{13:2000000,18:500000,19:100000}]
 ]
-projectsInOrbit.push(
- ['Dyson swarm','Solar collectors triple production across all factories.',{4:50000,11:5000,12:500}],
- ['Orbital foundry','Cut drone credit prices by 35%.',{5:100000,10:25000,13:5000}],
- ['Wormhole network','Instant return trips for loaded drones.',{7:100000,12:5000,14:1000}],
- ['Artificial planet','Remote receiving stations automatically collect every remaining ore pile.',{9:50000,13:10000,14:5000}]
-)
 const badges=[
  ['First contact','Mine your first block',1,'+1% drilling speed',()=>s.ore],
  ['Small business','Own 10 drones',10,'+2% ore value',count],
@@ -95,7 +93,7 @@ function oreCost(i){
  return {}
 }
 function stageCost(i){
- return {...Object.fromEntries(Object.entries(projectsInOrbit[i][2]).map(([m,n])=>[m,n/10])),...[{10:100,11:50},{13:100},{12:100,11:500}][i]}
+ return Object.fromEntries(Object.entries(projectsInOrbit[i][2]).map(([m,n])=>[m,Math.round(n/10*(1-.02*perkLevel('engineering')))]))
 }
 const enough=cost=>Object.entries(cost).every(([m,n])=>s.stock[m]>=n)
 function spend(cost){for(let [m,n] of Object.entries(cost))s.stock[m]-=n}
@@ -122,13 +120,27 @@ function inventory(){
  return '<article><b>Earth stockpile</b><p>Delivered ore earns credits and stays here for construction.</p>'+minerals.map(([name,,,price,hue,sat],i)=>'<div class="material"><span style="color:hsl('+hue+' '+sat+'% 74%)">◆ '+name+'</span><b>'+s.stock[i].toLocaleString()+'</b></div>').join('')+'</article>'
 }
 function loadOre(st,n){
- let bag={},left=n
- for(let m=0;m<10&&left;m++){
- let take=Math.min(left,st.ores?.[m]||0)
+ const bag={}
+ let left=n,total=0
+ for(let m=0;m<10;m++)if(st.ores?.[m])total+=urgency[m]
+ // Allocate a weighted share, then fill spare room with the highest priorities.
+ for(let j=0;j<10&&left&&total;j++){
+ const m=((st.cursor||0)+j)%10
+ if(!st.ores[m])continue
+ const take=Math.min(st.ores[m],left,Math.floor(n*urgency[m]/total))
  if(take){bag[m]=take;st.ores[m]-=take;left-=take}
  }
- // Old saves know the value of cargo but have no mineral manifest.
- if(left)bag[0]=(bag[0]||0)+left
+ while(left){
+ let best=-1
+ for(let j=0;j<10;j++){
+ const m=((st.cursor||0)+j)%10
+ if(st.ores?.[m]&&(best<0||urgency[m]>urgency[best]))best=m
+ }
+ if(best<0){bag[0]=(bag[0]||0)+left;break}
+ const take=Math.min(left,st.ores[best])
+ bag[best]=(bag[best]||0)+take;st.ores[best]-=take;left-=take
+ }
+ st.cursor=((st.cursor||0)+1)%10
  return bag
 }
 function deliver(cash,n,bag){
@@ -207,7 +219,7 @@ function systemsHud(){
  $('claim').textContent=e.cooldown?(e.id===4?'Salvaged':'Ready in '+Math.ceil(e.cooldown)+'s'):action
  }
 }
-const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+classBoost(s.units[6],6))*(s.units[6]&&evolved(6)?1.15:1)
+const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+classBoost(s.units[6],6))*specialtyBoost(6)
 const unlocked=b=>b.tier<=s.range
 // Name, hardness, minimum power, sale price, hue, saturation.
 const minerals=[
@@ -280,7 +292,7 @@ function hit(b,d){
  let i=d.i,j=b.target[i]
  if(j<0)return
  let m=b.grid[i][j],st=b.state
- let damage=(st.damage[i*128+j]||0)+power()
+ let damage=(st.damage[i*128+j]||0)+power()*(!d.k&&s.industry.mk[0]>=6?2:1)
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
  delete st.damage[i*128+j]
  if(++st.removed[i][j]===veinSize){scanColumn(b,i);refreshSurface(b)}
@@ -288,14 +300,17 @@ function hit(b,d){
  output[d.k]++;mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
  let price=minerals[m][3]*value()*(m===6&&won(3)?1.1:1)
- if(!d.k&&!s.drop){d.bag={[m]:1};d.n=1;d.load=price;d.home=true}
+ if(!d.k&&s.industry.mk[0]>=4&&rnd()<.2)deliver(price,1,{[m]:1})
+ else if(!d.k&&!s.drop){d.bag??={};d.bag[m]=(d.bag[m]||0)+1;d.n++;d.load+=price;d.home=true}
+ else if(s.builds[6]&&(st.share=(st.share||0)+s.builds[6])>=10){st.share-=10;deliver(price,1,{[m]:1})}
  else{st.ores??=Array(10).fill(0);st.ores[m]++;st.n++;st.cash+=price;dropped++}
  if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65})
 }
 function extract(b,d){
  d.t=0
  let origin=d.i,previous=b.left
- for(let j=0;j<strikeCount(d.k)&&b.available;j++){
+ const strikes=strikeCount(d.k)+Number(!d.k&&evolved(0)&&rnd()<.15)
+ for(let j=0;j<strikes&&b.available;j++){
  d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
  hit(b,d)
  }
@@ -457,17 +472,20 @@ function dispatch(capacity){
  for(let b of bodies){
  let pending=b.state.n-b.hauling*capacity
  if(pending<=0)continue
- let score=pending*(b.state.cash/b.state.n)*b.state.priority/b.r
+ let score=pending*b.state.priority*b.supply/b.r
  if(score>best){best=score;id=b.id}
  }
  return id
 }
 function step(dt){
- produce(dt);for(let k=0;k<8;k++)unitSeconds[k]+=s.units[k]*dt
+ produce(dt);autoBuild(dt);prioritize();for(let k=0;k<8;k++)unitSeconds[k]+=s.units[k]*dt
  advanceEvent(dt);s.clock+=dt;active=working=loose=0
  for(let b of bodies){
- if((built(2)||built(6))&&b.state.n){
- let st=b.state;st.pull=built(6)?st.n:(st.pull||0)+dt*100
+ let priority=0
+ for(let m=0;m<10;m++)if(b.state.ores?.[m])priority=Math.max(priority,urgency[m])
+ b.supply=(priority||1)*(s.industry.route===2?b.state.cash/(b.state.n||1):1)
+ if((s.builds[2]||built(6))&&b.state.n){
+ let st=b.state;st.pull=built(6)?st.n:(st.pull||0)+dt*10*s.builds[2]
  let n=Math.min(st.n,Math.floor(st.pull))
  if(n){let cash=st.cash*n/st.n;deliver(cash,n,loadOre(st,n));st.cash-=cash;st.n-=n;st.pull-=n;if(!st.n)st.pull=0}
  }
@@ -509,6 +527,10 @@ function step(dt){
  if(returning){
  let f=58/Math.max(58,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
+ if(built(6)&&d.home){
+ const px=136*Math.cos(s.clock*.04),py=136*Math.sin(s.clock*.04)
+ if((d.x-px)**2+(d.y-py)**2<(d.x-d.tx)**2+(d.y-d.ty)**2){d.tx=px;d.ty=py}
+ }
  if(d.home&&k===1)active++
  }else if(k===1){
  let angle=(d.i+d.offset)*tau/64,r=b.size+d.hover+4
@@ -530,7 +552,11 @@ function step(dt){
  if(!st.n)continue
  d.t+=dt
  if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=6){
- d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
+ d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0
+ if(s.industry.mk[1]>=5&&rnd()<(s.industry.mk[1]===7?.5:.25)){
+ output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)
+ }
+ }
  }else if(k<4||k===5){
  if((d.t+=dt)>=timings[k])extract(b,d)
  }
@@ -586,8 +612,8 @@ function siteHud(){
 function cost(i,n){
  let u=s.units[i],sum=0
  // Price each unit separately so bulk orders follow the same per-type curve.
- for(let j=u;j<u+n;j++)sum+=Math.ceil(base[i]*(1+j/4)**2.75)
- return built(4)?Math.ceil(sum*.65):sum
+ for(let j=u;j<u+n;j++)sum+=Math.ceil(base[i]*(1+j/4)**2.75*(1-.03*s.builds[4]-(built(4)?.1:0)))
+ return sum
 }
 const lab=()=>s.perks.lab||s.ore>=1000||s.tech.some(Boolean)
 const projects=['Ion engines','Drill heads','Sale contracts','Orbital docks','Cargo holds','Communications','Drill power']
@@ -645,12 +671,22 @@ for(const [,root,classes] of branches)for(const k of classes){
 }
 parentSkill.gate='convoy'
 parentSkill.beacon='offline'
+const industrialPaths=[
+ ['Production',[['industry','Industrial expertise',1,'+10% factory production per level.',20],['recycle','Recycling',2,'+2% chance per batch to recover its inputs per level.',15],['temporal','Temporal processing',2,'+10% offline factory throughput per level.',10]]],
+ ['Construction',[['assembly','Efficient assembly',1,'−2% drone materials per level, rounded per unit. Minimum one of each input.',20],['engineering','Mega engineering',2,'−2% stage materials per level.',15],['inherit','Industrial inheritance',3,'Keep one additional level of each Earth upgrade after prestige per level.',10]]],
+ ['Fleet control',[['logistics','Advanced logistics',1,'+15% hauler capacity per level.',15],['smart','Smart manufacturing',2,'Set output limits in Earth factories.',1],['shipyard','Automated shipyards',3,'Select drone classes in Retrofits. Build one per selected class every five seconds when affordable.',1]]]
+]
+for(const [,path] of industrialPaths)path.forEach(([id,name,price,info,max],i)=>{
+ perks.push([id,name,price,info,max>1,max])
+ if(i)parentSkill[id]=path[i-1][0]
+})
+const maxed=id=>(s.perks[id]||0)>=(skill(id)[5]||(skill(id)[4]?Infinity:1))
 const skill=id=>perks.find(p=>p[0]===id)
 const readySkill=id=>!parentSkill[id]||!!s.perks[parentSkill[id]]
 let inspecting='yield'
 function node(id){
  const [,title,cost,,repeat]=skill(id),n=s.perks[id]||0
- const status=n?(repeat?'Level '+n:'✓ Owned'):readySkill(id)?'✧ '+cost:'Locked · '+cost
+ const status=maxed(id)?'✓ Max':n?(repeat?'Level '+n:'✓ Owned'):readySkill(id)?'✧ '+cost:'Locked · '+cost
  return '<button class="node '+(n?'learned':readySkill(id)?'readyNode':'')+'" data-skill="'+id+'" aria-pressed="'+(id===inspecting)+'">'+title+'<small>'+status+'</small></button>'
 }
 function showTree(){
@@ -660,11 +696,12 @@ function showTree(){
  return '<div class="branch" style="--path:'+color+'"><h3>'+name+'</h3>'+node(root)+'<div class="fork">'+classes.map(k=>
  '<div class="lane"><div class="emblem" style="background-position:'+((k%4)*100/3)+'% '+(k<4?0:100)+'%"></div><b>'+names[k]+'</b>'+paths[k].map(p=>node(p[0])).join('')+'</div>').join('')+'</div>'+(extra?'<div class="sideSkill"><small>Also from '+skill(root)[1]+'</small>'+node(extra)+'</div>':'')+'</div>'
  }).join('')
+ tree.insertAdjacentHTML('afterbegin',industrialPaths.map(([name,path])=>'<div class="branch" style="--path:#f8c679"><h3>'+name+'</h3>'+path.map(([id])=>node(id)).join('')).map(h=>h+'</div>').join(''))
  tree.scrollTop=y
- const [id,title,price,info,repeat]=skill(inspecting),owned=s.perks[id]&&!repeat,need=parentSkill[id]
+ const [id,title,price,info,repeat]=skill(inspecting),owned=maxed(id),need=parentSkill[id]
  const buy=$('learn')
  $('coreCount').textContent=fmt(balance())+' available · '+fmt(s.cores)+' earned'
- $('skillName').textContent=title+(repeat?' · Level '+(s.perks[id]||0):'')
+ $('skillName').textContent=title+(repeat?' · Level '+(s.perks[id]||0)+(skill(id)[5]?' / '+skill(id)[5]:''):'')
  $('skillInfo').textContent=info+(id==='yield'?' Current bonus +'+20*(s.perks.yield||0)+'%.':id==='offline'?' Current limit '+offlineHours()+' hours.':'')
  const k=paths.findIndex(path=>path.some(p=>p[0]===id))
  if((k===4||k===6)&&s.units[k]){
@@ -677,12 +714,13 @@ function showTree(){
 }
 const balance=()=>s.cores-perks.reduce((n,[id,,price])=>n+(s.perks[id]||0)*price,0)
 const offlineHours=()=>8+(won(6)?1:0)+(s.perks.offline||0)
-const returnSpeed=()=>during(3)||built(5)?1e9:s.perks.gate?4:1
+const returnSpeed=()=>during(3)||built(5)?1e9:(s.perks.gate?4:1)*(1+.25*s.builds[5])
 const respawnDelay=()=>s.perks.beacon?15:90
 const reward=()=>Math.floor((s.stage-1)/5)
 function prestigePanel(){
  const earned=reward(),cleared=s.stage-1
- let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p>'+cleared+' asteroids cleared this run · '+(5-cleared%5)+' until the next core.</p><p>Reset your fleet, credits, sites and Earth upgrades. Keep cores, permanent upgrades, stockpile, structures and achievements.</p><button id="reset" '+(!earned||real?'disabled':'')+'>Prestige for '+earned+' core'+(earned===1?'':'s')+'</button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p>'+cleared+' asteroids cleared this run · '+(5-cleared%5)+' until the next core.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Earth upgrade. Keep cores, permanent upgrades, stockpile, structures and achievements.</p><button id="reset" '+(!earned||real?'disabled':'')+'>Prestige for '+earned+' core'+(earned===1?'':'s')+'</button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ for(const [name,path] of industrialPaths)html+='<button class="pathLink" data-path="'+path[0][0]+'" style="--path:#f8c679"><b>'+name+'</b><span>Industry ↗</span></button>'
  for(const [name,root,classes,color] of branches){
  html+='<button class="pathLink" data-path="'+root+'" style="--path:'+color+'"><b>'+name+'</b><span>'+classes.map(k=>names[k]).join(' · ')+' ↗</span></button>'
  }
@@ -694,7 +732,7 @@ function addConvoy(){
 }
 function unlockPerk(id){
  const perk=perks.find(p=>p[0]===id)
- if(real||!perk||!readySkill(id)||balance()<perk[2]||(!perk[4]&&s.perks[id]))return
+ if(real||!perk||!readySkill(id)||balance()<perk[2]||maxed(id))return
  if(id==='convoy'&&count()>49995){alert('Make room for five drones by prestiging first.');return}
  s.perks[id]=(s.perks[id]||0)+1
  if(id==='convoy'){addConvoy();syncFleet()}
@@ -702,8 +740,12 @@ function unlockPerk(id){
 }
 function prestige(){
  let gain=reward()
- if(real||!gain||!confirm('Prestige for '+gain+' core(s)? Reset drones, credits, cargo, asteroids and Earth upgrades. All permanent upgrades and unused cores carry over.'))return
+ if(real||!gain||!confirm('Prestige for '+gain+' core(s)? Reset drones, credits, cargo, asteroids and Earth upgrades. Factory levels, retrofits, stock, structures, inherited levels and unused cores carry over.'))return
+ const previous=s
  s={...fresh(),industry:s.industry,stock:s.stock,builds:s.builds,awards:s.awards,cleared:s.cleared,diamonds:s.diamonds,cores:s.cores+gain,perks:{...s.perks}}
+ const keep=perkLevel('inherit')
+ for(let key of ['bays','storage','powerLevel','range'])s[key]=Math.min(keep,previous[key]||0)
+ s.tech=previous.tech.map(v=>Math.min(keep,v))
  if(s.perks.convoy)addConvoy()
  checkAwards()
  world();save();$('scroll').scrollTop=0
@@ -717,7 +759,7 @@ function fleetStats(){
  if(!el)continue
  let n=s.units[i],html=''
  if(i===4||i===6||i===7){
- const metric=i===7?pickupRange:v=>classBoost(v,i)
+ const metric=i===7?pickupRange:v=>v?(1+classBoost(v,i))*[1,1.15,1.3,1.5][tierSteps(i)]-1:0
  const format=v=>i===7?'+'+v+' km':'+'+number(v*100)+'%'
  const title=i===7?'Hauler pickup range':i===6?'Fleet drilling speed':'Ore value'
  html=row(title,format(metric(n)))+row('After buying '+batch,format(metric(n+batch)))
@@ -743,10 +785,11 @@ function menu(){
  if(!tab){
  html='<div class="row"><small>Build quantity</small><select class="push" id="batch">'+[1,10,100,1000].map(n=>'<option '+(n===batch?'selected':'')+' value="'+n+'">×'+n+'</option>').join('')+'</select></div>'
  html+='<p>Rates use the last minute of game time, including travel and idle time.</p>'
- let info=['Mines one block at a time.',hold()+' ore per trip · '+Number(speedFactor(1).toFixed(2))+'× speed','Up to '+strikeCount(2)+' sectors · drops ore','Up to '+strikeCount(3)+' sectors · drops ore','Increases the value of newly mined ore','Hits up to '+strikeCount(5)+' blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
+ let info=['Up to '+strikeCount(0)+' sectors per cycle.',hold()+' ore per trip · '+Number(speedFactor(1).toFixed(2))+'× speed','Up to '+strikeCount(2)+' sectors · drops ore','Up to '+strikeCount(3)+' sectors · drops ore','Increases the value of newly mined ore','Hits up to '+strikeCount(5)+' blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
  for(let i of [0,1,2,4,5,6,7,3]){
  html+='<article class="unit" style="--accent:'+colors[i]+'"><div class="row"><div class="ship" style="background-position:'+((i%4)*100/3)+'% '+(i<4?0:100)+'%"></div><div><b>'+names[i]+' · Mk '+(1+s.industry.mk[i])+'</b><p>'+info[i]+'</p></div><strong class="push">'+s.units[i]+'</strong></div>'
  if(available(i))html+='<div id="work'+i+'"></div>'
+ if(i===1)html+=haulSelect()
  if(!i)html+='<button id="mode" '+(s.units[1]?'':'disabled')+'>Cargo · '+(s.drop?'Drop for haulers':'Deliver to Earth')+' ⇄</button><p>'+(s.units[1]?'Switch delivery mode for new ore.':'Build a hauler to enable ore drops.')+'</p>'
  html+=available(i)?'<div id="parts'+i+'"></div><button data-buy="'+i+'"></button></article>':'<p class="locked">'+limits[i]+'</p></article>'
  }}
@@ -773,6 +816,7 @@ function menu(){
  if($('priority'))$('priority').onchange=e=>{bodies[selected].state.priority=+e.target.value;rebalance()}
  if($('quantity'))$('quantity').onchange=e=>quantity=+e.target.value
  if($('site'))$('site').onchange=e=>{selected=+e.target.value;let normal=scale/zoom;fit();zoom=Math.min(1,Math.min(W,H)/(normal*(bodies[selected].r+110)*2));menu()}
+ if($('haulMode'))$('haulMode').onchange=e=>{s.industry.route=+e.target.value;menu();save()}
  if($('batch'))$('batch').onchange=e=>{batch=+e.target.value;hud()}
  hud()
 }
@@ -787,7 +831,8 @@ function hud(){
  $('pause').textContent=paused?'Resume':'Pause'
  document.querySelectorAll('[data-buy]').forEach(el=>{
  let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===5):count()+batch>cap()
- if(!tab&&$('parts'+i))$('parts'+i).innerHTML=requirements(droneParts(i,batch));if(tab===1&&$('need'+i))$('need'+i).innerHTML=requirements(oreCost(i))
+ if(!tab&&$('parts'+i))$('parts'+i).innerHTML=requirements(droneParts(i,batch))
+ if(tab===1&&$('need'+i))$('need'+i).innerHTML=requirements(oreCost(i))
  el.disabled=full||s.cash<p||!enough(tab?oreCost(i):droneParts(i,batch));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
  let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-58))
  let deficit=demand-capacity
@@ -844,7 +889,7 @@ function orbitArt(){
  }
  if(beam){
  for(let i=0;i<beam;i++){let a=i*tau/10-phase*.07;arc(69,a,a+.27,'#c798ff',2)}
- if(built(2))for(let b of bodies)if(b.state.n){
+ if(s.builds[2])for(let b of bodies)if(b.state.n){
  c.strokeStyle='#ac88fb73';c.beginPath();c.moveTo(0,0);c.lineTo(b.x,b.y);c.stroke()
  c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(b.x*f,b.y*f,4,4)}
  }
@@ -1233,7 +1278,7 @@ if(s.time&&!paused){
  let before=s.cash
  // Replay actual trips with a bounded number of simulation updates.
  let interval=Math.max(.25,seconds/Math.min(60000,3000000/count()))
- for(let t=0;t+interval<=seconds;t+=interval)step(interval)
+ offlineFactory=true;for(let t=0;t+interval<=seconds;t+=interval)step(interval);offlineFactory=false
  $('note').textContent='Offline deliveries +₡ '+fmt(s.cash-before);setTimeout(()=>$('note').textContent='',7000);save()}}
 let last=performance.now(),tick=last,frames=0,update=0
 function frame(now){
