@@ -20,6 +20,12 @@ header{z-index:6}
 #dispatchControls .routing{margin:0;padding:0 10px 9px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dispatchControls label{font-size:11px;color:#a9bdd0;min-width:0}
 #dispatchControls select{display:block;width:100%;margin-top:4px}
+.fleetOrder{margin-bottom:12px}
+#fleetOrder{width:100%;min-height:46px;font-size:15px}
+#fleetOrder:enabled{background:var(--mint);color:#082921;border-color:var(--mint)}
+#fleetOrder:enabled:hover{background:#a4ffe6}
+.fleetTargetBadge{display:block;color:var(--mint);margin-bottom:6px}
+.mission .fleetTargetBadge{margin-top:2px}
 .mapDock{position:absolute;left:12px;right:12px;bottom:12px;justify-content:space-between;gap:8px;pointer-events:none}
 .mapDock .tools,.mapDock #siteNav{position:relative;inset:auto;pointer-events:auto}
 .mapDock .tools{gap:6px}

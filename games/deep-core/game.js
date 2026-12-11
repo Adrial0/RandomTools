@@ -195,6 +195,7 @@ function enterOrbit(old){
 }
 function departOrbit(){
  const planet=bodies.pop()
+ if(s.fleetTarget===rogueId)s.fleetTarget=null
  for(let d of ships){
  if(d.pin===rogueId)d.pin=-1
  // A loaded ship keeps its return trip and mineral manifest.
@@ -699,6 +700,7 @@ function world(){
  }
  bodies=sites.map((_,i)=>spawn(i,s.fields?.[i]))
  if(during(5))enterOrbit(s.fields?.[rogueId])
+ if(!validFleetTarget(bodies[s.fleetTarget]))s.fleetTarget=null
  ships=[];selected=0;dust=[];history=[];income=rate=working=active=extraction=collection=demand=elapsed=mined=dropped=delivered=0
  if(!s.fields){
  // Settle legacy cargo once and carry over the old site's depletion fraction.
@@ -757,7 +759,11 @@ function inMiningRegion(b){
  const region=b.kind==='Planet'?3:b.kind==='Moon'?2:1
  return !s.miningRegion||!b.rogue&&s.miningRegion===region
 }
+function validFleetTarget(b){
+ return b&&unlocked(b)&&!b.state.off
+}
 function keepsTarget(d){
+ if(s.fleetTarget!=null)return d.id===s.fleetTarget
  const site=bodies[d.id]
  if(mineable(bodies[d.pin]))return d.id===d.pin
  if(s.strategy===5)return false
@@ -779,6 +785,7 @@ function canStageAt(d,b){
   Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.4+d.hover+30
 }
 function choose(d,redirect=false){
+ if(s.fleetTarget!=null)return s.fleetTarget
  if(mineable(bodies[d.pin]))return d.pin
  if(s.strategy===5)return -1
  const current=bodies[d.id]
@@ -814,13 +821,13 @@ function rebalance(redirect=false){
  for(let b of bodies)b.assigned=0
  // Count existing commitments before placing unassigned drones.
  for(let d of ships)if(d.k!==1){
- if(mineable(bodies[d.pin]))bodies[d.pin].assigned++
+ if(s.fleetTarget==null&&mineable(bodies[d.pin]))bodies[d.pin].assigned++
  else if(!redirect&&keepsTarget(d))bodies[d.id].assigned++
  }
  for(let d of ships){
  if(d.k===1||!redirect&&keepsTarget(d))continue
  assignMiningRoute(d,redirect)
- if(d.id>=0&&d.id!==d.pin)bodies[d.id].assigned++
+ if(d.id>=0&&(s.fleetTarget!=null||d.id!==d.pin))bodies[d.id].assigned++
  }
  reroute=false
 }
@@ -872,7 +879,7 @@ function step(dt){
  for(let d of ships)if(d.id>=0){
  const b=bodies[d.id]
  if(d.k===1){if(!d.home)b.hauling++}
- else if(!d.home&&!b.left&&canStageAt(d,b))d.holdSlot=b.holdSlots++
+ else if(!d.home&&!mineable(b)&&(b.id===s.fleetTarget||!b.left&&canStageAt(d,b)))d.holdSlot=b.holdSlots++
  else if(mineable(b)){
  // The staging slot already spreads the fleet around this orbit. Start
  // mining along that bearing, even if the replacement arrived mid-flight.
@@ -1035,9 +1042,22 @@ function orbitalScale(){
  const reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r+(b.kind?b.size:0)))
  return Math.min(W/(reach+115)*.53,H/(reach+100)*.55)
 }
+function setFleetTarget(id){
+ if(id!=null&&!validFleetTarget(bodies[id]))return
+ s.fleetTarget=id
+ rebalance(true)
+ menu()
+ save()
+}
 function sitePanel(){
  let b=bodies[selected],st=b.state
- let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
+ const targeted=s.fleetTarget===selected
+ const activeSite=bodies[s.fleetTarget]
+ let html='<div class="fleetOrder">'+(targeted?'<small class="fleetTargetBadge">Fleet target</small>':'')+
+  '<button id="fleetOrder" '+(validFleetTarget(b)?'':'disabled')+'>'+(targeted?'Resume auto routing':'Send miners here')+'</button>'+
+  (activeSite&&!targeted?'<p>Fleet target · '+activeSite.name+'</p>':'')+
+  (!validFleetTarget(b)?'<p>'+(unlocked(b)?'Enable mining at this site first.':'This site is out of range.')+'</p>':'')+'</div>'
+ html+='<select id="site" aria-label="Mining site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(q.id===s.fleetTarget?' · Fleet target':'')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
  if(b.rogue)html+='<p>Use + to reserve drones. Loaded cargo returns safely. Collect loose ore before departure.</p>'
  html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b>'
  if(b.kind)html+='<p>'+drillEffort(b)+'× drilling time per cycle at this site</p>'
@@ -1061,6 +1081,7 @@ function siteHud(){
  let b=bodies[selected],st=b.state
  $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
+ $('fleetTargetBadge').hidden=s.fleetTarget!==selected
  const navName=$('siteNavName')
  if(navName.textContent!==b.name)navName.textContent=b.name
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
@@ -1795,11 +1816,18 @@ document.onclick=e=>{
  if(a.tab!=null){tab=+a.tab;menu()}
  if(a.buy!=null){buy(+a.buy);if(!motion.matches)pulse=1}
  if(a.test)demo(+a.test)
+ if(e.target.id==='fleetOrder'){
+  setFleetTarget(s.fleetTarget===selected?null:selected)
+  $('fleetOrder').focus({preventScroll:true})
+ }
  if(a.add!=null)reserve(+a.add,true)
  if(a.remove!=null)reserve(+a.remove,false)
  if(['recall','disable'].includes(e.target.id)){
  let st=bodies[selected].state
- if(e.target.id==='disable')st.off=!st.off
+ if(e.target.id==='disable'){
+  st.off=!st.off
+  if(st.off&&s.fleetTarget===selected)s.fleetTarget=null
+ }
  for(let d of ships)if(d.pin===selected)d.pin=-1
  rebalance();menu()}
  if(e.target.id==='openTree'||a.path){
