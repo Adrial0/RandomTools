@@ -271,16 +271,22 @@ function mineralAt(b,i,j){
 // Keep the compact terrain grid. Each cell contains 50 independently mined units.
 const veinSize=50
 function refreshSurface(b){
- // Each sector exposes its own outermost accessible layer, even on uneven terrain.
+ // On a moon or planet, keep each working face within six percent of the
+ // shallowest remaining face. Empty sectors no longer constrain the front.
+ const shallowest=b.kind?Math.max(...b.surfaceDepth):0
+ const limit=Math.max(0,shallowest-.06)
  b.rim=[]
- for(let i=0;i<64;i++)if(b.target[i]>=0)b.rim.push(i)
+ for(let i=0;i<64;i++){
+ b.openFace[i]=Number(b.target[i]>=0&&(!b.kind||b.surfaceDepth[i]>=limit))
+ if(b.openFace[i])b.rim.push(i)
+ }
 }
 function nearestSector(b,sector,direction,limit=Infinity){
  for(let distance=1;distance<=32;distance++){
  const preferred=(sector+direction*distance+64)%64
- if(b.target[preferred]>=0&&(b.sectorFleet?.[preferred]||0)<limit)return preferred
+ if(b.openFace[preferred]&&(b.sectorFleet?.[preferred]||0)<limit)return preferred
  const alternate=(sector-direction*distance+64)%64
- if(b.target[alternate]>=0&&(b.sectorFleet?.[alternate]||0)<limit)return alternate
+ if(b.openFace[alternate]&&(b.sectorFleet?.[alternate]||0)<limit)return alternate
  }
  return sector
 }
@@ -296,12 +302,21 @@ function moveToMiningSector(d,b,sector){
 function scanColumn(b,i){
  const st=b.state
  let j=st.depth[i]-1
+ if(b.kind){
+ // A deeper seam becomes available after the material above it is removed.
+ while(j>=0&&st.removed[i][j]>=b.unitsPerVein)j--
+ b.surfaceDepth[i]=(j+1)/st.depth[i]
+ b.target[i]=j>=0&&minerals[b.grid[i][j]][2]<=power()?j:-1
+ return
+ }
  while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>power()))j--
  b.target[i]=j
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
  b.sectorFleet??=new Uint32Array(64)
+ b.openFace??=new Uint8Array(64)
+ b.surfaceDepth??=new Float64Array(64)
  for(let i=0;i<64;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
@@ -321,7 +336,7 @@ function label(b){
 function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>power())?.[2]}
 function hit(b,d){
  let i=d.i,j=b.target[i]
- if(j<0)return
+ if(!b.openFace[i])return
  let m=b.grid[i][j],st=b.state
  let damage=(st.damage[i*128+j]||0)+power()*(m>=6&&known('rare')?2:1)*(!d.k&&s.industry.mk[0]>=6?2:1)
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
@@ -348,14 +363,14 @@ function extract(b,d){
  hit(b,d)
  }
  d.i=origin
- if(b.kind&&b.available&&!d.home&&b.target[origin]>=0){
+ if(b.kind&&b.rim.length&&!d.home&&b.openFace[origin]){
  const share=Math.ceil(b.extractors/b.rim.length)
  // Reassign only excess miners and only between cycles.
  if(b.sectorFleet[origin]>Math.max(2,Math.ceil(share*1.5))){
  moveToMiningSector(d,b,nearestSector(b,origin,d.offset<.5?1:-1,share))
  }
  }
- if(!b.available)dirty=reroute=true
+ if(!b.rim.length)dirty=reroute=true
  if(!b.left){
  if(!b.rogue){s.stage++;s.cleared++;s.research.data+=10}
  for(let unit of ships)if(unit.pin===b.id)unit.pin=-1
@@ -544,7 +559,7 @@ function route(d,id){
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*dockRadius/b.r;d.y=b.y*dockRadius/b.r}
 }
 function mineable(b){
- return b&&unlocked(b)&&b.available>0&&!b.state.off
+ return b&&unlocked(b)&&b.rim.length>0&&!b.state.off
 }
 function inMiningRegion(b){
  const region=b.kind==='Planet'?3:b.kind==='Moon'?2:1
@@ -710,7 +725,7 @@ function step(dt){
  const angle=(d.i+d.offset)*tau/64,r=b.size*1.23+d.hover
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
- if(b.target[d.i]<0){
+ if(!b.openFace[d.i]){
  const direction=d.offset<.5?1:-1
  let sector=d.i
  if(b.kind&&isExtractor(k))sector=nearestSector(b,d.i,direction,Math.max(1,Math.ceil(b.extractors/b.rim.length)))
@@ -790,6 +805,7 @@ function siteHud(){
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
  $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
+ if(b.kind&&unlocked(b)&&b.left&&!b.rim.length)$('left').textContent='Upgrade drill power to clear the surface'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
