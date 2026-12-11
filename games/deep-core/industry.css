@@ -1,0 +1,50 @@
+#surface{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#080f1a;color:#e7f4ff;padding:0;border:0;margin:0;border-radius:0;overflow:hidden}
+#surface[open]{display:flex;flex-direction:column}
+#valley{height:auto;min-height:0}
+#surface .groundTop{flex-shrink:0}
+#groundPanel [data-stop]:enabled{color:#c6dff5;background:#182b40}
+#groundPanel button:disabled{opacity:.75}
+#groundPanel .ship{width:64px;height:64px;background-image:url(drones.png);background-size:400% 200%;flex:none}
+#groundPanel .material,#panel [id^="parts"] .material{font-size:12px}
+@media(min-width:901px) and (min-aspect-ratio:6/5){
+#plots .plot i{width:min(100%,25vh)}
+}
+.groundTop{display:flex;align-items:center;gap:18px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0c1623}
+.groundTop b{letter-spacing:4px}
+#balanceEarth{margin-left:auto;font-size:19px}
+.groundLayout{flex:1;min-height:0;display:grid;grid-template-columns:1fr min(410px,36vw)}
+#valley{position:relative;overflow:hidden;background:#132240 url(surface.png) center/100% 100% no-repeat;isolation:isolate}
+#plots{position:absolute;inset:32% 5% 12%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr}
+#plots .plot{display:grid;position:relative;place-items:center;align-content:end;width:100%;height:100%;border:0;background:transparent;padding:0;box-shadow:none;overflow:visible}
+.plot i{position:absolute;bottom:5%;width:min(100%,32vh);aspect-ratio:1;background:url(plants.png) no-repeat;background-size:300% 200%;transform:scale(var(--growth));transform-origin:center bottom;filter:drop-shadow(0 10px 6px #020718aa);pointer-events:none}
+.plot.empty:before{content:'';position:absolute;width:60%;height:38%;bottom:7%;background:#78ffed12;border:1px dashed #b1fff093;border-radius:50%}
+.plot span{position:relative;color:#cfecff;background:#061321e8;border:1px solid #608cb0;border-radius:5px;font:600 12px system-ui;padding:6px 10px;z-index:1}
+.plot:hover span,.plot.built span{color:#86ffe5;border-color:#4cccb5}
+#groundGoods{position:absolute;bottom:2%;left:2%;right:2%;background:#07121feb;border:1px solid #385266;display:grid;grid-template-columns:repeat(5,1fr);border-radius:10px;padding:12px 0;text-align:center;color:#bccee2;font-size:12px}
+#groundGoods strong{display:block;font:600 17px monospace;margin-top:4px}
+#terminal{display:flex;flex-direction:column;min-height:0;background:#0a1422;border-left:1px solid var(--line)}
+#groundNav{display:flex;gap:4px;padding:14px 10px;border-bottom:1px solid var(--line)}
+#groundNav button{flex:1;justify-content:center;font-size:12px;padding:10px 3px}
+#groundNav .chosen,[data-land]{color:var(--mint);background:#113534;border-color:#317e73}
+#groundPanel{overflow:auto;min-height:0;padding:18px;scrollbar-width:thin}
+#groundPanel article{margin:12px 0;padding:15px;border:1px solid #243c52}
+#groundPanel p{line-height:1.55;margin:8px 0}
+#groundPanel article>strong{float:right}
+#groundPanel button,[data-land]{margin-top:9px;width:100%;justify-content:center}
+#groundPanel button:enabled{background:#64efd0;color:#061a20}
+#groundPanel progress{width:100%;accent-color:var(--mint)}
+#groundPanel select{max-width:115px}
+@media(max-width:900px),(max-aspect-ratio:6/5){
+.groundLayout{grid-template-columns:1fr;grid-template-rows:43% 57%}
+.groundTop{gap:7px;padding:6px 8px}
+.groundTop small{display:none}
+.groundTop b{font-size:11px;letter-spacing:1px}
+#balanceEarth{font-size:13px}
+#plots{inset:28% 1% 18%}
+.plot i{width:min(90%,12vh)}
+.plot span{font-size:9px;padding:3px}
+#groundGoods{font-size:9px;padding:4px 0;align-items:end}
+#groundGoods strong{font-size:12px;margin:0}
+#groundNav{padding:5px}
+#groundPanel{padding:10px}
+}

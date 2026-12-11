@@ -82,11 +82,14 @@ function createFleetRenderer(){
  const detail=gl.getUniformLocation(program,'detail')
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art.drones)
+ function upload(){
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fleetModels())
+ gl.generateMipmap(gl.TEXTURE_2D)
+ }
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
- gl.generateMipmap(gl.TEXTURE_2D)
+ upload()
  gl.enable(gl.BLEND)
  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
@@ -98,8 +101,12 @@ function createFleetRenderer(){
  gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
  gl.vertexAttribDivisor(0,1)
  let data=new Float32Array(0)
- return function(list,radius){
+ let stale=false
+ render.invalidate=()=>{stale=true}
+ return render
+ function render(list,radius){
   if(gl.isContextLost())return false
+  if(stale){upload();stale=false}
   if(layer.width!==W||layer.height!==H){
    layer.width=W;layer.height=H
    gl.viewport(0,0,W,H)
