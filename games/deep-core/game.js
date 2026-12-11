@@ -39,7 +39,7 @@ const sites=[
  ['Helios','Exotic',1700,-1.1,60,5,100]]
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
-const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (1+s.cores*.5)*1.15**s.tech[2]*(1+.1*Math.log2(1+s.units[4]))
+const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (1+s.cores*.2)*1.15**s.tech[2]*(1+.1*Math.log2(1+s.units[4]))
 const drilling=()=>1.1**s.tech[1]*(1+.1*Math.log2(1+s.units[6]))
 const unlocked=b=>b.tier<=s.range
 // Name, hardness, minimum power, sale price, hue, saturation.
@@ -63,21 +63,40 @@ function mineralAt(b,i,j){
  let roll=((h^(h>>>16))>>>0)%100
  return mixes[b.id].findIndex(weight=>(roll-=weight)<0)
 }
+// Keep the compact terrain grid. Each cell contains 50 independently mined units.
+const veinSize=50
+function refreshSurface(b){
+ b.outer=Math.max(...b.target)
+ b.rim=[]
+ for(let i=0;i<64;i++)if(b.target[i]>=0&&b.target[i]>=b.outer-1)b.rim.push(i)
+}
+function surfaceTarget(b,i,move=false){
+ if(!move&&b.target[i]>=0&&b.target[i]>=b.outer-1)return i
+ // Prefer nearby exposed faces so a miner sweeps around the rock.
+ const direction=rnd()<.5?-1:1
+ for(let offset=1;offset<=5;offset++){
+ for(let sign of [direction,-direction]){
+ let col=(i+sign*offset+64)%64
+ if(b.target[col]>=0&&b.target[col]>=b.outer-1)return col
+ }}
+ return b.rim[Math.floor(rnd()*b.rim.length)]
+}
 function scanColumn(b,i){
  const st=b.state
  let j=st.depth[i]-1
- while(j>=0&&(st.removed[i][j]||minerals[b.grid[i][j]][2]>power()))j--
+ while(j>=0&&(st.removed[i][j]>=veinSize||minerals[b.grid[i][j]][2]>power()))j--
  b.target[i]=j
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
  for(let i=0;i<64;i++){
- for(let j=0;j<b.state.depth[i];j++)if(!b.state.removed[i][j]){
- let m=b.grid[i][j];b.counts[m]++
- if(minerals[m][2]<=power()){b.available++;b.worth+=minerals[m][3];b.work+=cycles(m)}
+ for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<veinSize){
+ let m=b.grid[i][j],n=veinSize-b.state.removed[i][j];b.counts[m]+=n
+ if(minerals[m][2]<=power()){b.available+=n;b.worth+=minerals[m][3]*n;b.work+=cycles(m)*n}
  }
  scanColumn(b,i)
  }
+ refreshSurface(b)
  b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
 }
 const mean=b=>b.available?b.worth/b.available:0
@@ -89,11 +108,12 @@ function label(b){
 function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>power())?.[2]}
 function hit(b,d){
  let i=d.i,j=b.target[i]
- if(j<0)return
+ if(j<0||j<b.outer-1)return
  let m=b.grid[i][j],st=b.state
  let damage=(st.damage[i*128+j]||0)+power()
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
- st.damage[i*128+j]=0;st.removed[i][j]=1;scanColumn(b,i)
+ delete st.damage[i*128+j]
+ if(++st.removed[i][j]===veinSize){scanColumn(b,i);refreshSurface(b)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
  mined++;if(++s.ore===1000)dirty=true
  let price=minerals[m][3]*value()
@@ -103,12 +123,12 @@ function hit(b,d){
 }
 function extract(b,d){
  d.t=0
- let origin=d.i
+ let origin=d.i,previous=b.left
  for(let j=0;j<(d.k===5?9:1)&&b.available;j++){
  d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
  hit(b,d)
  }
- d.i=origin
+ d.i=b.available&&b.left!==previous?surfaceTarget(b,origin,true):origin
  if(!b.available)dirty=reroute=true
  if(!b.left){
  s.stage++
@@ -121,11 +141,17 @@ function position(b){
 }
 function spawn(id,old){
  let [name,ore,r,angle,mult,tier,hue]=sites[id]
- let size=43+id*2,N=64
+ let size=78+id*3,N=64
  let state=old||{gen:0,priority:1,off:false,n:0,cash:0}
  if(!state.depth){
  state.depth=Array.from({length:N},(_,i)=>Math.round((12+id*4)*(1+.12*Math.cos(i*.3+id)+.07*Math.sin(i*.81+state.gen))))
  state.removed=null;state.damage={};state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
+ if(state.veinSize!==veinSize){
+ // Legacy removed cells were boolean flags. Preserve the depleted fraction.
+ if(state.removed)state.removed=state.removed.map(row=>row.map(n=>n?veinSize:0))
+ state.veinSize=veinSize
+ }
+ state.total=state.depth.reduce((a,n)=>a+n,0)*veinSize
  let b={id,name,ore,r,angle,mult,tier,hue,size,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
  state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
@@ -138,13 +164,14 @@ function paint(b){
  for(let i=0;i<a.length;i++){
  let u=i*tau/64,v=u+tau/64,step=92/(12+b.id*4)
  for(let j=0;j<a[i];j++){
- if(b.state.removed[i][j])continue
+ let remaining=1-b.state.removed[i][j]/veinSize
+ if(!remaining)continue
  let m=b.grid[i][j],mineral=minerals[m]
  let t=Math.sin(i*.37+j*.71+b.id)+Math.cos(i*.61-j*.34)
  let light=35-15*Math.sin(u+.8)+6*Math.sin(i*47+j*29)
  g.strokeStyle=g.fillStyle='hsl('+mineral[4]+' '+mineral[5]+'% '+(light+(t>1.18?12:0)+[0,8,16,34,14,13,30,12,26,16][m])+'%)'
  g.beginPath()
- for(let [w,h] of [[u,j],[u,j+1],[v,j+1],[v,j]])g.lineTo(120+Math.cos(w)*h*step,120+Math.sin(w)*h*step)
+ for(let [w,h] of [[u,j],[u,j+remaining],[v,j+remaining],[v,j]])g.lineTo(120+Math.cos(w)*h*step,120+Math.sin(w)*h*step)
  g.closePath();g.stroke();g.fill()
  }}
  b.dirty=false
@@ -262,8 +289,8 @@ function step(dt){
  }else if(k===1){
  d.tx=b.x*(1-b.size/b.r);d.ty=b.y*(1-b.size/b.r)
  }else{
- while(b.target[d.i]<0)d.i=(d.i+1)%64
- let angle=d.i*tau/64,r=b.size*(b.target[d.i]+1)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
+ d.i=surfaceTarget(b,d.i)
+ let angle=(d.i+.5)*tau/64,r=b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*velocity[k]*dt
@@ -321,7 +348,7 @@ function siteHud(){
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
  $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power on Earth':'')
- $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value(),1)+' · '+fmt(hp)+' hardness<br>'+(req>power()?'🔒 Needs '+fmt(req)+' power':cycles(i)+' cycle'+(cycles(i)===1?'':'s')+' per block')+'</p></div>').join('')
+ $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value(),1)+' · '+fmt(hp)+' hardness<br>'+(req>power()?'🔒 Needs '+fmt(req)+' power':cycles(i)+' cycle'+(cycles(i)===1?'':'s')+' per ore')+'</p></div>').join('')
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
 }
@@ -372,7 +399,7 @@ function menu(){
  html+='<article><b>'+projects[i]+' · Lv. '+(level(i)+(i===5?1:0))+'</b><p>'+details[i]+'</p><button data-buy="'+i+'"></button></article>'
  }}
  if(tab===2)html=sitePanel()
- if(tab===3)html='<article><b>Core reset · '+s.cores+' cores</b><p>Restart with a permanent +50% ore value per core. Gain one core per five cleared asteroids.</p><button id="reset" '+(s.stage<6||real?'disabled':'')+'>Reset for '+Math.floor((s.stage-1)/5)+' cores</button></article>'
+ if(tab===3)html='<article><b>Core reset · '+s.cores+' cores</b><p>Restart with a permanent +20% ore value per core. Gain one core per five cleared asteroids.</p><button id="reset" '+(s.stage<6||real?'disabled':'')+'>Reset for '+Math.floor((s.stage-1)/5)+' cores</button></article>'
  if(tab===3)html+='<article id="stats"></article><article><b>Swarm demo</b><p>Try a large fleet in a separate simulation. Your regular game stays frozen.</p>'+[1000,10000,25000,50000].map(n=>'<button data-test="'+n+'">'+fmt(n)+' drones</button>').join('')+'</article>'
  $('panel').innerHTML=html
  $('strategy').value=s.strategy
@@ -410,7 +437,7 @@ function draw(dt){
  }
  c.drawImage(bg,0,0)
  let reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r))
- scale=Math.min(W/(reach+115)*.57,H/(reach+100)*.64)*zoom
+ scale=Math.min(W/(reach+115)*.53,H/(reach+100)*.55)*zoom
  if(tracking){x=-ships[0].x;y=-ships[0].y}
  c.save();c.translate(W/2,H/2);c.scale(scale,scale);c.translate(x,y)
  for(let b of bodies){
