@@ -448,24 +448,34 @@ function route(d,id){
  d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*58/b.r;d.y=b.y*58/b.r}
 }
+function mineable(b){
+ return b&&unlocked(b)&&b.available>0&&!b.state.off
+}
+function keepsTarget(d){
+ return mineable(bodies[d.id])&&(mineable(bodies[d.pin])?d.id===d.pin:s.strategy!==5)
+}
 function choose(d){
- if(d.pin>=0&&bodies[d.pin].available)return d.pin
+ if(mineable(bodies[d.pin]))return d.pin
  if(s.strategy===5)return -1
  let best=-Infinity,id=-1
  for(let b of bodies){
- if(!unlocked(b)||!b.available||b.state.off)continue
+ if(!mineable(b))continue
  let score=[1/(1+b.assigned),1/b.r,mean(b),mean(b)/cycle(b),1/b.available][s.strategy]*b.state.priority
  if(score>best){best=score;id=b.id}
  }
  return id
 }
-function rebalance(){
+function rebalance(redirect=false){
  for(let b of bodies)b.assigned=0
- for(let d of ships)if(d.k!==1&&d.pin>=0)bodies[d.pin].assigned++
+ // Count existing commitments before placing unassigned drones.
+ for(let d of ships)if(d.k!==1){
+ if(mineable(bodies[d.pin]))bodies[d.pin].assigned++
+ else if(!redirect&&keepsTarget(d))bodies[d.id].assigned++
+ }
  for(let d of ships){
- if(d.home)continue
- if(d.k===1){if(!d.n)route(d,d.pin);continue}
- route(d,choose(d));if(d.id>=0&&d.pin<0)bodies[d.id].assigned++
+ if(d.k===1||!redirect&&keepsTarget(d))continue
+ route(d,choose(d))
+ if(d.id>=0&&d.id!==d.pin)bodies[d.id].assigned++
  }
  reroute=false
 }
@@ -500,7 +510,7 @@ function step(dt){
  }}
  }
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
- for(let d of ships)if(d.id>=0&&!d.home){let b=bodies[d.id];if(d.k===1)b.hauling++;else b.assigned++}
+ for(let d of ships)if(d.id>=0){let b=bodies[d.id];if(d.k===1){if(!d.home)b.hauling++}else if(mineable(b))b.assigned++}
  const v=flight(),drill=drilling(),capacity=hold(),reach=pickupRange(s.units[7]),back=returnSpeed()
  const travel=velocity.map((_,i)=>v*speedFactor(i)*dt)
  const timings=drillSeconds.map((_,i)=>intervalFor(i)/drill)
@@ -520,7 +530,7 @@ function step(dt){
  }
  if(b&&b.state.n)active++
  }else{
- if(!b||!b.available||b.state.off){
+ if(!keepsTarget(d)){
  route(d,choose(d));b=bodies[d.id];if(b)b.assigned++
  }
  if(!k&&b)working++
@@ -547,7 +557,7 @@ function step(dt){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
  if(returning){
- if(d.home){if(k===1)output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)}
+ if(d.home){if(k===1)output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;if(k===1)route(d,-1)}
  continue}
  if(k===1){
  let st=b.state
@@ -1200,7 +1210,7 @@ function demo(n){
 $('demo').onclick=()=>{if(!real)return demo(10000)
  s=real;real=null;paused=prior.paused;speed=prior.speed;$('speed').textContent=speed+'×';$('demo').textContent='Swarm demo';tab=0;world();save()}
 $('strategy').innerHTML=strategies.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
-$('strategy').onchange=e=>{s.strategy=+e.target.value;rebalance();if(s.strategy===5)tab=2;menu()}
+$('strategy').onchange=e=>{s.strategy=+e.target.value;rebalance(true);if(s.strategy===5)tab=2;menu()}
 document.onclick=e=>{
  let a=e.target.dataset
  if(a.build!=null)construct(+a.build)
