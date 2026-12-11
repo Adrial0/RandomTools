@@ -665,7 +665,7 @@ function paintWorldSurface(g,b){
 function snapshot(){
  s.fields=bodies.map(b=>b.state)
  s.outerOrbits=true
- s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag])
+ s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag,d.holdTurn??null])
 }
 function save(){
  if(real)return
@@ -701,10 +701,10 @@ function world(){
  let st=bodies[0].state;st.depth=st.depth.map(n=>Math.ceil(n*f));bodies[0]=spawn(0,st)
  }
  delete s.depth;s.piles=[]
- }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit){
+ }else for(let [k,x,y,id,pin,n,load,home,i,t,bag,holdTurn] of s.transit){
  const body=bodies[id]
  if(body?.migrated)i=i*body.subdivision+ships.length%body.subdivision
- ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
+ ships.push({k,x,y,id,pin,n,load,home,i,bag,holdTurn,t:t/10,tx:x,ty:y})
  }
  s.transit=[];reroute=false;syncFleet()
  fit();menu()
@@ -732,6 +732,7 @@ function route(d,id){
  d.nextSectorSearch=0
  d.retryRoute=0
  d.holding=false
+ d.holdTurn=null
  const site=bodies[id]
  const rim=site?.rim
  if(rim?.length&&d.k!==1){
@@ -854,6 +855,13 @@ function step(dt){
  if(d.k===1){if(!d.home)b.hauling++}
  else if(!d.home&&!b.left&&canStageAt(d,b))d.holdSlot=b.holdSlots++
  else if(mineable(b)){
+ // The staging slot already spreads the fleet around this orbit. Start
+ // mining along that bearing, even if the replacement arrived mid-flight.
+ if(d.holdTurn!=null){
+ const sector=Math.floor(d.holdTurn*b.sectors)%b.sectors
+ d.i=b.openFace[sector]?sector:nearestSector(b,sector,d.offset<.5?1:-1)
+ d.holdTurn=null;d.t=0
+ }
  b.assigned++
  if(isExtractor(d.k)){b.extractors=(b.extractors||0)+1;b.sectorFleet[d.i]++}
  }
@@ -911,7 +919,9 @@ function step(dt){
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
  const slots=Math.max(1,b.holdSlots||0)
- const angle=((d.holdSlot??0)+.5)*tau/slots
+ const turn=((d.holdSlot??0)+.5)/slots
+ if(!b.left)d.holdTurn=turn
+ const angle=turn*tau
  const r=b.size*1.23+d.hover
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
