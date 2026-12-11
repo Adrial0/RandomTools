@@ -422,6 +422,21 @@ function paint(b){
 function paintWorldSurface(g,b){
  g.save()
  g.globalCompositeOperation='source-atop'
+ if(art.outerSurface.naturalWidth){
+ const image=art.outerSurface
+ const tile=b.id-asteroidCount
+ const width=image.naturalWidth/2,height=image.naturalHeight/2
+ // The depleted terrain below the texture masks the excavated sectors.
+ g.globalAlpha=.98
+ g.drawImage(image,tile%2*width,Math.floor(tile/2)*height,width,height,0,0,240,240)
+ const shadow=g.createRadialGradient(69,57,22,92,92,138)
+ shadow.addColorStop(0,'#edeeff12')
+ shadow.addColorStop(.52,'#06132c13')
+ shadow.addColorStop(1,'#03091cce')
+ g.globalAlpha=1;g.fillStyle=shadow;g.fillRect(0,0,240,240)
+ g.restore()
+ return
+ }
  const f=g.createRadialGradient(70,58,8,102,103,122)
  b.palette.forEach((color,i)=>f.addColorStop([0,.52,1][i],color))
  g.globalAlpha=.76;g.fillStyle=f;g.fillRect(0,0,240,240)
@@ -937,6 +952,11 @@ function hud(){
 
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
 const art={}
+art.outerSurface=new Image()
+art.outerSurface.onload=()=>{
+ for(const body of bodies)if(body.kind){body.dirty=true;body.nextPaint=0}
+}
+art.outerSurface.src='outer-surfaces.png'
 for(const name of ['nebula','worlds','drones','dock']){
  const img=art[name]=new Image()
  img.onload=()=>{if(name==='nebula')W=0;if(name==='worlds')for(let b of bodies)b.dirty=true}

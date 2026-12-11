@@ -327,10 +327,10 @@ function drawEarthLights(){
  const spread=1+Math.sqrt(levels[i])*.56
  light.save();light.translate(x,y);light.rotate(angle)
  const glow=light.createRadialGradient(0,0,0,0,0,spread*1.65)
- glow.addColorStop(0,'#ffb86f88');glow.addColorStop(.38,'#ffb86f35');glow.addColorStop(1,'#ffc27c00')
+ glow.addColorStop(0,'#a4f3ff9c');glow.addColorStop(.32,'#60cafb50');glow.addColorStop(1,'#60cafb00')
  light.fillStyle=glow
  light.fillRect(-spread*2,-spread*2,spread*4,spread*4)
- light.strokeStyle='#ffc38296';light.lineWidth=.15
+ light.strokeStyle='#b9edffc0';light.lineWidth=.18
  for(let road=-1;road<=1;road++){
  light.beginPath();light.moveTo(-spread,road*spread*.32)
  light.quadraticCurveTo(0,road*spread*.32+.5,spread,road*spread*.25);light.stroke()
@@ -338,11 +338,16 @@ function drawEarthLights(){
  for(let j=0;j<9+levels[i]*5;j++){
  const radius=Math.sqrt((j+.5)/(9+levels[i]*5))*spread
  const a=j*2.39996+i
- light.fillStyle=j%7===0?'#fff2c2ec':'#ffd49ba8'
+ light.fillStyle=j%7===0?'#e5fdff':'#ffdbaed4'
  light.beginPath()
  light.arc(Math.cos(a)*radius,Math.sin(a)*radius*.57,j%7===0?.24:.13,0,Math.PI*2)
  light.fill()
  }
+ // A cool white hub remains visible against the existing gold Earth texture.
+ light.strokeStyle='#82e2ffc9';light.lineWidth=.17
+ light.beginPath();light.ellipse(0,0,spread*.32,spread*.2,0,0,Math.PI*2);light.stroke()
+ light.fillStyle='#e3fbff'
+ light.beginPath();light.arc(0,0,.32+levels[i]*.015,0,Math.PI*2);light.fill()
  light.restore()
  }
  }
