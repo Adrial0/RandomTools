@@ -65,10 +65,30 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 @keyframes ability-rise{0%{opacity:.45;transform:translate(-50%,8px) scale(.85)}24%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:1;transform:translate(-50%,-3px)}}
 @keyframes ability-glint{30%{filter:brightness(1.7) drop-shadow(0 0 7px var(--effect))}}
 @media(prefers-reduced-motion:reduce){.ability-badge,.ability-target img{animation:none!important}}
-.battle-screen .tile img{height:96%;top:0;image-rendering:pixelated}
+.battle-screen .tile{container-type:size;aspect-ratio:auto}
+.battle-screen .tile img{
+  --sprite:min(calc(var(--safe-width) * .76),calc(90cqh - 16px));
+  width:var(--sprite);height:var(--sprite);inset:auto auto 17% calc(var(--tile-center) - var(--sprite) / 2);
+  bottom:max(17%,16px);image-rendering:pixelated;filter:drop-shadow(0 2px 2px #0009);
+}
+.battle-screen .tile.melee-strike img{animation-name:board-lunge}
+.battle-screen .tile.ranged-strike img{animation-name:board-aim}
+.battle-screen .tile.hurt img{animation-name:board-recoil}
+@keyframes board-lunge{
+  28%{transform:translateX(5%) rotate(3deg)}
+  64%{transform:translateX(-12%) rotate(-3deg)}
+}
+@keyframes board-aim{
+  35%{transform:translateX(7%) rotate(5deg)}
+  65%{transform:translateX(-6%)}
+}
+@keyframes board-recoil{
+  0%{filter:brightness(2) sepia(.5)}
+  32%{transform:translateX(8%) rotate(3deg)}
+}
 .battle-screen .tile:not(.enemy) img{scale:-1 1;--direction:-1}
 .player-hero img,.portrait-window{scale:-1 1}
-.battle-screen .tile .numbers{bottom:4%}
+.battle-screen .tile .numbers{bottom:2%;left:var(--tile-center);transform:translateX(-50%);font-size:clamp(7px,11cqh,12px);line-height:1}
 .board-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .board-lines polyline{fill:none;stroke:#dceaca7d;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .board-lines .center-line{stroke:#e7d091c2;stroke-width:2.8}
@@ -194,6 +214,9 @@ body:has([data-screen=battle], [data-screen=victory]) nav{display:none}
 .party-cards{grid-template-columns:repeat(8,var(--party-size))}
 .collection-cards{grid-auto-columns:var(--collection-size);grid-template-rows:repeat(var(--collection-rows),auto);grid-auto-flow:column}
 .roster-slot{position:relative;min-width:0}
+.party-cards .party-vacancy{display:grid;align-content:center;justify-items:center;gap:4px;font-size:clamp(8px,1.45dvh,13px);color:#bbc9bc;background:#101e19;border-color:#506052}
+.party-vacancy b{font-size:1.6em}
+.party-cards .party-vacancy[data-party-slot]{border:2px dashed #e1bd77;color:#ffe2a1;background:#354937}
 [data-roster-drag]{cursor:grab;touch-action:pan-x;user-select:none}
 .dragging-roster [data-party-slot]{outline:1px solid var(--gold);outline-offset:1px}
 .dragging-roster [data-party-slot].drop-hover{outline:2px solid var(--gold);filter:brightness(1.3)}

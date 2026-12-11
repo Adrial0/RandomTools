@@ -217,7 +217,8 @@ const zones = [
 
 const saveKey = 'oath-ember-v1';
 const starters = ['guard', 'bow', 'rogue', 'priest', 'hunt', 'sentinel', 'sniper', 'raider'];
-const partySize = starters.length;
+const slotLeagues = [30, 30, 30, 30, 30, 30, 28, 25];
+const partySize = league => slotLeagues.filter(required => league <= required).length;
 const rarityStrength = [1, 1.15, 1.35, 1.65, 2];
 const chestOdds = [80, 16.5, 3, .5];
 const shardRanges = [[13, 17], [8, 12], [5, 8], [3, 5], [2, 4]];
@@ -236,10 +237,13 @@ const arenaChestMinutes = [1, 2, 3, 5, 7, 10, 14, 20, 25, 30, 35, 40, 45, 50, 55
 const arenaChestMultipliers = [1, 2, 3, 5, 10];
 const arenaChestTimeMultiplier = 2;
 const visibleArenaChestSlots = 4;
-function completeParty(ids, collection) {
-  const owned = Object.keys(units).filter(id => collection[id]?.level > 0);
-  const roster = [...ids, ...starters, ...owned].filter(id => owned.includes(id));
-  return [...new Set([...roster, ...starters])].slice(0, partySize);
+function requireFullParty() {
+  const capacity = partySize(save.bestLeague);
+  if (save.team.length === capacity && new Set(save.team).size === capacity &&
+      save.team.every(id => save.collection[id]?.level > 0)) return true;
+  navigate('Roster');
+  say('Fill all ' + capacity + ' party slots before fighting. Drag an adventurer into the empty slot or use Best.');
+  return false;
 }
 const lockedCollection = Object.fromEntries(Object.keys(units).map(id => [id, { level: 0, shards: 0 }]));
 const initial = {
@@ -247,7 +251,7 @@ const initial = {
   leagueRewards: [], promoReceipts: [], chestsOpened: 0,
   gemClaims: [], dailyGemQuest: { date: '', wins: 0, claimed: false },
   campaignProgress: zones.map(() => 0), legacyZoneAccess: 0,
-  pets: [], activePet: null, hatch: null, team: starters.slice(),
+  pets: [], activePet: null, hatch: null, team: starters.slice(0, partySize(30)),
   collection: { ...lockedCollection, ...Object.fromEntries(starters.map(id => [id, { level: 1, shards: 0 }])) },
   chests: [], arenaChests: [], arenaChestClaims: [],
 };
@@ -276,8 +280,9 @@ function readSave(fallback) {
     for (const [id, entry] of Object.entries(loaded.collection)) {
       if ((unitLeague[id] ?? 30) >= loaded.bestLeague) unlockFromShards(entry);
     }
-    loaded.team = completeParty(Array.isArray(loaded.team) ? loaded.team : [], loaded.collection);
-    for (const id of loaded.team) loaded.collection[id].level ||= 1;
+    const team = Array.isArray(loaded.team) ? loaded.team : starters;
+    loaded.team = [...new Set(team)].filter(id => Object.hasOwn(units, id) && loaded.collection[id]?.level > 0)
+      .slice(0, partySize(loaded.bestLeague));
     return loaded;
   } catch {
     return fallback;
@@ -405,10 +410,10 @@ function compareRosterScore(first, second) {
     name(first).localeCompare(name(second));
 }
 function bestParty() {
-  return Object.keys(units).filter(id => save.collection[id].level > 0).sort(compareRosterScore).slice(0, partySize);
+  return Object.keys(units).filter(id => save.collection[id].level > 0).sort(compareRosterScore).slice(0, partySize(save.bestLeague));
 }
 function canAssignBestParty(best) {
-  return best.length === partySize && best.some((id, slot) => id !== save.team[slot]);
+  return best.length === partySize(save.bestLeague) && best.some((id, slot) => id !== save.team[slot]);
 }
 const shardCosts = [5, 10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 350, 400, 500, 600, 700, 850, 1000];
 function shardCost(level) {
@@ -725,6 +730,7 @@ function refill(side, slot) {
 }
 function start(stage, opponent = null) {
   if ((battle && !battle.result) || (!opponent && !stageUnlocked(stage))) return;
+  if (!requireFullParty()) return;
   if (dialog.open && dialog.classList.contains('unit-dialog')) dialog.close();
   const zoneIndex = stageZone(stage);
   const level = stageLevel(stage);
@@ -732,8 +738,7 @@ function start(stage, opponent = null) {
   const offset = level % zone.roster.length;
   const campaignRoster = [...zone.roster.slice(offset), ...zone.roster.slice(0, offset)]
     .slice(0, level === levelsPerZone - 1 ? zone.roster.length : 4 + Math.floor(level / 3));
-  const cpuIds = opponent ? completeParty(opponent.ids,
-    Object.fromEntries(opponent.ids.map(id => [id, { level: opponent.levels[id] }]))) : campaignRoster;
+  const cpuIds = opponent ? opponent.ids.slice(0, partySize(opponent.bestLeague ?? leagueForRating(opponent.rating))) : campaignRoster;
   const cpuLevels = Object.fromEntries(cpuIds.map(id => [id,
     opponent ? opponent.levels[id] ?? 1 : 1 + zoneIndex * 2 + Math.floor(level / 3)]));
   const ownHero = validHeroLevel(save.heroLevel);
@@ -1261,10 +1266,16 @@ function projectTile(row, col) {
   const left = Math.min(...xs);
   const width = Math.max(...xs) - left;
   const height = near.y - far.y;
+  // Keep the entire animation inside the intersection of the near and far edges.
+  const safeLeft = Math.max(xs[0], xs[3]);
+  const safeRight = Math.min(xs[1], xs[2]);
+  const center = ((safeLeft + safeRight) / 2 - left) / width * 100;
+  const safeWidth = (safeRight - safeLeft) / width * 100;
   const shape = corners.map(([x, y]) => ((x - left) / width * 100).toFixed(3) + '% ' +
     ((y - far.y) / height * 100).toFixed(3) + '%').join(',');
   return ' style="left:' + left + '%;top:' + far.y + '%;width:' + width +
-    '%;height:' + height + '%;clip-path:polygon(' + shape + ')"';
+    '%;height:' + height + '%;--tile-center:' + center + '%;--safe-width:' + safeWidth +
+    'cqw;clip-path:polygon(' + shape + ')"';
 }
 const boardLines = '<svg class="board-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
   boardDepth.map(depth => '<polyline points="' + [boardPoint(0, depth), boardPoint(6, depth)].join(' ') + '"/>').join('') +
@@ -1396,7 +1407,7 @@ function openHeroInfo() {
     '</span></div><div class="hero-progression-summary">' + img('subclasses/crusader') + infoStat('HP', '♥', heroHealth(level),
     capped ? null : heroHealth(level + 1)) + '</div><h3>Party power</h3>' +
     (capped ? '<p>Maximum level reached · ' + power.toLocaleString('en-US') + ' party power</p>' :
-      '<p>Increase the total power of your eight selected adventurers to level up your Hero.</p><div class="hero-power-progress">' +
+      '<p>Increase the total power of your selected adventurers to level up your Hero.</p><div class="hero-power-progress">' +
       '<progress aria-label="Party power toward the next Hero level" max="' + goal + '" value="' + Math.min(power, goal) +
       '"></progress><strong>' + power.toLocaleString('en-US') + ' / ' + goal.toLocaleString('en-US') +
       '</strong></div><button class="primary wide" data-act="hero-upgrade"' + (power < goal ? ' disabled' : '') +
@@ -1420,7 +1431,14 @@ function collectionGap(ownedCount, lockedCount) {
   return lockedCount && remaining ? '<span style="grid-row:span ' + remaining + '" aria-hidden="true"></span>' : '';
 }
 function collectionScreen() {
+  const capacity = partySize(save.bestLeague);
   const rosterCard = (id, slot = null) => {
+    if (!id) {
+      const locked = slot >= capacity;
+      return '<div class="roster-slot"><div class="portrait-card party-vacancy"' +
+        (locked ? '' : ' data-party-slot="' + slot + '"') + '>' +
+        (locked ? '<b>🔒</b>League ' + slotLeagues[slot] : '<b>+</b>Drop here') + '</div></div>';
+    }
     const entry = save.collection[id];
     const partySlot = slot !== null;
     const inParty = !partySlot && save.team.includes(id);
@@ -1440,13 +1458,13 @@ function collectionScreen() {
   const owned = visible.filter(id => save.collection[id].level > 0);
   const locked = visible.filter(id => !save.collection[id].level);
   return '<section class="screen roster compact-roster"><h1>Roster</h1><section class="roster-shelf">' +
-    '<div class="row"><h2>Party <small>8/8</small></h2><div class="party-tools">' +
+    '<div class="row"><h2>Party <small>' + save.team.length + '/' + capacity + '</small></h2><div class="party-tools">' +
     '<small>Drag an unlocked adventurer onto a party slot.</small><button class="hero-info-button" data-act="hero-info">Hero Lv. ' +
     validHeroLevel(save.heroLevel) + '</button><button class="best-party" data-act="best-party" ' +
-    'title="Assign your eight highest-scoring adventurers"' + (canAssignBestParty(bestParty()) ? '' : ' disabled') +
+    'title="Assign your highest-scoring adventurers"' + (canAssignBestParty(bestParty()) ? '' : ' disabled') +
     '><span aria-hidden="true">✦</span> Best</button></div></div>' +
     '<div class="party-cards roster-strip" role="region" aria-label="Party cards" tabindex="0">' +
-    save.team.map((id, slot) => rosterCard(id, slot)).join('') +
+    slotLeagues.map((_, slot) => rosterCard(save.team[slot], slot)).join('') +
     '</div></section><section class="roster-shelf"><div class="row"><h2>Collection</h2><div class="roster-filters">' +
     rosterSelect('faction', 'Factions', factions, rosterFaction) + rosterSelect('rarity', 'Rarities', tiers.slice().reverse(), rosterRarity) +
     '</div></div>' + (visible.length ? '<div class="collection-cards roster-strip" role="region" aria-label="Collection cards" tabindex="0" style="--collection-rows:' +
@@ -1871,19 +1889,21 @@ async function arenaRpc(name, parameters) {
   return data;
 }
 async function findMatch() {
-  if (arenaPending) return;
+  if (arenaPending || !requireFullParty()) return;
   arenaPending = true;
   render();
   try {
     const roster = {
+      bestLeague: save.bestLeague,
       ids: save.team, levels: Object.fromEntries(save.team.map(id => [id, save.collection[id].level])), pet: save.activePet,
       heroLevel: validHeroLevel(save.heroLevel),
     };
     const result = await arenaRpc('oath_find_match', { roster });
     await withRewardSave(() => { recordLeagueRating(result.rating); persist(); });
+    if (page !== 'Arena' || !requireFullParty()) return;
     if (!result.opponent) {
       say('No players near your rating yet. Your defense is available for other players to challenge.');
-    } else if (page === 'Arena') {
+    } else {
       arenaOpponent = { ...result.opponent, match: result.match, rating: result.opponent_rating };
       start(0, arenaOpponent);
     }
@@ -2042,10 +2062,15 @@ function endDrag(event, drop) {
 }
 function replacePartyMember(id, slot) {
   if (page !== 'Roster' || battle || !save.collection[id]?.level || !Number.isInteger(slot) ||
-    slot < 0 || slot >= partySize || save.team[slot] === id) return;
+    slot < 0 || slot >= partySize(save.bestLeague) || save.team[slot] === id) return;
   const previous = save.team.indexOf(id);
-  if (previous >= 0) save.team[previous] = save.team[slot];
-  save.team[slot] = id;
+  if (slot >= save.team.length) {
+    if (previous >= 0) return;
+    save.team.push(id);
+  } else {
+    if (previous >= 0) save.team[previous] = save.team[slot];
+    save.team[slot] = id;
+  }
   persist();
   render();
 }
