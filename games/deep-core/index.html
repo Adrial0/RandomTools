@@ -37,13 +37,26 @@ article{background:linear-gradient(120deg,#152638,#0e1a2b);border-color:#25394d;
 #scan[aria-pressed=true]{background:#164441;color:#7afce2;border-color:#48cdb8}
 .mission small{font-size:10px;letter-spacing:.6px}#left{display:block}#sector{font-size:10px}.mission{padding:14px}
 @media(max-width:800px){.mission{padding:9px}#sector,#left,#percent{font-size:9px;line-height:1.4;letter-spacing:0}#sector{display:block}.tools button{font-size:12px;padding:9px}.tools{gap:4px}}
+aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
+#fixed{flex:none;padding:16px 19px 0;border-bottom:1px solid #263748;background:#0d1928;z-index:3}
+#scroll{min-height:0;flex:1;overflow-y:auto;padding:12px 18px 24px;scrollbar-width:thin;scrollbar-color:#35546b transparent}
+#money{font-size:28px;margin:0}.routing{margin-top:8px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:7px 0 0;gap:2px;border:0}
+#tabs button{padding:8px 0}#tabs button:last-child{grid-column:span 2}
+.material{display:flex;justify-content:space-between;gap:6px;margin-top:7px;font-size:12px}.material b{font-variant-numeric:tabular-nums}.ready{color:var(--mint)}.short{color:#ffc175}
+#stock article{margin-top:0}#stock .material{margin:4px 0}
+#event,#toast{position:absolute;left:50%;transform:translateX(-50%);border:1px solid #805c9b;border-radius:10px;padding:10px 14px;background:#100e23ed;color:#e5c8ff;text-align:center;max-width:90%;font-size:13px}
+#event{top:14px;width:255px}#event span{display:block;font-size:12px;color:#ced7ec;margin-top:3px}
+#claim{margin:6px auto 0;padding:5px 12px;color:#e5c8ff}#toast{bottom:65px;pointer-events:none;border-color:#3a8075;color:#97f3d8}#toast:empty{display:none}
+@media(max-width:1100px){#event{top:auto;bottom:60px;left:auto;right:12px;transform:none;width:210px}#toast{bottom:168px}}
+@media(max-width:800px){aside{height:95dvh;min-height:420px}#fixed{padding:11px 15px 0}#scroll{padding:12px 15px 22px}#tabs button{padding:6px 0}#event{bottom:58px;right:8px}#money{font-size:24px}}
 </style></head><body>
 <header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
 <div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small></div>
 <div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div>
-<div class="legend">Select an asteroid to manage its fleet</div></section>
-<aside><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
-<div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Ore sells on arrival at Earth. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></aside></main>
-<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.5</span></footer>
-<script src="game.js?v=9"></script></body></html>
+<div class="legend">Select an asteroid to manage its fleet</div><div id="event" hidden><b id="phenomenon"></b><span id="effect"></span><button id="claim"></button></div><div id="toast" role="status"></div></section>
+<aside><div id="fixed"><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
+<div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav></div><div id="scroll" tabindex="0" aria-label="Game controls"><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Delivery earns credits and adds ore to your stockpile. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></div></aside></main>
+<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.6</span></footer>
+<script src="game.js?v=10"></script></body></html>
