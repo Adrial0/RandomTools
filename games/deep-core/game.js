@@ -1,6 +1,19 @@
 'use strict'
 const $=id=>document.getElementById(id), sky=$('sky'), c=sky.getContext('2d')
-const tau=Math.PI*2, rnd=Math.random, fmt=n=>Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(Math.floor(n))
+const tau=Math.PI*2, rnd=Math.random
+const suffixes=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc']
+function fmt(n,decimals=0){
+ if(!Number.isFinite(n))return '—'
+ if(n<0)return '-'+fmt(-n,decimals)
+ if(n<1000)return decimals?n.toFixed(decimals):String(Math.floor(n))
+ let tier=Math.floor(Number(n.toExponential().split('e')[1])/3)
+ if(tier<suffixes.length){
+ const scaled=Number((n/1000**tier).toFixed(2))
+ if(scaled<1000)return scaled+suffixes[tier]
+ if(tier+1<suffixes.length)return '1'+suffixes[tier+1]
+ }
+ return n.toExponential(2).replace('e+','e')
+}
 const key='deep-core-1', fresh=()=>({stage:1,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[1,0,0,0],tech:[0,0,0],cores:0,auto:false,total:0})
 let s=fresh(),real=null,tab=0,batch=1,paused=false,speed=1,zoom=1,x=0,y=0,tracking=false,ships=[],dust=[],income=0,rate=0
 try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
@@ -245,7 +258,7 @@ function siteHud(){
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
- $('siteInfo').textContent=b.left+' ore remaining · '+st.n+' loose · ₡'+(b.mult*value()).toFixed(1)+' per ore · ~₡'+(routed[0]*b.mult*value()/cycle(b)).toFixed(2)+'/s direct mining potential'
+ $('siteInfo').textContent=b.left+' ore remaining · '+st.n+' loose · ₡'+fmt(b.mult*value(),1)+' per ore · ~₡'+fmt(routed[0]*b.mult*value()/cycle(b),2)+'/s direct mining potential'
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
 }
