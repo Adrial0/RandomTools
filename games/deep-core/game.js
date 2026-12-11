@@ -678,8 +678,10 @@ function orbitArt(){
  c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(b.x*f,b.y*f,4,4)}
  }
 }
-function eventArt(){
+function eventArt(inOrbit){
  if(!s.event)return
+ const spatial=s.event.id>=2&&s.event.id<=5
+ if(spatial!==inOrbit)return
  c.save()
  let id=s.event.id,t=phase
  if(id===0){
@@ -691,14 +693,18 @@ function eventArt(){
  }else if(id===1||id===6){
  c.translate(W*.5,0);glow(W*.64,(id===1?'#ff913b':'#905aff')+'66')
  }else{
- c.translate(W*(.5+.24*Math.sin(t*.07)),H*.26)
+ // Travel through the gap inside Kestrel's orbit using simulation time.
+ const progress=1-s.nextEvent/90
+ const angle=bodies[0].angle+s.clock*.00036+1.15+progress*1.65
+ const radius=155+15*Math.sin(progress*Math.PI)
+ c.translate(Math.cos(angle)*radius,Math.sin(angle)*radius)
  if(id===2){
  let f=c.createLinearGradient(0,0,110,-44);f.addColorStop(0,'#abffff');f.addColorStop(1,'transparent')
  c.fillStyle=f;c.beginPath();c.moveTo(0,7);c.lineTo(110,-44);c.lineTo(-3,-7);c.fill()
  glow(24,'#70faff');c.fillStyle='white';c.rotate(.7);c.fillRect(-4,-4,8,8)
  }else if(id===3){
  glow(61,'#926aff')
- for(let i=0;i<12;i++)arc(8+i*2,t+i,t+i+3,'#cdb4ff',scale*1.5)
+ for(let i=0;i<12;i++)arc(8+i*2,t+i,t+i+3,'#cdb4ff',1.5)
  }else if(id===4){c.rotate(t*.08);sprite(c,art.drones,1,4,28)}
  else{glow(72,'#fe956e80');c.beginPath();c.arc(0,0,38,0,tau);c.clip()
  let f=c.createRadialGradient(-23,-25,2,0,0,40);f.addColorStop(0,'#ffd697');f.addColorStop(.55,'#b4584c');f.addColorStop(1,'#1d172b');c.fillStyle=f;c.fillRect(-40,-40,80,80)}
@@ -808,13 +814,14 @@ function draw(dt){
  }
  c.lineWidth=1
  earth()
+ eventArt(true)
  for(let d of ships)drone(d)
   c.fillStyle='#ffce86'
  for(let p of dust){p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt;c.fillRect(p.x,p.y,1.5,1.5)}
  dust=dust.filter(p=>p.t>0)
  if(pulse>0)arc(60+110*(1-pulse),0,tau,'rgba(119,255,223,'+pulse+')',2)
  c.restore()
- eventArt()
+ eventArt(false)
 }
 let prior
 function demo(n){
