@@ -7,13 +7,43 @@
 @media(max-width:800px),(max-height:700px){#metrics{top:8px;right:8px;font-size:10px;width:150px;padding:7px}#metrics div{margin-top:2px}.mission{width:147px}#metrics small{font-size:9px}}
 .routing{margin-top:15px}.assign button{width:32px;padding:5px;margin:0}.assign{margin-top:10px}#quantity{margin:12px 0 0}#site{width:100%}option{background:#172336}nav{margin:8px 0}.legend{font-size:11px;pointer-events:none}#metrics{background:#0a1421bc} @media(max-width:800px){section{height:64dvh}.mission{width:120px}#metrics{width:138px}}
 nav{gap:2px}nav button{font-size:12px;padding:12px 2px}nav button[data-tab="3"]{color:#d6b2ff}nav button[data-tab="3"].on{border-color:#c49aff}.core{background:linear-gradient(130deg,#282042,#151e30);border-color:#574875}.core h1,.core small{color:#d8b8ff}article button[data-perk]:enabled,#reset:enabled{background:#cfafff;color:#23143a}
+body{--line:#243544;--dim:#a3b6c9;--mint:#64f3d2;background:#060c15;font-variant-numeric:tabular-nums}
+header,footer{background:#080f1a}header{background:linear-gradient(100deg,#0d202b,#080f1a 48%);box-shadow:0 2px 20px #0005;position:relative;z-index:2}
+header b{font-weight:850;letter-spacing:3.5px}header svg{filter:drop-shadow(0 0 9px #60ffce40)}
+header button,.tools button,select{border-color:#2a4052;background:#0b1828eb;border-radius:8px}
+button,select,article{transition:border-color .18s,background-color .18s,box-shadow .18s}
+button:enabled:hover{box-shadow:0 0 14px #6beede23}button:active:enabled{transform:scale(.97)}
+#demo{color:#72efce;border-color:#2b625d;background:#0d292b}#demo:before{content:'✧';font-size:17px;line-height:14px}
+main{grid-template-columns:1fr clamp(355px,26vw,405px)}
+aside{background:linear-gradient(157deg,#112331 0,#0a1321 25%,#080f1b 75%);scrollbar-color:#30475a transparent;scrollbar-width:thin}
+#money{font-size:34px;letter-spacing:-1px}#fleet{font-size:13px;color:#c3d6e7}#rate{font:600 14px monospace}
+nav button{font-size:13px}nav button.on{background:linear-gradient(transparent,#5deacc0d)}nav{margin-bottom:16px}
+article{background:linear-gradient(120deg,#152638,#0e1a2b);border-color:#25394d;border-radius:12px}
+.unit{background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent) 12%,transparent),transparent 65%),#0e1a29}
+.unit:hover{border-color:color-mix(in srgb,var(--accent) 45%,#152638)}.unit b{font-size:16px}.unit strong{color:var(--accent);font:600 16px monospace}
+.unit .row{gap:13px}.unit .row p{margin-top:3px;line-height:1.35}.ship{width:74px;height:66px;flex-shrink:0;background-image:url(drones.png);background-size:400% 200%;background-repeat:no-repeat;filter:drop-shadow(0 4px 5px #0007);animation:hovercraft 5s ease-in-out infinite}
+@keyframes hovercraft{50%{transform:translateY(-3px)}}
+.locked{border-top:1px solid #ffffff10;padding-top:9px;font-size:12px}.locked:before{content:'◇  Unlock · ';color:#d8b58c}
+#mode{font-size:12px;background:#102c33;border:1px solid #25444e;color:#90cecd}#mode+p{font-size:12px}
+#panel article button[data-buy]:disabled{background:#1b2d40;color:#aec1d3;opacity:1}
+#panel article button[data-buy]:enabled{background:linear-gradient(110deg,#45dec5,#93f4cf)}
+#metrics,.mission{border:1px solid #324963a6;background:linear-gradient(135deg,#0b1929eb,#08111fc9);box-shadow:0 8px 32px #0003;border-radius:12px}
+.mission{top:20px;left:20px;padding:16px;width:235px}#target{letter-spacing:-.6px}#metrics{padding:15px;width:194px}#metrics div{margin-top:8px}
+#metrics small:before{content:'▥  '}.tools{gap:6px}.tools button{backdrop-filter:blur(8px)}
+.legend{display:none}#status:before{content:''}#speed{min-width:48px}
+@media(max-width:800px){.mission{left:9px;top:9px;width:143px;padding:9px}#left,#sector,#percent{font-size:9px;letter-spacing:.2px}#metrics{width:139px;padding:8px}#metrics div{margin-top:3px}#target{margin:3px 0}.ship{width:65px;height:60px}#demo:before{display:none}header b{letter-spacing:1px}header button{font-size:12px}nav button{font-size:12px}}
+@media(max-width:390px){header svg{width:22px}header{gap:4px;padding:0 6px}header button{padding:7px}#speed{min-width:34px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#scan[aria-pressed=true]{background:#164441;color:#7afce2;border-color:#48cdb8}
+.mission small{font-size:10px;letter-spacing:.6px}#left{display:block}#sector{font-size:10px}.mission{padding:14px}
+@media(max-width:800px){.mission{padding:9px}#sector,#left,#percent{font-size:9px;line-height:1.4;letter-spacing:0}#sector{display:block}.tools button{font-size:12px;padding:9px}.tools{gap:4px}}
 </style></head><body>
 <header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
 <div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small></div>
-<div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button></div>
+<div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div>
 <div class="legend">Select an asteroid to manage its fleet</div></section>
 <aside><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
 <div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Ore sells on arrival at Earth. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></aside></main>
-<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.4</span></footer>
-<script src="game.js?v=8"></script></body></html>
+<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.5</span></footer>
+<script src="game.js?v=9"></script></body></html>
