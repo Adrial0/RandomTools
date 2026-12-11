@@ -56,11 +56,13 @@ function createFleetRenderer(){
   vec2 uv=(tile+local*.5+.5)/vec2(4.,2.);
   color=texture(atlas,uv);
   // Keep tiny hulls legible through mip filtering, preserving transparent edges.
-  float strength=.88*(1.-smoothstep(2.1,10.,view.z));
+  float strength=1.-smoothstep(3.5,10.,view.z);
   int index=loaded>.5?8:int(tile.y*4.+tile.x);
   vec3 paint=palette[index];
-  color.rgb=mix(color.rgb,paint*color.a,strength);
-  color*=1.+strength*(1.-color.a);
+  // Restore opaque highlights lost to filtering without lighting transparent texels.
+  float coverage=max(color.a,smoothstep(.04,.58,color.a));
+  vec3 lit=max(paint*coverage,color.rgb);
+  color=mix(color,vec4(lit,coverage),strength);
   float dist=length(local+vec2(.83,0.))*view.z;
   float light=loaded*clamp(min(.17*view.z,3.)+.5-dist,0.,1.);
   color=mix(color,vec4(1.,.808,.435,1.),light);

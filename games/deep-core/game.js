@@ -1018,8 +1018,8 @@ function smallFleetArt(loaded,radius){
  ctx.drawImage(art.drones,0,0,320,160)
  icons=atlas
  }
- const t=Math.max(0,Math.min(1,(radius-2.1)/7.9))
- const level=Math.round(16*.88*(1-t*t*(3-2*t)))
+ const t=Math.max(0,Math.min(1,(radius-3.5)/6.5))
+ const level=Math.round(16*(1-t*t*(3-2*t)))
  if(!level)return icons
  const key=level+(loaded?16:0)
  if(!litIcons.has(key)){
