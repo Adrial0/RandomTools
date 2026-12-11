@@ -275,14 +275,24 @@ function refreshSurface(b){
  b.rim=[]
  for(let i=0;i<64;i++)if(b.target[i]>=0)b.rim.push(i)
 }
-function nearestSector(b,sector,direction){
+function nearestSector(b,sector,direction,limit=Infinity){
  for(let distance=1;distance<=32;distance++){
  const preferred=(sector+direction*distance+64)%64
- if(b.target[preferred]>=0)return preferred
+ if(b.target[preferred]>=0&&(b.sectorFleet?.[preferred]||0)<limit)return preferred
  const alternate=(sector-direction*distance+64)%64
- if(b.target[alternate]>=0)return alternate
+ if(b.target[alternate]>=0&&(b.sectorFleet?.[alternate]||0)<limit)return alternate
  }
  return sector
+}
+const isExtractor=k=>k===0||k===2||k===3||k===5
+function moveToMiningSector(d,b,sector){
+ if(sector===d.i)return
+ if(isExtractor(d.k)){
+ if(b.sectorFleet[d.i])b.sectorFleet[d.i]--
+ b.sectorFleet[sector]++
+ }
+ d.i=sector;d.t=0
+ d.surfaceTransfer=Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.25+d.hover+20
 }
 function moveAroundSurface(d,b,distance){
  const x=d.x-b.x,y=d.y-b.y
@@ -329,6 +339,7 @@ function scanColumn(b,i){
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
  b.outerVein=new Int16Array(64)
+ b.sectorFleet??=new Uint32Array(64)
  for(let i=0;i<64;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
@@ -375,6 +386,13 @@ function extract(b,d){
  hit(b,d)
  }
  d.i=origin
+ if(b.kind&&b.available&&!d.home&&b.target[origin]>=0){
+ const share=Math.ceil(b.extractors/b.rim.length)
+ // Reassign only excess miners and only between cycles.
+ if(b.sectorFleet[origin]>Math.max(2,Math.ceil(share*1.5))){
+ moveToMiningSector(d,b,nearestSector(b,origin,d.offset<.5?1:-1,share))
+ }
+ }
  if(!b.available)dirty=reroute=true
  if(!b.left){
  if(!b.rogue){s.stage++;s.cleared++;s.research.data+=10}
@@ -658,7 +676,8 @@ function step(dt){
  let n=Math.min(st.n,Math.floor(st.pull))
  if(n){let cash=st.cash*n/st.n;deliver(cash,n,loadOre(st,n));st.cash-=cash;st.n-=n;st.pull-=n;if(!st.n)st.pull=0}
  }
- position(b);b.hauling=b.assigned=b.staged=0
+ position(b);b.hauling=b.assigned=b.staged=b.extractors=0
+ b.sectorFleet.fill(0)
  if(!b.rogue&&!b.left&&!b.state.n){
  b.state.delay+=dt
  if(b.state.delay>=respawnDelay()){
@@ -667,7 +686,14 @@ function step(dt){
  }}
  }
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
- for(let d of ships)if(d.id>=0){let b=bodies[d.id];if(d.k===1){if(!d.home)b.hauling++}else if(mineable(b))b.assigned++}
+ for(let d of ships)if(d.id>=0){
+ const b=bodies[d.id]
+ if(d.k===1){if(!d.home)b.hauling++}
+ else if(mineable(b)){
+ b.assigned++
+ if(isExtractor(d.k)){b.extractors=(b.extractors||0)+1;b.sectorFleet[d.i]++}
+ }
+ }
  const v=flight(),drill=drilling(),capacity=hold(),reach=pickupRange(s.units[7]),back=returnSpeed()
  const travel=velocity.map((_,i)=>v*speedFactor(i)*dt)
  const timings=drillSeconds.map((_,i)=>intervalFor(i)/drill)
@@ -688,7 +714,16 @@ function step(dt){
  if(b&&b.state.n)active++
  }else{
  if(!keepsTarget(d)&&(!d.retryRoute||s.clock>=d.retryRoute)){
- assignMiningRoute(d);b=bodies[d.id];if(mineable(b))b.assigned++
+ const previous=b
+ const sector=d.i
+ assignMiningRoute(d);b=bodies[d.id]
+ if(previous!==b&&isExtractor(k)&&previous?.sectorFleet[sector]){
+ previous.sectorFleet[sector]--;previous.extractors--
+ }
+ if(mineable(b)&&previous!==b){
+ b.assigned++
+ if(isExtractor(k)){b.extractors=(b.extractors||0)+1;b.sectorFleet[d.i]++}
+ }
  }
  if(b&&!mineable(b))b.staged=(b.staged||0)+1
  if(mineable(b)){
@@ -715,9 +750,11 @@ function step(dt){
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  if(b.target[d.i]<0){
- d.i=nearestSector(b,d.i,d.offset<.5?1:-1)
- d.t=0
- d.surfaceTransfer=Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.25+d.hover+20
+ const direction=d.offset<.5?1:-1
+ let sector=d.i
+ if(b.kind&&isExtractor(k))sector=nearestSector(b,d.i,direction,Math.max(1,Math.ceil(b.extractors/b.rim.length)))
+ if(sector===d.i)sector=nearestSector(b,d.i,direction)
+ moveToMiningSector(d,b,sector)
  }
  const layers=b.kind?b.state.depth[d.i]:b.layers
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
