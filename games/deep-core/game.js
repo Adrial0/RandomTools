@@ -561,32 +561,48 @@ function surfaceDetailFade(projectedRadius){
  const t=Math.max(0,Math.min(1,(projectedRadius-370)/1100))
  return t*t*(3-2*t)
 }
-function outerDetailPattern(index){
- if(outerDetailPatterns[index])return outerDetailPatterns[index]
+function outerDetailPatch(index){
+ if(outerDetailPatches[index])return outerDetailPatches[index]
  const image=art.outerDetail
  if(!image.naturalWidth)return null
  const width=image.naturalWidth/2,height=image.naturalHeight/2
  const tile=document.createElement('canvas')
  const edge=Math.min(768,Math.floor(width),Math.floor(height))
- tile.width=tile.height=edge*2
+ tile.width=tile.height=edge
  const ctx=tile.getContext('2d')
- // Mirroring matches opposite edges so passing tiles have no hard seams.
- for(let y=0;y<2;y++)for(let x=0;x<2;x++){
- ctx.setTransform(x?-1:1,0,0,y?-1:1,x*edge*2,y*edge*2)
  ctx.drawImage(image,index%2*width,Math.floor(index/2)*height,width,height,0,0,edge,edge)
+ const fade=ctx.createRadialGradient(edge/2,edge/2,edge*.19,edge/2,edge/2,edge/2)
+ fade.addColorStop(0,'#fff');fade.addColorStop(.45,'#fffc');fade.addColorStop(1,'#fff0')
+ ctx.globalCompositeOperation='destination-in'
+ ctx.fillStyle=fade;ctx.fillRect(0,0,edge,edge)
+ return outerDetailPatches[index]=tile
+}
+function detailRandom(seed){
+ let mixed=Math.imul(seed^(seed>>>16),0x7feb352d)
+ mixed=Math.imul(mixed^(mixed>>>15),0x846ca68b)
+ return ((mixed^(mixed>>>16))>>>0)/4294967296
+}
+function paintDetailPatches(tile,spacing,bounds,seed){
+ const [left,top,right,bottom]=bounds
+ for(let row=Math.floor(top/spacing)-2;row<=Math.ceil(bottom/spacing)+2;row++){
+ for(let col=Math.floor(left/spacing)-2;col<=Math.ceil(right/spacing)+2;col++){
+ const hash=Math.imul(col,73856093)^Math.imul(row,19349663)^seed
+ const x=(col+(detailRandom(hash)-.5)*.45)*spacing
+ const y=(row+(detailRandom(hash+11)-.5)*.45)*spacing
+ const radius=spacing*(.91+detailRandom(hash+23)*.26)
+ if(x+radius<left||x-radius>right||y+radius<top||y-radius>bottom)continue
+ c.save();c.translate(x,y);c.rotate(detailRandom(hash+37)*tau)
+ c.drawImage(tile,-radius,-radius,radius*2,radius*2)
+ c.restore()
  }
- const pattern=c.createPattern(tile,'repeat')
- if(!pattern)return null
- const base=new DOMMatrix().scale(560/tile.width)
- const fine=new DOMMatrix().translate(83,129).rotate(29).scale(125/tile.width)
- return outerDetailPatterns[index]={pattern,base,fine}
+ }
 }
 function drawOuterDetail(b,r){
  if(scanning||!b.left||!b.detailClip)return
  const projected=r*scale
  const fade=surfaceDetailFade(projected)
  if(!fade)return
- const detail=outerDetailPattern(b.id-asteroidCount)
+ const detail=outerDetailPatch(b.id-asteroidCount)
  if(!detail)return
  // Only shade the part of the globe the camera can see.
  const left=Math.max(-r,-W/2/scale-x-b.x),right=Math.min(r,W/2/scale-x-b.x)
@@ -595,15 +611,14 @@ function drawOuterDetail(b,r){
  c.save()
  c.clip(b.detailClip)
  const opacity=c.globalAlpha
- c.globalAlpha=opacity*.58*fade
- detail.pattern.setTransform(detail.base)
- c.fillStyle=detail.pattern;c.fillRect(left,top,right-left,bottom-top)
+ const bounds=[left,top,right,bottom]
+ c.globalAlpha=opacity*.59*fade
+ paintDetailPatches(detail,b.size*.18,bounds,b.id*73517)
  const fineFade=surfaceDetailFade(projected/3)
  if(fineFade){
- detail.pattern.setTransform(detail.fine)
  c.globalCompositeOperation='soft-light'
  c.globalAlpha=opacity*.48*fineFade
- c.fillStyle=detail.pattern;c.fillRect(left,top,right-left,bottom-top)
+ paintDetailPatches(detail,b.size*.055,bounds,b.id*117011)
  }
  c.restore()
 }
@@ -957,13 +972,15 @@ function step(dt){
  }
  if(dirty){dirty=false;menu()}
 }
-function fit(){tracking=false;x=y=0;zoom=1}
+let followedSite=null
+function fit(){tracking=false;followedSite=null;x=y=0;zoom=1}
 function focusSite(id){
  const site=bodies[id]
  if(!site)return
  selected=id
  fit()
  x=-site.x;y=-site.y
+ followedSite={id,x:site.x,y:site.y}
  zoom=Math.max(.12,Math.min(256,Math.min(W,H)/(orbitalScale()*site.size*3.4)))
  menu()
 }
@@ -1249,7 +1266,7 @@ function hud(){
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
 const art={}
 const outerDisks=[]
-const outerDetailPatterns=[]
+const outerDetailPatches=[]
 art.outerDetail=new Image()
 art.outerDetail.src='outer-surfaces.png'
 art.outerSurface=new Image()
@@ -1593,6 +1610,13 @@ function draw(dt){
  const nowArt=performance.now()
  scale=orbitalScale()*zoom
  if(tracking){x=-ships[0].x;y=-ships[0].y}
+ else if(followedSite){
+ const site=bodies[followedSite.id]
+ if(site){
+ x+=followedSite.x-site.x;y+=followedSite.y-site.y
+ followedSite.x=site.x;followedSite.y=site.y
+ }else followedSite=null
+ }
  c.save();c.translate(W/2,H/2);c.scale(scale,scale);c.translate(x,y)
  for(let b of bodies){
  c.strokeStyle=unlocked(b)?'#94cee625':'#97acc312';c.lineWidth=1/scale;c.beginPath();c.arc(0,0,b.r,0,tau);c.stroke()
@@ -1676,7 +1700,7 @@ $('speed').onclick=()=>{speed=speed===4?1:speed*2;$('speed').textContent=speed+'
 $('fit').onclick=fit
 $('siteBack').onclick=()=>focusSite((selected+bodies.length-1)%bodies.length)
 $('siteForward').onclick=()=>focusSite((selected+1)%bodies.length)
-$('follow').onclick=()=>{if(tracking)fit();else{tracking=true;zoom=Math.max(zoom,8)}}
+$('follow').onclick=()=>{if(tracking)fit();else{followedSite=null;tracking=true;zoom=Math.max(zoom,8)}}
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
  const ratio=next/zoom
@@ -1709,7 +1733,7 @@ sky.onpointermove=e=>{
  }
  if(!drag)return
  let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
- if(Math.hypot(dx,dy)>4){tracking=false;x=drag[2]+dx/scale;y=drag[3]+dy/scale;drag[4]=true}}
+ if(Math.hypot(dx,dy)>4){tracking=false;followedSite=null;x=drag[2]+dx/scale;y=drag[3]+dy/scale;drag[4]=true}}
 sky.onpointercancel=e=>{contacts.delete(e.pointerId);drag=null}
 sky.onpointerup=e=>{
  contacts.delete(e.pointerId)
