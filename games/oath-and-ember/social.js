@@ -99,20 +99,33 @@ async function refreshSocial(action = 'status', payload = {}) {
   }
 }
 function leagueReward(league) {
-  const promotions = 30 - league;
-  return { gold: 60 + promotions * 25, gems: 4 + promotions * 2, shards: 2 + promotions };
+  const steps = 29 - league;
+  const milestoneShards = {
+    29: [[0, 35], [1, 12]], 25: [[2, 18]], 20: [[3, 12]], 15: [[3, 16]],
+    10: [[4, 5]], 5: [[4, 6]], 1: [[4, 10]],
+  };
+  const milestone = league === 1 || league % 5 === 0;
+  const bundles = milestoneShards[league] ?? (league > 25 ? [[0, 32 + steps * 2]] :
+    league > 20 ? [[1, 22 + steps]] : league > 15 ? [[2, 14 + steps]] : [[3, 7 + steps]]);
+  return {
+    gold: 250 + steps * 75 + (league === 1 ? 1250 : milestone ? 250 : 0),
+    gems: 20 + steps * 3 + (league === 1 ? 75 : milestone ? 25 : 0),
+    bundles,
+  };
 }
 function grantLeagueRewards(leagues) {
   const pending = leagues.filter(league => save.leagueRewards.includes(league));
   if (!pending.length) return null;
   const result = { gold: 0, gems: 0, rewards: {}, title: 'League ' + pending.at(-1) + ' promotion' };
   for (const league of pending) {
-    const { gold, gems, shards } = leagueReward(league);
-    const id = drawUnit([60, 24, 10, 5, 1]);
-    const received = grantShards(id, shards);
-    const previous = result.rewards[id];
-    result.rewards[id] = previous ? { ...previous, amount: previous.amount + received.amount,
-      unlocked: previous.unlocked || received.unlocked } : received;
+    const { gold, gems, bundles } = leagueReward(league);
+    for (const [rarity, shards] of bundles) {
+      const id = drawUnit(tiers.map((_, tier) => Number(tier === rarity)));
+      const received = grantShards(id, shards);
+      const previous = result.rewards[id];
+      result.rewards[id] = previous ? { ...previous, amount: previous.amount + received.amount,
+        unlocked: previous.unlocked || received.unlocked } : received;
+    }
     result.gold += gold;
     result.gems += gems;
   }
@@ -139,7 +152,8 @@ function leagueQuestScreen() {
     const reward = leagueReward(number);
     return '<div class="quest-row"><strong>League ' + number + ' promotion</strong><small>' +
       currencyIcon('gold') + ' ' + reward.gold + ' gold · ' + currencyIcon('gems') + ' ' + reward.gems +
-      ' gems · ' + reward.shards + ' shards</small><button class="primary" data-act="claim-league" data-id="' +
+      ' gems · ' + reward.bundles.map(([rarity, count]) => count + ' ' + tiers[rarity] + ' shards').join(' + ') +
+      '</small><button class="primary" data-act="claim-league" data-id="' +
       number + '">Claim</button></div>';
   }).join('');
   return '<div class="quest-summary"><strong>League ' + league + '</strong><span>Best League ' + save.bestLeague +

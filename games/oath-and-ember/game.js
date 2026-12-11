@@ -4,119 +4,175 @@ const art = '../guildmaster_dungeons/images/';
 const currencyIcon = (currency, label = '') => '<img class="currency-icon" src="currency-' + currency +
   '.png" alt="' + label + '" draggable="false">';
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
-const units = {
-  guard: ['Warrior', 0, 'melee', 12, 5, 'classes/warrior', 'block', 'Ironclad', 'Order'],
-  bow: ['Archer', 0, 'ranged', 2, 7, 'classes/ranger', 'pierce', 'Splinter Shot', 'Wild'],
-  rogue: ['Rogue', 1, 'melee', 9, 5, 'classes/rogue', 'kill', 'Blood Rush', 'Chaos'],
-  priest: ['Priest', 1, 'ranged', 7, 4, 'classes/priest', 'heal', 'Morning Rite', 'Order', 'Order'],
-  mage: ['Fire Mage', 2, 'ranged', 6, 6, 'classes/mage', 'deploy', 'Cinderfall', 'Order'],
-  thorn: ['Knight', 2, 'melee', 12, 5, 'classes/paladin', 'thorns', 'Briar Mail', 'Order'],
-  elder: ['Necromancer', 3, 'ranged', 8, 6, 'subclasses/oracle', 'death', 'Last Rites', 'Chaos'],
-  chief: ['Warlord', 4, 'melee', 14, 7, 'subclasses/warlord', 'buff', 'War Cry', 'Chaos', 'Chaos', 'board'],
-  frost: ['Frost Witch', 3, 'ranged', 8, 8, 'subclasses/frost-mage', 'deploy', 'Ice Shard', 'Order'],
-  healer: ['Grand Templar', 4, 'melee', 16, 6, 'subclasses/templar', 'heal', 'Daybreak', 'Order', 'Order', 'board'],
-  hunt: ['Beastmaster', 1, 'ranged', 8, 6, 'subclasses/beastmaster', 'buff', 'Hunting Call', 'Wild', 'Wild'],
-  blade: ['Duelist', 2, 'melee', 9, 6, 'subclasses/duelist', 'extra-attack', 'Twin Blades', 'Order'],
-  viper: ['Assassin', 2, 'melee', 7, 5, 'subclasses/venomblade', 'lifesteal', 'Blood Blade', 'Chaos'],
-  pyre: ['Pyromancer', 3, 'ranged', 5, 9, 'subclasses/pyromancer', 'fireball', 'Fireball', 'Chaos'],
-  storm: ['Stormcaller', 4, 'ranged', 10, 10, 'subclasses/stormcaller', 'buff', 'Thunder Chant', 'Wild', 'Wild'],
-  sentinel: ['Warden', 1, 'melee', 14, 4, 'subclasses/warden', 'block', 'Barkskin', 'Wild'],
-  saint: ['Saint', 3, 'ranged', 8, 5, 'subclasses/life-priest', 'heal', 'Vigil', 'Order', 'Order', 'board'],
-  sniper: ['Scout', 0, 'ranged', 5, 5, 'subclasses/marksman', 'pierce', 'Through Shot', 'Order'],
-  raider: ['Raider', 1, 'melee', 10, 5, 'subclasses/berserker', 'kill', 'Frenzy', 'Chaos'],
-  beacon: ['Battle Priest', 2, 'melee', 11, 4, 'subclasses/beacon', 'ally-aid', 'Warm Light', 'Order', 'Order'],
-  apprentice: ['Apprentice', 0, 'ranged', 6, 5, 'roster/apprentice', 'ally-arrives', 'Welcome', 'Order'],
-  pilgrim: ['Pilgrim', 0, 'melee', 10, 3, 'roster/pilgrim', 'regeneration', 'Blessing', 'Order'],
-  crusader: ['Crusader', 2, 'melee', 11, 5, 'roster/crusader', 'ally-block', 'Shield Prayer', 'Order'],
-  paladin: ['High Paladin', 4, 'melee', 14, 6, 'roster/paladin', 'buff', 'Rally', 'Order', 'Order'],
-  hunter: ['Hunter', 0, 'ranged', 5, 4, 'roster/hunter', 'extra-attack', 'Quick Shot', 'Wild'],
-  gnome: ['Gnome', 1, 'ranged', 6, 6, 'roster/gnome', 'weaken', 'Tangle', 'Wild'],
-  harpy: ['Harpy', 2, 'ranged', 7, 7, 'roster/harpy', 'regeneration', 'Second Wind', 'Wild'],
-  stagking: ['Stag King', 4, 'melee', 16, 6, 'roster/stagking', 'heal', 'Renewal', 'Wild', 'Wild'],
-  bandit: ['Bandit', 0, 'melee', 8, 4, 'roster/bandit', 'lifesteal', 'Bloodlust', 'Chaos'],
-  berserker: ['Berserker', 1, 'melee', 8, 6, 'roster/berserker', 'kill', 'Rage', 'Chaos'],
-  minotaur: ['Minotaur', 3, 'melee', 13, 6, 'roster/minotaur', 'charge', 'Charge', 'Chaos'],
-  lich: ['Lich King', 4, 'ranged', 8, 10, 'roster/lich', 'enemy-death', 'Soul Harvest', 'Chaos'],
-  guardian: ['Guardian', 2, 'melee', 15, 5, 'subclasses/guardian', 'block', 'Shield Wall', 'Order'],
-  acolyte: ['Acolyte', 1, 'ranged', 7, 5, 'subclasses/battle-priest', 'heal', 'Prayer', 'Order', 'Order'],
-  goblin: ['Goblin', 0, 'melee', 7, 4, 'enemies/forest-goblin', 'lifesteal', 'Scavenge', 'Chaos'],
-  boar: ['Boar', 2, 'melee', 12, 6, 'enemies/thornback-boar', 'charge', 'Rush', 'Wild'],
-  serpent: ['Venomancer', 3, 'ranged', 8, 8, 'subclasses/venomancer', 'weaken', 'Venom Cloud', 'Chaos'],
-  wisp: ['Wisp', 1, 'ranged', 4, 6, 'enemies/briar-wisp', 'pierce', '', 'Wild'],
-  bear: ['Iron Bear', 4, 'melee', 17, 7, 'enemies/ironback-bear', 'block', 'Iron Hide', 'Wild'],
-  herald: ['Rift Herald', 4, 'ranged', 9, 11, 'enemies/spark-imp', 'fireball', 'Riftfire', 'Chaos'],
-  lookout: ['Lookout', 0, 'ranged', 5, 3, 'enemies/highway-bandit', 'ally-arrives', '', 'Chaos', 'Chaos'],
-  pollen: ['Pollen Sprite', 1, 'ranged', 6, 4, 'enemies/pollen-sprite', 'row-heal', '', 'Wild', 'Wild'],
-  lurker: ['Creek Lurker', 1, 'melee', 13, 4, 'enemies/creek-lurker', 'weaken', '', 'Wild'],
-  ram: ['Rock Ram', 2, 'melee', 11, 6, 'enemies/rockhorn-ram', 'charge', '', 'Wild'],
-  poacher: ['Poacher', 2, 'ranged', 5, 7, 'enemies/greenwood-poacher', 'pierce', '', 'Chaos'],
-  captain: ['Hill Captain', 3, 'melee', 11, 7, 'enemies/hill-brigand', 'kill', '', 'Chaos', 'Chaos'],
-  ashhound: ['Ash Hound', 3, 'melee', 12, 6, 'enemies/prairie-wolf', 'thorns', '', 'Chaos'],
-  packleader: ['Packleader', 4, 'melee', 12, 6, 'enemies/grey-wolf', 'charge', '', 'Wild', 'Wild'],
-  mossling: ['Mossling', 0, 'melee', 12, 3, 'enemies/moss-slime', 'thorns', '', 'Wild'],
-  meadowhare: ['Meadow Hare', 0, 'ranged', 5, 3, 'enemies/thunder-hare', 'row-heal', '', 'Wild', 'Wild'],
-  shieldmarshal: ['Shield Marshal', 3, 'melee', 15, 4, 'subclasses/crusader', 'row-ward', '', 'Order'],
-  groveharpy: ['Grove Harpy', 3, 'ranged', 8, 5, 'enemies/redstone-harpy', 'heal', '', 'Wild', 'Wild'],
-  dreadguard: ['Dreadguard', 3, 'melee', 12, 6, 'subclasses/assassin', 'block', '', 'Chaos'],
-  spellhawk: ['Spellhawk', 4, 'ranged', 8, 7, 'enemies/dust-hawk', 'deploy', '', 'Order'],
-  bloodreaver: ['Blood Reaver', 4, 'melee', 13, 6, 'enemies/sunfield-raider', 'thorns', '', 'Chaos'],
-  trailmarksman: ['Trail Marksman', 1, 'ranged', 6, 5, 'roster/trail-marksman.png', 'pierce', '', 'Order'],
-  fieldmarksman: ['Field Marksman', 2, 'ranged', 7, 5, 'roster/field-marksman.png', 'extra-attack', '', 'Order'],
-  veteranmarksman: ['Veteran Marksman', 3, 'ranged', 8, 7, 'roster/veteran-marksman.png', 'pierce', '', 'Order'],
-  crownmarksman: ['Crown Marksman', 4, 'ranged', 9, 7, 'roster/crown-marksman.png', 'pierce', '', 'Order'],
-  mote: ['Mote', 0, 'ranged', 5, 4, 'enemies/briar-wisp', 'pierce', '', 'Wild'],
-  glimmersprite: ['Glimmer Sprite', 2, 'ranged', 6, 6, 'enemies/pollen-sprite', 'pierce', '', 'Wild'],
-  skysprite: ['Sky Sprite', 3, 'ranged', 8, 6, 'enemies/dust-hawk', 'pierce', '', 'Wild'],
-  embernovice: ['Ember Novice', 0, 'melee', 9, 4, 'classes/paladin', 'deploy', '', 'Order'],
-  emberwarden: ['Ember Warden', 1, 'melee', 11, 4, 'subclasses/crusader', 'row-ward', '', 'Order'],
-  suntemplar: ['Sun Templar', 4, 'melee', 15, 6, 'subclasses/templar', 'row-ward', '', 'Order'],
-};
+// Stage order defines rarity. Each line shares its faction, reach and core skill.
+// Stages list save ID, name, base HP, base Attack, active skills, then the level 10 skill.
 const evolutionLines = [
-  { name: 'Shieldwall', stages: ['guard', 'sentinel', 'guardian', 'shieldmarshal', 'paladin'] },
-  { name: 'Field Medics', stages: ['pilgrim', 'priest', 'beacon', 'saint', 'healer'] },
-  { name: 'Spellcasters', stages: ['apprentice', 'acolyte', 'mage', 'frost', 'storm'] },
-  { name: 'Armor Breakers', stages: ['bow', 'gnome', 'poacher', 'serpent', 'herald'] },
-  { name: 'Vanguard', stages: ['hunter', 'hunt', 'boar', 'minotaur', 'packleader'] },
-  { name: 'Thornhide', stages: ['mossling', 'lurker', 'ram', 'ashhound', 'bear'] },
-  { name: 'Grove Healers', stages: ['meadowhare', 'pollen', 'harpy', 'groveharpy', 'stagking'] },
-  { name: 'Warband', stages: ['lookout', 'raider', 'blade', 'captain', 'chief'] },
-  { name: 'Soul Harvest', stages: ['goblin', 'rogue', 'viper', 'elder', 'lich'] },
-  { name: 'Retaliation', stages: ['bandit', 'berserker', 'thorn', 'dreadguard', 'bloodreaver'] },
-  { name: 'Marksmen', stages: ['sniper', 'trailmarksman', 'fieldmarksman', 'veteranmarksman', 'crownmarksman'] },
-  { name: 'Arcane Familiars', stages: ['mote', 'wisp', 'glimmersprite', 'skysprite', 'spellhawk'] },
-  { name: 'Emberguard', stages: ['embernovice', 'emberwarden', 'crusader', 'pyre', 'suntemplar'] },
+  {
+    name: 'Shieldwall', faction: 'Order', reach: 'melee', art: 'shield', core: 'block',
+    role: 'Tank', tactic: 'Hold the front and turn blocked hits into Attack.',
+    ranks: [
+      ['guard', 'Shield Recruit', 12, 5],
+      ['sentinel', 'Sentinel', 14, 4, [], 'regeneration'],
+      ['guardian', 'Guardian', 15, 5, ['escort'], 'block-rally'],
+      ['shieldmarshal', 'Shield Marshal', 16, 5, ['row-ward', 'counter'], 'escort'],
+      ['paladin', 'High Paladin', 17, 6, ['row-ward', 'counter', 'escort'], 'ally-block'],
+    ],
+  },
+  {
+    name: 'Field Medics', faction: 'Order', reach: 'ranged', art: 'medic', core: 'heal',
+    role: 'Healer', tactic: 'Restore injured Order allies and rally them for a counterattack.',
+    ranks: [
+      ['pilgrim', 'Pilgrim', 6, 3],
+      ['priest', 'Priest', 7, 4, [], 'row-heal'],
+      ['beacon', 'Battle Priest', 8, 4, ['ally-aid'], 'row-heal'],
+      ['saint', 'Saint', 8, 5, ['ally-aid', 'inspire'], 'row-heal'],
+      ['healer', 'High Seraph', 9, 5, ['inspire', 'ally-aid', 'row-heal'], 'ally-block'],
+    ],
+  },
+  {
+    name: 'Cinder Coven', faction: 'Chaos', reach: 'ranged', art: 'flame', core: 'deploy',
+    role: 'Burst mage', tactic: 'Blast the front enemy, then spread fire through packed rows.',
+    ranks: [
+      ['apprentice', 'Spark Apprentice', 5, 4],
+      ['acolyte', 'Cinder Acolyte', 6, 5, [], 'scorch'],
+      ['mage', 'Fire Mage', 6, 6, ['scorch'], 'fireball'],
+      ['frost', 'Pyromancer', 7, 7, ['fireball'], 'scorch'],
+      ['storm', 'Inferno Queen', 8, 8, ['fireball', 'scorch'], 'kill'],
+    ],
+  },
+  {
+    name: 'Venom Archers', faction: 'Chaos', reach: 'ranged', art: 'venom', core: 'weaken',
+    role: 'Debuffer', tactic: 'Drain a row’s Attack and punish weakened enemies.',
+    ranks: [
+      ['bow', 'Marsh Archer', 5, 5],
+      ['gnome', 'Vine Archer', 6, 5, [], 'exploit'],
+      ['poacher', 'Poacher', 6, 6, ['exploit'], 'pierce'],
+      ['serpent', 'Venom Bow', 7, 7, ['exploit', 'pierce'], 'rear-weaken'],
+      ['herald', 'Blight Herald', 8, 8, ['exploit', 'pierce', 'rear-weaken'], 'kill'],
+    ],
+  },
+  {
+    name: 'Moonfang Pack', faction: 'Wild', reach: 'melee', art: 'pack', core: 'charge',
+    role: 'Vanguard', tactic: 'Lead with a heavy first strike and rally the pack on kills.',
+    ranks: [
+      ['hunter', 'Wolf Cub', 8, 5],
+      ['hunt', 'Trail Wolf', 10, 5, [], 'kill'],
+      ['boar', 'Fang Runner', 11, 6, ['kill'], 'kill-command'],
+      ['minotaur', 'Moonfang', 12, 6, ['kill-command', 'kill'], 'lifesteal'],
+      ['packleader', 'Packleader', 13, 7, ['kill-command', 'ally-arrives', 'hunt-call'], 'kill'],
+    ],
+  },
+  {
+    name: 'Thornhide', faction: 'Wild', reach: 'melee', art: 'briar', core: 'thorns',
+    role: 'Retaliation tank', tactic: 'Absorb attacks and grow stronger Thorns as Wild allies arrive.',
+    ranks: [
+      ['mossling', 'Briar Cub', 12, 3],
+      ['lurker', 'Bramble Bear', 13, 4, [], 'regeneration'],
+      ['ram', 'Thornback', 14, 4, ['bristle'], 'regeneration'],
+      ['ashhound', 'Briar Mauler', 15, 5, ['bristle', 'regeneration'], 'block'],
+      ['bear', 'Iron Bear', 17, 5, ['bristle', 'block', 'barbs'], 'regeneration'],
+    ],
+  },
+  {
+    name: 'Grove Keepers', faction: 'Wild', reach: 'ranged', art: 'grove', core: 'row-heal',
+    role: 'Growth healer', tactic: 'Plant a grove around wounded Wild allies and grow their health.',
+    ranks: [
+      ['meadowhare', 'Herbalist', 6, 4],
+      ['pollen', 'Leaf Tender', 7, 4, [], 'ally-aid'],
+      ['harpy', 'Root Keeper', 7, 5, ['fortify'], 'ally-aid'],
+      ['groveharpy', 'Grove Elder', 8, 5, ['fortify', 'ally-aid'], 'regeneration'],
+      ['stagking', 'Stag King', 9, 5, ['fortify', 'ally-aid', 'growth'], 'regeneration'],
+    ],
+  },
+  {
+    name: 'Red Banners', faction: 'Chaos', reach: 'melee', art: 'banner', core: 'buff',
+    role: 'Commander', tactic: 'Stand in front of Chaos allies and build their Attack each turn.',
+    ranks: [
+      ['lookout', 'Banner Runner', 10, 4],
+      ['raider', 'Banner Guard', 11, 4, [], 'ally-arrives'],
+      ['blade', 'War Herald', 12, 5, ['ally-arrives'], 'kill-command'],
+      ['captain', 'Hill Captain', 13, 5, ['kill-command', 'ally-arrives'], 'kill'],
+      ['chief', 'Warlord', 14, 6, ['summon', 'kill-command', 'ally-arrives'], 'kill'],
+    ],
+  },
+  {
+    name: 'Soul Harvest', faction: 'Chaos', reach: 'ranged', art: 'soul', core: 'enemy-death',
+    role: 'Necromancer', tactic: 'Feed enemy deaths to your Hero and turn fallen enemies into reinforcements.',
+    ranks: [
+      ['goblin', 'Grave Whisperer', 6, 4],
+      ['rogue', 'Soul Binder', 7, 5, [], 'death'],
+      ['viper', 'Soul Reaper', 7, 6, ['harvest'], 'death'],
+      ['elder', 'Necromancer', 8, 6, ['raise', 'harvest'], 'death'],
+      ['lich', 'Lich King', 9, 7, ['raise', 'harvest', 'ally-arrives'], 'death'],
+    ],
+  },
+  {
+    name: 'Blood Court', faction: 'Chaos', reach: 'melee', art: 'blood', core: 'lifesteal',
+    role: 'Duelist', tactic: 'Recover HP on every strike and share stolen life with your Hero.',
+    ranks: [
+      ['bandit', 'Blood Initiate', 8, 5],
+      ['berserker', 'Nightblade', 9, 5, [], 'kill'],
+      ['thorn', 'Crimson Duelist', 10, 6, ['extra-attack'], 'kill'],
+      ['dreadguard', 'Dreadguard', 11, 7, ['extra-attack', 'siphon'], 'kill'],
+      ['bloodreaver', 'Blood Reaver', 12, 7, ['extra-attack', 'siphon', 'kill'], 'harvest'],
+    ],
+  },
+  {
+    name: 'Marksmen', faction: 'Order', reach: 'ranged', art: 'marksman', core: 'pierce',
+    role: 'Sharpshooter', tactic: 'Line up two enemies to inspire the archers in your row.',
+    ranks: [
+      ['sniper', 'Scout', 5, 5],
+      ['trailmarksman', 'Trail Marksman', 6, 5, [], 'rear-weaken'],
+      ['fieldmarksman', 'Field Marksman', 7, 6, ['volley'], 'rear-weaken'],
+      ['veteranmarksman', 'Veteran Marksman', 8, 7, ['volley', 'rear-weaken'], 'kill'],
+      ['crownmarksman', 'Crown Marksman', 9, 7, ['volley', 'extra-attack', 'summon'], 'rear-weaken'],
+    ],
+  },
+  {
+    name: 'Storm Drakes', faction: 'Wild', reach: 'ranged', art: 'drake', core: 'arc',
+    role: 'Storm mage', tactic: 'Arc lightning into neighboring rows and draw power from Wild arrivals.',
+    ranks: [
+      ['mote', 'Spark Hatchling', 5, 4],
+      ['wisp', 'Cloud Drake', 6, 4, [], 'storm-charge'],
+      ['glimmersprite', 'Glimmer Drake', 6, 5, ['storm-charge'], 'kill'],
+      ['skysprite', 'Sky Drake', 7, 6, ['storm-charge', 'thunder'], 'kill'],
+      ['spellhawk', 'Tempest Wyrm', 8, 7, ['storm-charge', 'thunder', 'summon'], 'kill'],
+    ],
+  },
+  {
+    name: 'Sun Guard', faction: 'Order', reach: 'melee', art: 'sun', core: 'row-ward',
+    role: 'Protector', tactic: 'Give allies Block, then heal and empower them when they block.',
+    ranks: [
+      ['embernovice', 'Sun Page', 10, 4],
+      ['emberwarden', 'Ember Warden', 11, 4, [], 'ally-block'],
+      ['crusader', 'Crusader', 12, 5, ['ally-block'], 'block-rally'],
+      ['pyre', 'Dawn Knight', 13, 5, ['ally-block', 'block-rally'], 'counter'],
+      ['suntemplar', 'Sun Templar', 15, 6, ['ally-block', 'counter', 'block-rally'], 'block'],
+    ],
+  },
 ];
-const evolutionByUnit = Object.fromEntries(evolutionLines.flatMap(line => line.stages.map(id => [id, line])));
 const evolutionRate = 5;
 const secondAbilityLevel = 10;
-const secondAbilities = {
-  rogue: 'lifesteal', priest: 'row-heal', hunt: 'ally-arrives', sentinel: 'regeneration',
-  raider: 'lifesteal', acolyte: 'row-ward', berserker: 'thorns', wisp: 'regeneration', gnome: 'pierce',
-  mage: 'fireball', thorn: 'block', blade: 'kill', viper: 'kill', beacon: 'row-ward',
-  crusader: 'row-ward', guardian: 'block-rally', boar: 'kill', harpy: 'lifesteal',
-  elder: 'enemy-death', frost: 'weaken', pyre: 'deploy', saint: 'row-heal',
-  minotaur: 'kill', serpent: 'fireball',
-  chief: 'kill-command', healer: 'ally-block', storm: 'fireball', paladin: 'block-rally',
-  stagking: 'ally-aid', lich: 'kill', bear: 'regeneration', herald: 'weaken',
-  pollen: 'ally-aid', lurker: 'thorns', ram: 'weaken', poacher: 'rear-weaken',
-  captain: 'kill-command', ashhound: 'lifesteal', packleader: 'kill-command',
-  shieldmarshal: 'ally-block', groveharpy: 'row-heal', dreadguard: 'thorns',
-  spellhawk: 'fireball', bloodreaver: 'kill',
-  trailmarksman: 'rear-weaken', fieldmarksman: 'pierce', veteranmarksman: 'rear-weaken', crownmarksman: 'rear-weaken',
-  glimmersprite: 'rear-weaken', skysprite: 'rear-weaken', emberwarden: 'ally-block', suntemplar: 'ally-block',
-};
-const legendaryAbilities = {
-  chief: 'kill', healer: 'row-ward', storm: 'ally-arrives', paladin: 'row-ward',
-  stagking: 'row-heal', lich: 'lifesteal', bear: 'thorns', herald: 'pierce',
-  packleader: 'ally-arrives',
-  spellhawk: 'weaken', bloodreaver: 'lifesteal',
-  crownmarksman: 'extra-attack', suntemplar: 'deploy',
-};
+const reinforcements = { chief: 'bow', crownmarksman: 'sniper', spellhawk: 'mote' };
+const units = {};
+const evolutionByUnit = {};
+const skills = {};
+for (const line of evolutionLines) {
+  line.stages = line.ranks.map(([id, title, hp, attack, active = [], unlock], rarity) => {
+    const sprite = line.art === 'marksman' ? (rarity ? 'roster/' + title.toLowerCase().replace(' ', '-') + '.png' : 'subclasses/marksman') :
+      'roster/' + line.art + '-' + rarity;
+    const board = ['saint', 'healer', 'chief'].includes(id);
+    units[id] = [title, rarity, line.reach, hp, attack, sprite, line.core, '', line.faction, line.faction, board ? 'board' : 'row'];
+    evolutionByUnit[id] = line;
+    skills[id] = { active: [line.core, ...active], unlock };
+    return id;
+  });
+}
 const unitLeague = {
   viper: 29, beacon: 29, harpy: 28, gnome: 28, frost: 28, minotaur: 27, storm: 27,
   paladin: 25, stagking: 24, lich: 22, guardian: 29, acolyte: 29, goblin: 29, boar: 27,
   serpent: 26, wisp: 28, bear: 21, herald: 18,
-  ram: 29, poacher: 27, captain: 25, ashhound: 23, packleader: 16,
+  poacher: 27, captain: 25, ashhound: 23, packleader: 16,
   shieldmarshal: 26, groveharpy: 25, dreadguard: 24, spellhawk: 19, bloodreaver: 17,
   fieldmarksman: 28, veteranmarksman: 24, crownmarksman: 18, glimmersprite: 28, skysprite: 24, suntemplar: 17,
 };
@@ -169,9 +225,9 @@ const chestShardRanges = [[20, 28], [12, 17], ...shardRanges.slice(2)];
 const legendaryChestChance = .005;
 const legendaryShopLeague = 20;
 const summonOffers = {
-  rare: { title: 'Rare Contract', gems: 100, odds: [0, 0, 100], portraits: ['thorn', 'mage', 'blade'] },
-  mixed: { title: 'Royal Contract', gems: 200, odds: [0, 0, 88, 10, 2], portraits: ['poacher', 'frost', 'chief'] },
-  legendary: { title: 'Legendary Contract', gems: 1200, odds: [0, 0, 0, 0, 100], portraits: ['healer', 'storm', 'chief'], league: legendaryShopLeague },
+  rare: { title: 'Rare Contract', gems: 50, odds: [0, 0, 100], portraits: ['thorn', 'mage', 'blade'] },
+  mixed: { title: 'Royal Contract', gems: 100, odds: [0, 0, 88, 10, 2], portraits: ['poacher', 'frost', 'chief'] },
+  legendary: { title: 'Legendary Contract', gems: 600, odds: [0, 0, 0, 100], guaranteedLegendary: true, portraits: ['healer', 'storm', 'chief'], league: legendaryShopLeague },
 };
 const goldPacks = [{ gold: 250, gems: 35 }, { gold: 1000, gems: 120 }, { gold: 3000, gems: 300 }];
 const shardOffers = { 3: { amount: 5, gems: 400 }, 4: { amount: 5, gems: 1000 } };
@@ -295,15 +351,14 @@ function img(key, alt = '') {
 }
 const name = id => units[id][0];
 function hasAbility({ id, level }, effect) {
-  return units[id][6] === effect || legendaryAbilities[id] === effect ||
-    (level >= secondAbilityLevel && secondAbilities[id] === effect);
+  return skills[id].active.includes(effect) || (level >= secondAbilityLevel && skills[id].unlock === effect);
 }
 const primaryAbilityPower = [1, 2, 3, 4, 5];
 const extraAbilityPower = [1, 1, 2, 2, 3];
 function abilityPower(id, level, effect = units[id][6]) {
   const rarity = units[id][1];
   if (effect !== units[id][6]) {
-    const offset = legendaryAbilities[id] === effect ? 0 : secondAbilityLevel;
+    const offset = skills[id].unlock === effect ? secondAbilityLevel : 0;
     return extraAbilityPower[rarity] + Math.floor(Math.max(0, level - offset) / 5);
   }
   return primaryAbilityPower[rarity] + Math.floor(level / 5) * (rarity === 4 ? 2 : 1);
@@ -317,8 +372,8 @@ function supportEffect(id, level) {
   return { board, bonus, amount: bonus + Number(healing && !board) };
 }
 function wardEffect(id, level) {
-  const board = id === 'healer';
-  return { board, amount: abilityPower(id, level, 'row-ward') + (id === 'beacon' ? 2 : 0) };
+  const board = id === 'suntemplar';
+  return { board, amount: abilityPower(id, level, 'row-ward') };
 }
 const currentAttack = unit => Math.max(1, unit.attack - (unit.weakened ?? 0));
 function stats(id, level) {
@@ -372,6 +427,24 @@ const abilityText = (id, level, effect = units[id][6]) => {
   const ward = wardEffect(id, level);
   const stacking = support.board ? ' Once per side for this adventurer.' : ' Once per row for this adventurer.';
   return {
+    summon: reinforcements[id] && 'On deploy · Summon a level ' + power + ' ' + name(reinforcements[id]) + ' behind this unit.',
+    escort: 'On deploy · Give other allies in this row Attack equal to their Block.',
+    counter: 'Ally block triggered · Give the blocker +' + power + ' Attack.',
+    inspire: 'Start of turn · Allies healed by this unit gain +' + power + ' Attack.',
+    fortify: 'On deploy · Wild allies healed in this row gain +' + power + ' current and max HP.',
+    growth: 'Ally appears · Give the new Wild ally +' + power + ' current and max HP.',
+    'hunt-call': 'On kill · Call a level ' + power + ' Wolf Cub to an empty front position.',
+    raise: 'Enemy death · Raise a level ' + power + ' Blood Initiate in an empty front position.',
+    scorch: 'On kill · Give enemies in this row −' + power + ' Attack.',
+    barbs: 'Ally appears · Give the new Wild ally ' + power + ' Thorns.',
+    siphon: 'Attacks · Share up to ' + power + ' HP restored by Lifesteal with your Hero.',
+    arc: 'Attacks · Arc ' + power + ' damage to the front enemy in a neighboring row.',
+    thunder: ' · Lightning reaches both neighboring rows.',
+    'storm-charge': 'Ally appears · Gain +' + power + ' arc damage when a Wild ally arrives.',
+    harvest: 'Enemy death · Gain +' + power + ' Attack, current HP and max HP.',
+    bristle: 'Ally appears · Gain ' + power + ' Thorns if the ally is ' + units[id][8] + '.',
+    exploit: 'Attacks · Deal ' + power * 2 + ' extra damage to weakened targets.',
+    volley: 'Attacks · When Pierce hits, give other ranged allies in this row +' + power + ' Attack.',
     block: ' · Block ' + power,
     pierce: ' · Pierce ' + power,
     'extra-attack': ' · Extra attack',
@@ -423,13 +496,16 @@ function openDialog(content, backToRewards = false, chest = false, unitInfo = fa
 }
 const townLandmarks = ['Tavern', 'Guild Hall', 'Hatchery', 'Arena', 'Campaign'];
 function townScreen() {
+  const now = new Date();
+  const questAlert = questTabs.some(([tab]) => hasQuestReward(tab, now));
   return '<section class="town"><button class="town-profile" data-act="page" data-id="Profile"><b aria-hidden="true">✦</b> Profile</button>' +
     '<div class="town-title"><h1>Emberwatch</h1></div>' +
     '<div class="town-map">' + townLandmarks.map((title, index) => '<button class="town-stop stop-' + index +
     '" data-act="page" data-id="' + title + '"><strong>' + title + '</strong></button>').join('') +
     '</div><nav class="town-actions" aria-label="Town shortcuts">' +
     [['Roster','⚔'],['Chat','◈'],['Friends','♟'],['Quests','▤']].map(([title, icon]) => '<button data-act="page" data-id="' + title +
-      '"><b aria-hidden="true">' + icon + '</b><span>' + title + '</span></button>').join('') + '</nav></section>';
+      '"' + (title === 'Quests' && questAlert ? questAlertAttributes : '') +
+      '><b aria-hidden="true">' + icon + '</b><span>' + title + '</span></button>').join('') + '</nav></section>';
 }
 function campaignScreen() {
   if (campaignTrophiesOpen) return campaignTrophyScreen();
@@ -488,6 +564,8 @@ function showKeyword(id) {
   if (!keywordWindow.matches(':popover-open')) keywordWindow.showPopover();
 }
 const abilityIcons = { block:'⬟', pierce:'➶', kill:'✦', heal:'✚', deploy:'✧', thorns:'♠', death:'✚', buff:'↑',
+  growth:'✚', 'hunt-call':'✦', raise:'✦', scorch:'✹', barbs:'✹', siphon:'♥', arc:'ϟ', thunder:'ϟ', 'storm-charge':'ϟ',
+  summon:'✦', escort:'⬟', counter:'⚔', inspire:'↑', fortify:'✚', harvest:'♥', bristle:'✹', exploit:'↓', volley:'➶',
   charge:'⚔', fireball:'✹', weaken:'↓', 'extra-attack':'⚔', lifesteal:'♥', regeneration:'✚', 'ally-arrives':'↑',
   'ally-aid':'✚', 'ally-block':'⬟', 'enemy-death':'✦', 'row-heal':'✚', 'row-ward':'⬟', 'block-rally':'↑',
   'kill-command':'↑', 'rear-weaken':'↓' };
@@ -523,7 +601,7 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   const numbers = stats(id, level);
   const next = !deployed && entry.level && level < maxLevel ? stats(id, level + 1) : null;
   const upgradeAbility = Boolean(next) && (level + 1) % 5 === 0;
-  const secondary = secondAbilities[id];
+  const secondary = skills[id].unlock;
   const secondaryLocked = level < secondAbilityLevel;
   const capped = level >= maxLevel;
   if (!deployed && !evolutionFrom && entry.isNew) {
@@ -551,7 +629,7 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
   }
   openDialog('<section class="unit-info"><div class="unit-showcase faction-' + unit[8] + (mirrored ? '' : ' unmirrored') +
     '"><span class="info-rarity ' + tiers[unit[1]] + '">' + tiers[unit[1]] + '</span><h2 id="unit-info-name">' + name(id) + '</h2>' +
-    '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[2] + '</span></div>' +
+    '<div class="identity-tags"><span>' + unit[8] + '</span><span>' + unit[2] + '</span><span>' + evolutionByUnit[id].role + '</span></div>' +
     '<div class="info-figure">' + portraitArtwork(id) + '</div><div class="info-power">Power <b>' +
     rosterScore(id, deployed?.level ?? entry.level) + '</b></div></div>' +
     '<div class="info-panel"><div class="info-panel-heading"><h3 class="info-level">' + levelLabel +
@@ -559,8 +637,8 @@ function details(id, deployed = null, fromReward = false, mirrored = true, offer
     (evolutionFrom ? '‹ Evolution' : 'Evolution') + '</button></div><div class="info-stats">' +
     infoStat('Attack', '⚔', deployed ? currentAttack(deployed) : numbers.atk, next?.atk ?? null) +
     infoStat('HP', '♥', deployed ? deployed.hp + ' / ' + deployed.maxHp : numbers.hp, next?.hp ?? null) + '</div>' +
-    '<div class="info-abilities">' + infoAbility(id, level, unit[6], { upgrade: upgradeAbility }) +
-    (legendaryAbilities[id] ? infoAbility(id, level, legendaryAbilities[id], { upgrade: upgradeAbility }) : '') +
+    '<div class="info-abilities">' + skills[id].active.map(effect =>
+      infoAbility(id, level, effect, { upgrade: upgradeAbility })).join('') +
     (secondary ? infoAbility(id, Math.max(level, secondAbilityLevel), secondary,
       { locked: secondaryLocked, upgrade: upgradeAbility && !secondaryLocked }) : '') +
     '</div>' + progression + '</div></section>', fromReward, false, true);
@@ -574,6 +652,7 @@ function evolutionQuote(id) {
   const reason = !next ? 'Legendary is the final stage.' :
     !availableAdventurer(next) ? 'Reach League ' + unitLeague[next] + ' to evolve into ' + name(next) + '.' :
     !entry.level ? 'Unlock ' + name(id) + ' to convert shards.' :
+    !save.collection[next]?.level ? 'Unlock ' + name(next) + ' before converting shards.' :
     battle ? 'Shard conversion is available after battle.' :
     max < 1 ? 'Collect ' + evolutionRate + ' shards to make a conversion.' : '';
   return { line, next, max, reason };
@@ -583,62 +662,49 @@ function evolutionCard(id, source) {
   const entry = save.collection[id];
   return '<button type="button" class="evolution-card ' + portraitClass(id) + '" data-act="evolution-inspect" data-id="' +
     id + '" data-source="' + source + '" aria-label="View ' + name(id) + ' info">' + portraitArtwork(id) +
-    '<small>' + rarity + '</small><strong>' + name(id) + '</strong><span>' + shardLabel(entry.shards) +
-    ' shards</span></button>';
+    '<small>' + rarity + '</small><strong>' + name(id) + '</strong>' + guildShardMeter(entry, false) + '</button>';
 }
 function showEvolution(id) {
   if (!evolutionOrigin || !Object.hasOwn(evolutionByUnit, id)) return;
   const { line, next, max, reason } = evolutionQuote(id);
   const path = line.stages.map(stage => '<button data-act="evolution" data-id="' + stage + '"' +
-    (stage === id ? ' aria-current="step"' : '') + '><small class="info-rarity ' + tiers[units[stage][1]] + '">' +
+    (stage === id ? ' aria-current="step"' : '') + '>' + portraitArtwork(stage) +
+    '<small class="info-rarity ' + tiers[units[stage][1]] + '">' +
     tiers[units[stage][1]] + '</small><span>' + name(stage) + '</span></button>').join('');
   const preview = next ? '<span class="evolution-arrow" aria-hidden="true">→</span>' + evolutionCard(next, id) : '';
-  const exchange = reason ? '<p>' + reason + '</p>' : '<form data-evolution-source="' + id +
-    '"><div class="evolution-quantity"><label>Shards to receive <input type="number" name="quantity" min="1" max="' +
-    max + '" value="1" required></label><button type="button" data-act="evolution-max">Max</button></div>' +
-    '<output>Spend 5 shards · Receive 1 shard</output><button class="primary" type="submit">Convert shards</button></form>';
+  const exchangeButton = (amount, label) => '<button class="primary" data-act="evolve-shards" data-id="' + id +
+    '" data-amount="' + amount + '"><span>−' + shardLabel(amount * evolutionRate) + ' → +' + shardLabel(amount) +
+    '</span><strong>' + label + '</strong></button>';
+  const exchange = reason ? '<p>' + reason + '</p>' : '<div class="evolution-actions">' +
+    exchangeButton(1, 'Evolve') + (max > 1 ? exchangeButton(max, 'Evolve to max') : '') + '</div>';
   openDialog('<section class="evolution-view"><div class="row"><h2 id="unit-info-name">' + line.name +
     '</h2><button data-act="evolution-info">‹ Info</button></div><nav class="evolution-path" aria-label="Evolution stages">' +
-    path + '</nav><div class="evolution-preview">' + evolutionCard(id, id) + preview + '</div>' +
-    (next ? '<p class="evolution-rate">5 source shards → 1 ' + name(next) + ' shard · Up to ' + shardLabel(max) +
-      ' from your balance</p>' : '') + exchange + '</section>', evolutionOrigin.fromReward, false, true);
+    path + '</nav><p class="line-tactic">' + line.faction + ' · ' + line.role + ' · ' + line.tactic + '</p>' +
+    '<div class="evolution-preview">' + evolutionCard(id, id) + preview + '</div>' +
+    (next ? '<p class="evolution-rate">' + evolutionRate + ' ' + name(id) + ' shards → 1 ' + name(next) +
+      ' shard</p>' : '') + exchange + '</section>', evolutionOrigin.fromReward, false, true);
 }
-function updateEvolutionQuantity(form) {
-  const input = form.elements.quantity;
-  const amount = input.valueAsNumber;
-  form.querySelector('output').textContent = input.validity.valid ? 'Spend ' + shardLabel(amount * evolutionRate) +
-    ' shards · Receive ' + shardLabel(amount) + (amount === 1 ? ' shard' : ' shards') : 'Enter an amount from 1 to ' + input.max + '.';
-}
-async function convertEvolutionShards(form) {
-  const id = form.dataset.evolutionSource;
-  const amount = form.elements.quantity.valueAsNumber;
-  if (!Number.isSafeInteger(amount) || amount < 1 || form.dataset.busy || !Object.hasOwn(evolutionByUnit, id)) return;
-  form.dataset.busy = 'true';
-  form.querySelector('[type="submit"]').disabled = true;
+async function convertEvolutionShards(button) {
+  const id = button.dataset.id;
+  const amount = Number(button.dataset.amount);
+  if (!Number.isSafeInteger(amount) || amount < 1 || !Object.hasOwn(evolutionByUnit, id)) return;
+  for (const choice of dialog.querySelectorAll('[data-act="evolve-shards"]')) choice.disabled = true;
   const gained = await withRewardSave(() => {
-    if (!dialog.open || !dialog.contains(form)) return null;
+    if (!dialog.open || !dialog.contains(button)) return null;
     const { next, max, reason } = evolutionQuote(id);
-    if (reason || amount > max) return null;
+    if (reason || (amount !== 1 && amount !== max)) return null;
     save.collection[id].shards -= amount * evolutionRate;
-    const reward = grantShards(next, amount);
+    grantShards(next, amount);
     persist();
-    return { next, unlocked: reward.unlocked };
+    return next;
   });
   if (gained) render();
-  if (dialog.open && dialog.contains(form)) showEvolution(id);
-  if (!gained) return;
-  if (gained.unlocked && typeof playGameSound === 'function') playGameSound('unlock');
-  say(gained.unlocked ? name(gained.next) + ' unlocked!' : '+' + shardLabel(amount) + ' ' + name(gained.next) + ' shards');
+  if (dialog.open && dialog.contains(button)) showEvolution(id);
+  if (gained) {
+    playGameSound('shard', 1);
+    say('+' + shardLabel(amount) + ' ' + name(gained) + (amount === 1 ? ' shard' : ' shards'));
+  }
 }
-dialog.addEventListener('input', event => {
-  const form = event.target.closest('form[data-evolution-source]');
-  if (form) updateEvolutionQuantity(form);
-});
-dialog.addEventListener('submit', event => {
-  if (!event.target.matches('form[data-evolution-source]')) return;
-  event.preventDefault();
-  void convertEvolutionShards(event.target);
-});
 
 function createSide(ids, levels, pet, heroHp, heroLevel = null) {
   const health = heroHp + (pet === 'hare' ? 10 : 0);
@@ -739,6 +805,42 @@ async function reactToCombat(trigger, side, left, targetIndex = null) {
   const target = side.grid[targetIndex];
   for (const [index, unit] of side.grid.entries()) {
     if (!unit || unit === target) continue;
+    if (trigger === 'ally-block' && target && hasAbility(unit, 'counter')) {
+      const amount = abilityPower(unit.id, unit.level, 'counter');
+      target.attack += amount;
+      await showAbility('buff', unit.id, mark(left, index), [mark(left, targetIndex, '+' + amount + ' ATK')]);
+    }
+    if (trigger === 'enemy-death' && hasAbility(unit, 'harvest')) {
+      const amount = abilityPower(unit.id, unit.level, 'harvest');
+      unit.attack += amount;
+      unit.maxHp += amount;
+      unit.hp += amount;
+      await showAbility('buff', unit.id, mark(left, index), [mark(left, index, '+' + amount + ' ATK / HP')]);
+    }
+    if (trigger === 'enemy-death' && hasAbility(unit, 'raise')) {
+      await summonAlly(side, left, index, 'bandit', 'raise');
+    }
+    if (trigger === 'ally-arrives' && units[target.id][8] === units[unit.id][8]) {
+      const buffs = [];
+      for (const effect of ['bristle', 'barbs', 'growth', 'storm-charge']) {
+        if (!hasAbility(unit, effect)) continue;
+        const amount = abilityPower(unit.id, unit.level, effect);
+        if (effect === 'growth') {
+          target.maxHp += amount;
+          target.hp += amount;
+          buffs.push(mark(left, targetIndex, '+' + amount + ' HP'));
+        } else if (effect === 'storm-charge') {
+          unit.arcBonus = (unit.arcBonus ?? 0) + amount;
+          buffs.push(mark(left, index, '+' + amount + ' Arc'));
+        } else {
+          const tile = effect === 'bristle' ? index : targetIndex;
+          const recipient = side.grid[tile];
+          recipient.bonusThorns = (recipient.bonusThorns ?? 0) + amount;
+          buffs.push(mark(left, tile, '+' + amount + ' Thorns'));
+        }
+      }
+      if (buffs.length) await showAbility('buff', unit.id, mark(left, index), buffs);
+    }
     if (trigger === 'ally-block' && !unit.blockRallied && hasAbility(unit, 'block-rally')) {
       const bonus = abilityPower(unit.id, unit.level, 'block-rally');
       unit.blockRallied = true;
@@ -785,6 +887,17 @@ async function defeatedUnit(side, left, index, fallen, source) {
     }
   }
   const attacker = attackerSide.grid[source.index];
+  if (attacker && hasAbility(attacker, 'hunt-call')) await summonAlly(attackerSide, !left, source.index, 'hunter', 'hunt-call');
+  if (attacker && hasAbility(attacker, 'scorch')) {
+    const amount = abilityPower(attacker.id, attacker.level, 'scorch');
+    const targets = [];
+    for (const tile of rowIndices(index)) {
+      if (!side.grid[tile]) continue;
+      const lost = weakenAttack(side.grid[tile], amount);
+      if (lost) targets.push(mark(left, tile, '−' + lost + ' ATK'));
+    }
+    if (targets.length) await showAbility('debuff', attacker.id, source, targets);
+  }
   if (attacker && hasAbility(attacker, 'kill')) {
     const bonus = abilityPower(attacker.id, attacker.level, 'kill');
     attacker.attack += bonus;
@@ -827,6 +940,20 @@ async function abilityDamage(kind, id, source, side, left, index, amount, weaken
   await defeatedUnit(side, left, index, fallen, source);
   if (blocked) await reactToCombat('ally-block', side, left, index);
 }
+async function summonAlly(side, left, index, recruit, effect) {
+  const source = side.grid[index];
+  const tiles = rowIndices(index);
+  const front = [0, 3, 6, 9].map(start => start + (left ? 2 : 0));
+  const tile = effect === 'summon'
+    ? (left ? tiles.reverse() : tiles).find(i => (left ? i < index : i > index) && !side.grid[i])
+    : front.find(i => !side.grid[i]);
+  if (tile === undefined) return;
+  const level = abilityPower(source.id, source.level, effect);
+  const { hp, atk } = stats(recruit, level);
+  side.grid[tile] = { id: recruit, level, hp, maxHp: hp, attack: atk };
+  await showAbility('buff', source.id, mark(left, index), [mark(left, tile, 'Summoned')]);
+  await reactToCombat('ally-arrives', side, left, tile);
+}
 async function deploy(side, enemy, slot, index, left) {
   const id = side.hand[slot];
   const replaced = side.grid[index];
@@ -844,6 +971,7 @@ async function deploy(side, enemy, slot, index, left) {
   await delay(540);
   await reactToCombat('ally-arrives', side, left, index);
   const deployed = side.grid[index];
+  if (hasAbility(deployed, 'summon')) await summonAlly(side, left, index, reinforcements[id], 'summon');
   if (hasAbility(deployed, 'deploy')) {
     const target = enemyIndex(enemy, rowOf(index), left);
     if (target !== undefined) {
@@ -880,11 +1008,25 @@ async function deploy(side, enemy, slot, index, left) {
         if (tag && units[ally.id][8] !== tag) continue;
         const healed = Math.min(ally.maxHp - ally.hp, tag ? 2 * power + 1 : power + 1);
         if (!healed) continue;
-        ally.hp += healed;
-        targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
+        const bonus = hasAbility(deployed, 'fortify') ? abilityPower(id, level, 'fortify') : 0;
+        ally.maxHp += bonus;
+        ally.hp += healed + bonus;
+        targets.push(mark(left, allyIndex, '+' + (healed + bonus) + ' HP'));
       }
     }
     if (targets.length) await showAbility(effect === 'row-ward' ? 'armor' : 'heal', id, mark(left, index), targets);
+  }
+  if (hasAbility(deployed, 'escort')) {
+    const targets = [];
+    for (const tile of rowIndices(index)) {
+      const ally = side.grid[tile];
+      if (!ally || ally === deployed) continue;
+      const bonus = applyBlock(ally, Infinity);
+      if (!bonus) continue;
+      ally.attack += bonus;
+      targets.push(mark(left, tile, '+' + bonus + ' ATK'));
+    }
+    if (targets.length) await showAbility('buff', id, mark(left, index), targets);
   }
 }
 async function attackPhase(side, defender, left) {
@@ -912,7 +1054,10 @@ async function attackPhase(side, defender, left) {
       if (ability === 'heal') {
         const healed = Math.min(ally.maxHp - ally.hp, amount);
         ally.hp += healed;
-        if (healed) targets.push(mark(left, allyIndex, '+' + healed + ' HP'));
+        if (!healed) continue;
+        const bonus = hasAbility(unit, 'inspire') ? abilityPower(unit.id, unit.level, 'inspire') : 0;
+        ally.attack += bonus;
+        targets.push(mark(left, allyIndex, '+' + healed + ' HP' + (bonus ? ' +' + bonus + ' ATK' : '')));
       } else {
         ally.attack += amount;
         targets.push(mark(left, allyIndex, '+' + amount + ' ATK'));
@@ -942,6 +1087,7 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   const hit = enemyIndex(defender, rowOf(index), left);
   const target = defender.grid[hit];
   let damage = currentAttack(unit);
+  if (target?.weakened && hasAbility(unit, 'exploit')) damage += 2 * abilityPower(unit.id, unit.level, 'exploit');
   const attack = { left, index, hit, ranged: units[unit.id][2] === 'ranged' };
   battle.effect = { ...attack, phase: 'windup', followUp };
   battle.line = (left ? 'An ally' : 'An enemy') + (battle.effect.ranged ? ' takes aim.' : ' lunges.');
@@ -959,7 +1105,7 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   damage -= blocked;
   const fallen = target ? damageUnit(defender, hit, damage) : null;
   if (!target) defender.health = Math.max(0, defender.health - damage);
-  const thorns = target && hasAbility(target, 'thorns') ? abilityPower(target.id, target.level, 'thorns') : 0;
+  const thorns = (target?.bonusThorns ?? 0) + (target && hasAbility(target, 'thorns') ? abilityPower(target.id, target.level, 'thorns') : 0);
   const thornsBlocked = thorns ? applyBlock(unit, thorns) : 0;
   const recoil = thorns - thornsBlocked;
   const recoilFallen = recoil ? damageUnit(side, index, recoil) : null;
@@ -970,17 +1116,38 @@ async function strikeWithUnit(side, defender, left, index, unit, followUp, hasFo
   render();
   await delay(hasFollowUp && !ended ? 120 : 570);
   if (ended) return true;
-  if (hasAbility(unit, 'lifesteal')) await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level, 'lifesteal') + 1);
+  if (!recoilFallen && hasAbility(unit, 'lifesteal')) {
+    const before = unit.hp;
+    await healUnit(side, left, index, index, unit, abilityPower(unit.id, unit.level, 'lifesteal') + 1);
+    if (hasAbility(unit, 'siphon')) {
+      await healHero(side, left, index, unit, Math.min(unit.hp - before, abilityPower(unit.id, unit.level, 'siphon')));
+    }
+  }
   if (!target) return false;
   await defeatedUnit(defender, !left, hit, fallen, source);
   await defeatedUnit(side, left, index, recoilFallen, mark(!left, hit));
   if (thornsBlocked) await reactToCombat('ally-block', side, left, index);
   if (blocked) await reactToCombat('ally-block', defender, !left, hit);
   await reactToCombat('ally-aid', defender, !left, hit);
+  if (hasAbility(unit, 'arc')) {
+    const amount = abilityPower(unit.id, unit.level, 'arc') + (unit.arcBonus ?? 0);
+    for (const row of [rowOf(hit) - 1, rowOf(hit) + 1]) {
+      const tile = enemyIndex(defender, row, left);
+      if (tile === undefined) continue;
+      await abilityDamage('spell', unit.id, source, defender, !left, tile, amount);
+      if (!hasAbility(unit, 'thunder')) break;
+    }
+  }
   const behind = hit + (left ? 1 : -1);
   if (hasAbility(unit, 'pierce') && rowOf(behind) === rowOf(hit) && defender.grid[behind]) {
     const weaken = hasAbility(unit, 'rear-weaken') ? abilityPower(unit.id, unit.level, 'rear-weaken') : 0;
     await abilityDamage('pierce', unit.id, source, defender, !left, behind, abilityPower(unit.id, unit.level, 'pierce'), weaken);
+    if (hasAbility(unit, 'volley')) {
+      const bonus = abilityPower(unit.id, unit.level, 'volley');
+      const allies = rowIndices(index).filter(i => i !== index && side.grid[i] && units[side.grid[i].id][2] === 'ranged');
+      for (const i of allies) side.grid[i].attack += bonus;
+      if (allies.length) await showAbility('buff', unit.id, source, allies.map(i => mark(left, i, '+' + bonus + ' ATK')));
+    }
   }
   if (hasAbility(unit, 'fireball')) {
     const spread = rowIndices(hit).filter(tile => defender.grid[tile]);
@@ -1150,18 +1317,9 @@ function battlefield() {
 const portraitClass = id => 'portrait-card faction-' + units[id][8] + ' ' + tiers[units[id][1]];
 const cardLabel = id => 'Inspect ' + tiers[units[id][1]] + ' ' + units[id][8] + ' adventurer';
 // Visible sprite bounds in pixels, measured on the original 182 × 136 artwork.
-const legacyPortraitBounds = {
-  guard: [25, 6, 127, 117], bow: [37, 0, 94, 122], rogue: [25, 11, 123, 104],
-  priest: [32, 6, 107, 108], mage: [27, 12, 108, 110], thorn: [23, 12, 131, 105],
-  elder: [28, 9, 117, 106], chief: [17, 8, 144, 117], frost: [20, 11, 147, 111],
-  healer: [17, 12, 145, 105], hunt: [21, 0, 154, 122], blade: [26, 12, 127, 101],
-  viper: [28, 13, 135, 100], pyre: [24, 0, 135, 122], storm: [19, 0, 145, 121],
-  sentinel: [25, 10, 123, 112], saint: [20, 6, 144, 108], sniper: [34, 0, 119, 123],
-  raider: [13, 9, 149, 117], beacon: [17, 9, 147, 108],
-};
 function portraitArtwork(id) {
   const key = units[id][5];
-  const bounds = legacyPortraitBounds[id];
+  const bounds = id === 'sniper' ? [34, 0, 119, 123] : null;
   if (!bounds) {
     return '<span class="portrait-window">' + img(key).replace('<img ', '<img draggable="false" ') + '</span>';
   }
@@ -1427,20 +1585,33 @@ function showChest({ gold, gems, rewards, egg = null, title = 'Victory chest', p
     requestAnimationFrame(tick);
   }
 }
+function drawContract(offer) {
+  const selected = [];
+  const odds = offer.odds.slice();
+  while (selected.length < 5) {
+    const guaranteed = offer.guaranteedLegendary && selected.length === 0;
+    const unit = drawUnit(guaranteed ? [0, 0, 0, 0, 100] : odds, selected);
+    if (!unit) return null;
+    selected.push(unit);
+    if (units[unit][1] === 4) odds[4] = 0;
+  }
+  return selected;
+}
 async function purchaseTavernOffer(kind, id, button) {
   const offer = kind === 'summon' ? (Object.hasOwn(summonOffers, id) ? summonOffers[id] : null) : goldPacks[Number(id)];
   if (page !== 'Tavern' || !offer) return;
   button.disabled = true;
   const reward = await withRewardSave(() => {
     if (page !== 'Tavern' || save.gems < offer.gems || save.bestLeague > (offer.league ?? 30)) return null;
-    const unit = kind === 'summon' ? drawUnit(offer.odds) : null;
-    if (kind === 'summon' && !unit) return null;
+    const selected = kind === 'summon' ? drawContract(offer) : [];
+    if (!selected) return null;
     save.gems -= offer.gems;
-    const rewards = unit ? { [unit]: grantShards(unit, dropShards(unit)) } : {};
+    const rewards = {};
+    for (const unit of selected) rewards[unit] = grantShards(unit, dropShards(unit));
     const gold = offer.gold ?? 0;
     save.gold += gold;
     persist();
-    return { title: unit ? offer.title : 'Gold purchased', rewards, gold };
+    return { title: offer.title ?? 'Gold purchased', rewards, gold };
   });
   if (page !== 'Tavern') return;
   render();
@@ -1479,14 +1650,16 @@ function tavernPrice(gems) {
 function tavernOffers() {
   return '<div class="summon-offers">' + Object.entries(summonOffers).map(([id, offer]) => {
     const locked = save.bestLeague > (offer.league ?? 30);
-    const odds = offer.odds.map((chance, tier) => chance ? '<span class="info-rarity ' + tiers[tier] + '">' +
-      tiers[tier] + ' ' + chance + '%</span>' : '').filter(Boolean).join('<span aria-hidden="true"> · </span>');
+    const odds = offer.guaranteedLegendary ? '<span class="info-rarity Legendary">1 Legendary</span> · <span class="info-rarity Epic">4 Epic</span>' :
+      id === 'rare' ? '<span class="info-rarity Rare">5 Rare adventurers</span>' :
+      offer.odds.map((chance, tier) => chance ? '<span class="info-rarity ' + tiers[tier] + '">' +
+        tiers[tier] + ' ' + chance + '%</span>' : '').filter(Boolean).join(' · ') + ' per draw · Max 1 Legendary';
     return '<article class="summon-banner summon-' + id + '"><div class="summon-art" aria-hidden="true">' +
       offer.portraits.map(unit => '<div>' + portraitArtwork(unit) + '</div>').join('') +
       '</div><div class="summon-copy"><h2>' + offer.title + '</h2><p>' + odds + '</p>' +
       (locked ? '<span class="summon-lock">🔒 League ' + offer.league + ' · ' + tavernPrice(offer.gems) + '</span>' :
         '<button class="primary" data-act="summon-shards" data-id="' + id + '"' +
-        (save.gems < offer.gems ? ' disabled' : '') + '>Summon · ' + tavernPrice(offer.gems) + '</button>') + '</div></article>';
+        (save.gems < offer.gems ? ' disabled' : '') + '>Shards for 5 · ' + tavernPrice(offer.gems) + '</button>') + '</div></article>';
   }).join('') + '</div>';
 }
 function tavernGoldShop() {
@@ -1958,12 +2131,7 @@ document.addEventListener('click', event => {
         details(id, deployed, fromReward, mirrored, offer);
       }
       break;
-    case 'evolution-max': {
-      const form = button.form;
-      form.elements.quantity.value = form.elements.quantity.max;
-      updateEvolutionQuantity(form);
-      break;
-    }
+    case 'evolve-shards': void convertEvolutionShards(button); break;
     case 'inspect': {
       const side = button.dataset.side === 'right' ? 'right' : 'left';
       const deployed = battle?.[side].grid[number];
@@ -2082,7 +2250,7 @@ setInterval(() => {
   }
 }, 500);
 window.addEventListener('storage', event => {
-  if (event.key !== saveKey || page !== 'Arena' || battle) return;
+  if (event.key !== saveKey || !['Arena', 'Town', 'Quests'].includes(page) || battle) return;
   save = readSave(save);
   render();
 });
@@ -2091,4 +2259,4 @@ if (save.chests?.length) {
   save.chests = [];
   persist();
 }
-render();
+document.addEventListener('DOMContentLoaded', render, { once: true });
