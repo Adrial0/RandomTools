@@ -443,10 +443,10 @@ function rebalance(){
  }
  reroute=false
 }
-function dispatch(d){
+function dispatch(capacity){
  let best=0,id=-1
  for(let b of bodies){
- let pending=b.state.n-b.hauling*hold()
+ let pending=b.state.n-b.hauling*capacity
  if(pending<=0)continue
  let score=pending*(b.state.cash/b.state.n)*b.state.priority/b.r
  if(score>best){best=score;id=b.id}
@@ -472,7 +472,9 @@ function step(dt){
  }
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
  for(let d of ships)if(d.id>=0&&!d.home){let b=bodies[d.id];if(d.k===1)b.hauling++;else b.assigned++}
- let v=flight(),drill=drilling()
+ const v=flight(),drill=drilling(),capacity=hold(),reach=pickupRange(s.units[7]),back=returnSpeed()
+ const travel=velocity.map((_,i)=>v*speedFactor(i)*dt)
+ const timings=drillSeconds.map((_,i)=>intervalFor(i)/drill)
  for(let d of ships){
  let k=d.k,b=bodies[d.id]
  if(!d.home){
@@ -485,7 +487,7 @@ function step(dt){
  }
  else if(!b||!b.state.n){
  if(b)b.hauling--
- let id=dispatch(d);route(d,id);b=bodies[id];if(b)b.hauling++
+ let id=dispatch(capacity);route(d,id);b=bodies[id];if(b)b.hauling++
  }
  if(b&&b.state.n)active++
  }else{
@@ -496,7 +498,7 @@ function step(dt){
  }}
  let returning=d.home||!b
  if(returning){
- let f=58/Math.max(58,Math.hypot(d.x,d.y))
+ let f=58/Math.max(58,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
  if(d.home&&k===1)active++
  }else if(k===1){
@@ -507,8 +509,8 @@ function step(dt){
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
- let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*speedFactor(k)*dt*(d.home?returnSpeed():1)
- if(l>move+(k===1&&!returning?pickupRange(s.units[7]):0)){
+ let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
+ if(l>move+(k===1&&!returning?reach:0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
  if(returning){
@@ -518,10 +520,10 @@ function step(dt){
  let st=b.state
  if(!st.n)continue
  d.t+=dt
- if((b.rogue&&s.nextEvent<12)||built(1)||st.n>=hold()||!b.available||d.t>=6){
- d.n=Math.min(hold(),st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
+ if((b.rogue&&s.nextEvent<12)||built(1)||st.n>=capacity||!b.available||d.t>=6){
+ d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
  }else if(k<4||k===5){
- if((d.t+=dt)>=intervalFor(k)/drill)extract(b,d)
+ if((d.t+=dt)>=timings[k])extract(b,d)
  }
  }
  for(let b of bodies)loose+=b.state.n
@@ -934,6 +936,11 @@ function tune(fps){
 }
 const detailShips=[],cells=new Set()
 let visibleCount=0
+// At map scale many ships land on the same screen pixel. Keep just the
+// topmost dot there, then draw occupied pixels in batches by color.
+let dotMap=new Uint8Array(0),dotIndices=new Uint32Array(0)
+const dotColors=[...colors,'#ffd895']
+const dotGroups=dotColors.map(()=>[])
 function renderFleet(){
  const auto=graphics.mode==='auto',full=graphics.mode==='full'
  const q=auto?quality:1
@@ -945,12 +952,26 @@ function renderFleet(){
  const limit=full?Infinity:Math.ceil(900*q)
  const pixel=Math.min(2.3,Math.max(1.3,scale*1.4))/scale
  const margin=3*size+12
+ const batchDots=!drawShips&&ships.length>=1500
+ let used=0
+ if(batchDots){
+ if(dotMap.length!==W*H)dotMap=new Uint8Array(W*H)
+ if(dotIndices.length<ships.length)dotIndices=new Uint32Array(ships.length)
+ }
  visibleCount=0;cells.clear();detailShips.length=0
  for(let d of ships){
  let px=W/2+(d.x+x)*scale,py=H/2+(d.y+y)*scale
  if(px < -margin||px>W+margin||py < -margin||py>H+margin)continue
  visibleCount++
  if(tracking&&d===ships[0])continue
+ if(batchDots){
+ if(px>=0&&py>=0&&px<W&&py<H){
+ const idx=(py|0)*W+(px|0)
+ if(!dotMap[idx])dotIndices[used++]=idx
+ dotMap[idx]=d.load?9:d.k+1
+ }
+ continue
+ }
  if(drawShips&&detailShips.length<limit){
  // Anchor the density grid to the site rather than the camera.
  let site=bodies[d.id]
@@ -959,6 +980,26 @@ function renderFleet(){
  }
  c.fillStyle=d.load?'#ffd895':colors[d.k]
  c.fillRect(d.x-pixel/2,d.y-pixel/2,pixel,pixel)
+ }
+ if(used){
+ for(let j=0;j<used;j++){
+ const idx=dotIndices[j]
+ dotGroups[dotMap[idx]-1].push(idx)
+ dotMap[idx]=0
+ }
+ c.save();c.resetTransform()
+ const side=scale>.95?2:1
+ for(let k=0;k<dotGroups.length;k++){
+ const group=dotGroups[k]
+ if(!group.length)continue
+ c.fillStyle=dotColors[k]
+ for(let j=0;j<group.length;j++){
+ const idx=group[j]
+ c.fillRect(idx%W,(idx/W)|0,side,side)
+ }
+ group.length=0
+ }
+ c.restore()
  }
  const effects=graphics.effects&&(!auto||q>.45)
  for(let d of detailShips)drone(d,size/scale,effects)
@@ -1018,6 +1059,7 @@ function draw(dt){
  let line=c.createLinearGradient(0,0,120,0);line.addColorStop(0,'#d7f7ff');line.addColorStop(1,'transparent')
  c.globalAlpha=Math.sin(t*Math.PI);c.fillStyle=line;c.fillRect(0,0,120,1);c.restore()
  }
+ const nowArt=performance.now()
  let reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r))
  scale=Math.min(W/(reach+115)*.53,H/(reach+100)*.55)*zoom
  if(tracking){x=-ships[0].x;y=-ships[0].y}
@@ -1030,7 +1072,13 @@ function draw(dt){
  c.save();c.translate(b.x,b.y)
  if(!unlocked(b))c.globalAlpha=zoom<.94||b.id===selected?.38:.12
  let r=b.size*1.3
- if(b.dirty)paint(b)
+ // Sub-pixel changes to distant rocks need not rebuild all nine textures
+ // in one frame. Full detail, scan changes and newly visible art stay immediate.
+ if(b.dirty&&(scale>=.65||!b.painted||b.scan!==scanning||b.textured!==!!art.worlds.naturalWidth||!b.left||nowArt>=b.nextPaint)){
+ paint(b);b.painted=true;b.scan=scanning;b.textured=!!art.worlds.naturalWidth
+ const period=scale<.2?420:180
+ b.nextPaint=nowArt+period+(b.id*31%71)
+ }
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
  c.drawImage(b.art,-r,-r,r*2,r*2)
  if(b.id===selected){
