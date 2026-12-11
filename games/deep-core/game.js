@@ -263,6 +263,7 @@ const power=()=>minerals[s.powerLevel][2]
 const cycles=m=>Math.ceil(minerals[m][1]/power())
 function mineralAt(b,i,j){
  // Deterministic patches survive reloads and change on respawn.
+ i=Math.floor(i/b.subdivision)
  let h=Math.imul((i>>1)+37,73856093)^Math.imul((j>>1)+13,19349663)^Math.imul(97*b.id+b.state.gen+1,83492791)
  h=Math.imul(h^(h>>>16),0x45d9f3b)
  let roll=((h^(h>>>16))>>>0)%100
@@ -271,21 +272,42 @@ function mineralAt(b,i,j){
 // Keep the compact terrain grid. Each cell contains 50 independently mined units.
 const veinSize=50
 function refreshSurface(b){
- // On a moon or planet, keep each working face within six percent of the
- // shallowest remaining face. Empty sectors no longer constrain the front.
- const shallowest=b.kind?Math.max(...b.surfaceDepth):0
- const limit=Math.max(0,shallowest-.06)
  b.rim=[]
- for(let i=0;i<64;i++){
- b.openFace[i]=Number(b.target[i]>=0&&(!b.kind||b.surfaceDepth[i]>=limit))
+ for(let i=0;i<b.sectors;i++){
+ b.openFace[i]=Number(faceCanAdvance(b,i))
+ b.rimSlot[i]=b.openFace[i]?b.rim.length:-1
  if(b.openFace[i])b.rim.push(i)
  }
 }
-function nearestSector(b,sector,direction,limit=Infinity){
- for(let distance=1;distance<=32;distance++){
- const preferred=(sector+direction*distance+64)%64
+// Widen a cut if either shoulder is still appreciably higher.
+const shoulderSpan=16
+function faceCanAdvance(b,sector){
+ if(b.target[sector]<0)return false
+ if(!b.kind)return true
+ for(let offset=-shoulderSpan;offset<=shoulderSpan;offset++){
+ const neighbor=(sector+offset+b.sectors)%b.sectors
+ if(b.target[neighbor]>=0&&b.surfaceDepth[neighbor]-b.surfaceDepth[sector]>.065)return false
+ }
+ return true
+}
+function refreshNearbyFaces(b,sector){
+ if(!b.kind){refreshSurface(b);return}
+ for(let offset=-shoulderSpan;offset<=shoulderSpan;offset++){
+ const i=(sector+offset+b.sectors)%b.sectors
+ const open=faceCanAdvance(b,i)
+ if(open===!!b.openFace[i])continue
+ b.openFace[i]=Number(open)
+ if(open){b.rimSlot[i]=b.rim.length;b.rim.push(i);continue}
+ const slot=b.rimSlot[i],last=b.rim.pop()
+ if(last!==i){b.rim[slot]=last;b.rimSlot[last]=slot}
+ b.rimSlot[i]=-1
+ }
+}
+function nearestSector(b,sector,direction,limit=Infinity,maxDistance=b.sectors/2){
+ for(let distance=1;distance<=maxDistance;distance++){
+ const preferred=(sector+direction*distance+b.sectors)%b.sectors
  if(b.openFace[preferred]&&(b.sectorFleet?.[preferred]||0)<limit)return preferred
- const alternate=(sector-direction*distance+64)%64
+ const alternate=(sector-direction*distance+b.sectors)%b.sectors
  if(b.openFace[alternate]&&(b.sectorFleet?.[alternate]||0)<limit)return alternate
  }
  return sector
@@ -298,6 +320,7 @@ function moveToMiningSector(d,b,sector){
  b.sectorFleet[sector]++
  }
  d.i=sector;d.t=0
+ d.nextSectorSearch=0
 }
 function scanColumn(b,i){
  const st=b.state
@@ -314,10 +337,11 @@ function scanColumn(b,i){
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
- b.sectorFleet??=new Uint32Array(64)
- b.openFace??=new Uint8Array(64)
- b.surfaceDepth??=new Float64Array(64)
- for(let i=0;i<64;i++){
+ b.sectorFleet??=new Uint32Array(b.sectors)
+ b.openFace??=new Uint8Array(b.sectors)
+ b.rimSlot??=new Int16Array(b.sectors)
+ b.surfaceDepth??=new Float64Array(b.sectors)
+ for(let i=0;i<b.sectors;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
  if(minerals[m][2]<=power()){b.available+=n;b.worth+=minerals[m][3]*n;b.work+=cycles(m)*n}
@@ -341,7 +365,7 @@ function hit(b,d){
  let damage=(st.damage[i*128+j]||0)+power()*(m>=6&&known('rare')?2:1)*(!d.k&&s.industry.mk[0]>=6?2:1)
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
  delete st.damage[i*128+j]
- if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshSurface(b)}
+ if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshNearbyFaces(b,i)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
  b.extractedSinceSample=(b.extractedSinceSample||0)+1
  output[d.k]++;mined++;if(++s.ore===1000)dirty=true
@@ -359,7 +383,7 @@ function extract(b,d){
  const origin=d.i
  const strikes=strikeCount(d.k)+Number(!d.k&&evolved(0)&&rnd()<.15)
  for(let j=0;j<strikes&&b.available;j++){
- d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
+ d.i=(origin+b.sectors+Math.ceil(j/2)*(j%2?1:-1))%b.sectors
  hit(b,d)
  }
  d.i=origin
@@ -367,7 +391,7 @@ function extract(b,d){
  const share=Math.ceil(b.extractors/b.rim.length)
  // Reassign only excess miners and only between cycles.
  if(b.sectorFleet[origin]>Math.max(2,Math.ceil(share*1.5))){
- moveToMiningSector(d,b,nearestSector(b,origin,d.offset<.5?1:-1,share))
+ moveToMiningSector(d,b,nearestSector(b,origin,d.offset<.5?1:-1,share,shoulderSpan))
  }
  }
  if(!b.rim.length)dirty=reroute=true
@@ -385,17 +409,41 @@ function position(b){
  }
  b.x=Math.cos(a)*b.r;b.y=Math.sin(a)*b.r
 }
+function subdivideTerrain(state,subdivision){
+ const previousDepth=state.depth
+ const previousRemoved=state.removed
+ const previousDamage=state.damage||{}
+ state.depth=previousDepth.flatMap(n=>Array(subdivision).fill(n))
+ state.removed=state.depth.map((depth,i)=>Array.from({length:depth},(_,j)=>{
+ const mined=previousRemoved?.[Math.floor(i/subdivision)]?.[j]||0
+ return Math.floor(mined/subdivision)+Number(i%subdivision<mined%subdivision)
+ }))
+ state.damage={}
+ for(const [index,damage] of Object.entries(previousDamage)){
+ const j=index%128,oldSector=Math.floor(index/128)
+ const first=oldSector*subdivision
+ const lane=state.removed.slice(first,first+subdivision).findIndex(row=>row[j]<state.veinSize/subdivision)
+ if(lane>=0)state.damage[(first+lane)*128+j]=damage
+ }
+ state.veinSize/=subdivision
+}
 function spawn(id,old){
  const rogue=id===rogueId
  let [name,ore,r,angle,mult,tier,hue]=rogue?["Rogue planet","Gold",nearEventOrbit,sites[0][3],1,0,22]:sites[id]
  const world=outerWorlds[id-asteroidCount]
  const size=rogue?48:world?.radius??78+id*3
  const layers=world?.layers??12+id*4
- const unitsPerVein=world?.vein??veinSize
- const N=64
+ const subdivision=world?10:1
+ const sectors=64*subdivision
+ const unitsPerVein=world?world.vein/subdivision:veinSize
  let state=old||{gen:0,priority:1,off:false,n:0,cash:0}
+ const migrated=subdivision>1&&state.depth?.length===64
+ if(migrated)subdivideTerrain(state,subdivision)
  if(!state.depth){
- state.depth=Array.from({length:N},(_,i)=>rogue?48:Math.round(layers*(1+(world?.kind==='Planet'?.025:.12)*Math.cos(i*.3+id)+(world?.kind==='Planet'?.015:.07)*Math.sin(i*.81+state.gen))))
+ state.depth=Array.from({length:sectors},(_,i)=>{
+ const column=Math.floor(i/subdivision)
+ return rogue?48:Math.round(layers*(1+(world?.kind==='Planet'?.025:.12)*Math.cos(column*.3+id)+(world?.kind==='Planet'?.015:.07)*Math.sin(column*.81+state.gen)))
+ })
  state.removed=null;state.damage={};state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
  if(state.veinSize!==unitsPerVein){
  // Preserve the depleted fraction when resizing a vein or loading a legacy boolean grid.
@@ -407,7 +455,7 @@ function spawn(id,old){
  state.veinSize=unitsPerVein
  }
  state.total=state.depth.reduce((a,n)=>a+n,0)*unitsPerVein
- let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,layers,unitsPerVein,kind:world?.kind,palette:world?.palette,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
+ let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,layers,unitsPerVein,sectors,subdivision,migrated,kind:world?.kind,palette:world?.palette,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
  state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
  b.target=[];survey(b)
@@ -419,9 +467,15 @@ function paint(b){
  const resolution=b.art.width/240
  g.setTransform(resolution,0,0,resolution,0,0)
  g.clearRect(0,0,240,240)
+ if(b.kind&&!scanning){
+ paintOuterMask(g,b)
+ paintWorldSurface(g,b)
+ b.dirty=false
+ return
+ }
  for(let i=0;i<a.length;i++){
  // Outer bodies start round. Each sector then recedes by the fraction mined.
- let u=i*tau/64,v=u+tau/64,step=92/(b.kind?a[i]:b.layers)
+ let u=i*tau/b.sectors,v=u+tau/b.sectors,step=92/(b.kind?a[i]:b.layers)
  for(let j=0;j<a[i];j++){
  let remaining=1-b.state.removed[i][j]/b.unitsPerVein
  if(!remaining)continue
@@ -441,8 +495,6 @@ function paint(b){
  g.globalAlpha=.18;g.strokeStyle='#ffd888'
  for(let n=0;n<11;n++){g.beginPath();g.ellipse(100,49+n*13,127,12+n%3*3,-.2,0,Math.PI);g.stroke()}
  g.restore()
- }else if(b.kind&&!scanning){
- paintWorldSurface(g,b)
  }else if(!scanning&&art.worlds.naturalWidth){
  g.save();g.translate(120,120);g.globalCompositeOperation='source-atop'
  g.globalAlpha=.9
@@ -452,6 +504,30 @@ function paint(b){
  sprite(g,art.worlds,1+b.id%3,2,110);g.restore()
  }
  b.dirty=false
+}
+function paintOuterMask(g,b){
+ g.fillStyle='#647181'
+ g.beginPath()
+ for(let i=0;i<b.sectors;i++){
+ const a=i*tau/b.sectors,c=(i+1)*tau/b.sectors
+ const row=b.state.removed[i],scale=92/row.length
+ const ax=Math.cos(a)*scale,ay=Math.sin(a)*scale
+ const cx=Math.cos(c)*scale,cy=Math.sin(c)*scale
+ let start=-1
+ for(let j=0;j<=row.length;j++){
+ const remainder=j<row.length?1-row[j]/b.unitsPerVein:0
+ if(remainder>0&&start<0)start=j
+ if(start<0||remainder===1)continue
+ const end=j+remainder
+ g.moveTo(120+ax*start,120+ay*start)
+ g.lineTo(120+ax*end,120+ay*end)
+ g.lineTo(120+cx*end,120+cy*end)
+ g.lineTo(120+cx*start,120+cy*start)
+ g.closePath()
+ start=-1
+ }
+ }
+ g.fill()
 }
 function paintWorldSurface(g,b){
  g.save()
@@ -523,7 +599,11 @@ function world(){
  let st=bodies[0].state;st.depth=st.depth.map(n=>Math.ceil(n*f));bodies[0]=spawn(0,st)
  }
  delete s.depth;s.piles=[]
- }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
+ }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit){
+ const body=bodies[id]
+ if(body?.migrated)i=i*body.subdivision+ships.length%body.subdivision
+ ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
+ }
  s.transit=[];reroute=false;syncFleet()
  fit();menu()
 }
@@ -547,6 +627,7 @@ function syncFleet(){
 function route(d,id){
  if(d.id===id)return
  d.id=id;d.t=0
+ d.nextSectorSearch=0
  d.retryRoute=0
  d.holding=false
  const site=bodies[id]
@@ -555,7 +636,7 @@ function route(d,id){
  const cursor=site.nextSector||0
  d.i=rim[cursor%rim.length]
  site.nextSector=cursor+1
- }else d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
+ }else d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*(site?.sectors||64))
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*dockRadius/b.r;d.y=b.y*dockRadius/b.r}
 }
 function mineable(b){
@@ -652,7 +733,10 @@ function step(dt){
  let n=Math.min(st.n,Math.floor(st.pull))
  if(n){let cash=st.cash*n/st.n;deliver(cash,n,loadOre(st,n));st.cash-=cash;st.n-=n;st.pull-=n;if(!st.n)st.pull=0}
  }
- position(b);b.hauling=b.assigned=b.staged=b.extractors=0
+ const previousX=b.x,previousY=b.y
+ position(b)
+ b.driftX=b.x-previousX;b.driftY=b.y-previousY
+ b.hauling=b.assigned=b.staged=b.extractors=0
  b.sectorFleet.fill(0)
  if(!b.rogue&&!b.left&&!b.state.n){
  b.state.delay+=dt
@@ -718,22 +802,35 @@ function step(dt){
  }
  if(d.home&&k===1)active++
  }else if(k===1){
- let angle=(d.i+d.offset)*tau/64,r=b.size+d.hover+4
+ let angle=(d.i+d.offset)*tau/b.sectors,r=b.size+d.hover+4
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
- const angle=(d.i+d.offset)*tau/64,r=b.size*1.23+d.hover
+ const angle=(d.i+d.offset)*tau/b.sectors,r=b.size*1.23+d.hover
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  if(!b.openFace[d.i]){
  const direction=d.offset<.5?1:-1
  let sector=d.i
- if(b.kind&&isExtractor(k))sector=nearestSector(b,d.i,direction,Math.max(1,Math.ceil(b.extractors/b.rim.length)))
- if(sector===d.i)sector=nearestSector(b,d.i,direction)
+ if(b.kind&&isExtractor(k)){
+ const share=Math.max(1,Math.ceil(b.extractors/b.rim.length))
+ if(!d.nextSectorSearch||s.clock>=d.nextSectorSearch){
+ sector=nearestSector(b,d.i,direction,share,shoulderSpan*2)
+ // Send a few miners to understaffed distant deposits. The remainder
+ // hold position until their local shoulders open up.
+ if(sector===d.i)sector=nearestSector(b,d.i,direction,Math.max(1,Math.ceil(share*.35)))
+ d.nextSectorSearch=s.clock+.3+d.offset
+ }
+ if(sector===d.i){
+ d.x+=b.driftX||0;d.y+=b.driftY||0;d.tx=d.x;d.ty=d.y
+ continue
+ }
+ }else sector=nearestSector(b,d.i,direction)
  moveToMiningSector(d,b,sector)
  }
  const layers=b.kind?b.state.depth[d.i]:b.layers
- let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
+ const hover=d.hover*(b.kind?1.5+b.size/700:1)
+ let angle=(d.i+d.offset)*tau/b.sectors,r=hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
@@ -1332,7 +1429,7 @@ function droneIsDrilling(d){
  return d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
 }
 function heading(d,drill){
- return drill?(d.i+d.offset)*tau/64+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
+ return drill?(d.i+d.offset)*tau/(bodies[d.id]?.sectors||64)+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
 }
 function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
