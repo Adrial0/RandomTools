@@ -76,13 +76,15 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 #siteNav{position:absolute;right:24px;bottom:22px;display:flex;align-items:center;gap:6px;border:1px solid #2a4056;border-radius:8px;background:#081522e8;padding:3px}
 #siteNav button{padding:6px 9px;background:#162639}
 #siteNavName{min-width:75px;text-align:center;color:#d6ecff;font-size:12px}
+#siteNav label{display:flex;align-items:center;gap:4px;padding:0 6px;font-size:11px;white-space:nowrap;cursor:pointer;color:#d6ecff}
+#siteLock{accent-color:var(--mint);margin:0}
 @media(max-width:1000px){#siteNav{right:12px;bottom:65px}}
 </style></head><body>
 <header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="graphics" title="Graphics settings" aria-label="Graphics settings">⚙</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
 <div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small></div>
 <div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div>
-<div id="siteNav" role="group" aria-label="Mining site navigation"><button id="siteBack" aria-label="Previous mining site">←</button><span id="siteNavName" aria-live="polite"></span><button id="siteForward" aria-label="Next mining site">→</button></div>
+<div id="siteNav" role="group" aria-label="Mining site navigation"><button id="siteBack" aria-label="Previous mining site">←</button><span id="siteNavName" aria-live="polite"></span><button id="siteForward" aria-label="Next mining site">→</button><label><input id="siteLock" type="checkbox" checked> Lock on</label></div>
 <div class="legend">Select an asteroid to manage its fleet</div><div id="event" hidden><b id="phenomenon"></b><span id="effect"></span><button id="claim"></button></div><div id="toast" role="status"></div></section>
 <aside><div id="fixed"><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
 <div class="row routing"><small>Routing</small><select id="miningRegion" class="push" aria-label="Automatic mining region" title="Automatic mining region. Site reservations take priority."></select><select id="strategy" aria-label="Routing strategy"></select></div><nav id="tabs"></nav></div><div id="scroll" tabindex="0" aria-label="Game controls"><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Delivery earns credits and adds ore to your stockpile. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></div></aside></main>
@@ -111,4 +113,4 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <script src="research.js?v=1"></script>
 <script src="fleet.js?v=4"></script>
 <script src="industry.js?v=7"></script>
-<script src="game.js?v=47"></script></body></html>
+<script src="game.js?v=48"></script></body></html>

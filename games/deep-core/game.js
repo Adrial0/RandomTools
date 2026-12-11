@@ -839,7 +839,7 @@ function step(dt){
  const previousX=b.x,previousY=b.y
  position(b)
  b.driftX=b.x-previousX;b.driftY=b.y-previousY
- b.hauling=b.assigned=b.staged=b.extractors=0
+ b.hauling=b.assigned=b.staged=b.extractors=b.holdSlots=0
  b.sectorFleet.fill(0)
  if(!b.rogue&&!b.left&&!b.state.n){
  b.state.delay+=dt
@@ -852,6 +852,7 @@ function step(dt){
  for(let d of ships)if(d.id>=0){
  const b=bodies[d.id]
  if(d.k===1){if(!d.home)b.hauling++}
+ else if(!d.home&&!b.left&&canStageAt(d,b))d.holdSlot=b.holdSlots++
  else if(mineable(b)){
  b.assigned++
  if(isExtractor(d.k)){b.extractors=(b.extractors||0)+1;b.sectorFleet[d.i]++}
@@ -909,7 +910,9 @@ function step(dt){
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
- const angle=(d.i+d.offset)*tau/b.sectors,r=b.size*1.23+d.hover
+ const slots=Math.max(1,b.holdSlots||0)
+ const angle=((d.holdSlot??0)+.5)*tau/slots
+ const r=b.size*1.23+d.hover
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  if(!b.openFace[d.i]){
@@ -973,14 +976,19 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 let followedSite=null
+let siteLockEnabled=true
 function fit(){tracking=false;followedSite=null;x=y=0;zoom=1}
+function lockSite(site){
+ tracking=false
+ followedSite={id:site.id,x:site.x,y:site.y}
+}
 function focusSite(id){
  const site=bodies[id]
  if(!site)return
  selected=id
  fit()
  x=-site.x;y=-site.y
- followedSite={id,x:site.x,y:site.y}
+ if(siteLockEnabled)lockSite(site)
  zoom=Math.max(.12,Math.min(256,Math.min(W,H)/(orbitalScale()*site.size*3.4)))
  menu()
 }
@@ -1700,6 +1708,11 @@ $('speed').onclick=()=>{speed=speed===4?1:speed*2;$('speed').textContent=speed+'
 $('fit').onclick=fit
 $('siteBack').onclick=()=>focusSite((selected+bodies.length-1)%bodies.length)
 $('siteForward').onclick=()=>focusSite((selected+1)%bodies.length)
+$('siteLock').onchange=e=>{
+ siteLockEnabled=e.target.checked
+ if(siteLockEnabled&&bodies[selected])lockSite(bodies[selected])
+ else followedSite=null
+}
 $('follow').onclick=()=>{if(tracking)fit();else{followedSite=null;tracking=true;zoom=Math.max(zoom,8)}}
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
@@ -1720,7 +1733,7 @@ function touchPair(){
 }
 sky.onpointerdown=e=>{
  sky.setPointerCapture(e.pointerId);contacts.set(e.pointerId,[e.offsetX,e.offsetY])
- if(contacts.size===1)drag=[e.clientX,e.clientY,x,y]
+ if(contacts.size===1)drag=[e.clientX,e.clientY,false]
  else{drag=null;pinch=touchPair()}
 }
 sky.onpointermove=e=>{
@@ -1733,14 +1746,18 @@ sky.onpointermove=e=>{
  }
  if(!drag)return
  let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
- if(Math.hypot(dx,dy)>4){tracking=false;followedSite=null;x=drag[2]+dx/scale;y=drag[3]+dy/scale;drag[4]=true}}
+ if(drag[2]||Math.hypot(dx,dy)>4){
+ tracking=false
+ x+=dx/scale;y+=dy/scale
+ drag=[e.clientX,e.clientY,true]
+ }}
 sky.onpointercancel=e=>{contacts.delete(e.pointerId);drag=null}
 sky.onpointerup=e=>{
  contacts.delete(e.pointerId)
- if(drag&&!drag[4]){
+ if(drag&&!drag[2]){
  let u=(e.offsetX-W/2)/scale-x,v=(e.offsetY-H/2)/scale-y
  let b=bodies.find(b=>Math.hypot(u-b.x,v-b.y)<Math.max(b.size*1.4,17/scale))
- if(b){selected=b.id;tab=2;menu();$('scroll').scrollTop=0}
+ if(b){selected=b.id;if(followedSite)lockSite(b);tab=2;menu();$('scroll').scrollTop=0}
  else if(Math.hypot(u,v)<62*earthScale)openSurface()
  }
  drag=null}
