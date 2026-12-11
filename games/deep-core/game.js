@@ -787,7 +787,7 @@ function hud(){
 
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
 const art={}
-for(const name of ['nebula','worlds','drones']){
+for(const name of ['nebula','worlds','drones','dock']){
  const img=art[name]=new Image()
  img.onload=()=>{if(name==='nebula')W=0;if(name==='worlds')for(let b of bodies)b.dirty=true}
  img.src=name+'.png'
@@ -869,6 +869,33 @@ function eventArt(inOrbit){
  }
  c.restore()
 }
+function orbitalDocks(){
+ const img=art.dock
+ if(!img.naturalWidth)return
+ const count=s.bays+1,width=Math.min(38,332/count)
+ c.save()
+ c.imageSmoothingQuality='high'
+ for(let n=0;n<count;n++){
+ c.save()
+ c.rotate(n*tau/count+phase*.15)
+ c.translate(62,0);c.rotate(Math.PI/2);c.scale(width/2,width/2)
+ c.drawImage(img,-1,-.5,2,1)
+ // Sequence the three runway lights from the outer arms toward Earth.
+ c.globalCompositeOperation='lighter'
+ for(let j=0;j<3;j++){
+ c.save();c.translate(0,-.075+j*.08)
+ c.globalAlpha=.22+.7*Math.max(0,Math.sin(phase*4+n-j*1.4))
+ glow(.1,'#2afcfa');c.restore()
+ }
+ for(const side of [-1,1]){
+ c.save();c.translate(side*.24,-.265)
+ c.globalAlpha=.38+.56*Math.max(0,Math.cos(phase*3+n))
+ glow(.09,'#ff9224');c.restore()
+ }
+ c.restore()
+ }
+ c.restore()
+}
 function earth(){
  orbitArt()
  c.save()
@@ -878,16 +905,12 @@ function earth(){
  let a=phase*.15+n*tau/3
  arc(63,a,a+.6,'#82deffb0',1.4)
  }
- for(let n=0;n<=s.bays;n++){
- c.save();c.rotate(n*tau/(1+s.bays)+phase*.15)
- c.fillStyle='#5484ae';c.fillRect(57,-11,5,22);c.fillStyle='#d2ecff';c.fillRect(55,-5,9,10)
- c.fillStyle='#4fffe5';c.fillRect(63,-3,3,6);c.restore()
- }
+ orbitalDocks()
  if(art.worlds.naturalWidth)sprite(c,art.worlds,0,2,54)
  else {c.beginPath();c.arc(0,0,48,0,tau);c.fillStyle='#1267af';c.fill()}
  if(delivery>0)arc(62+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
  c.scale(1/scale,1/scale);c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
- if(scale>.34)c.fillText('E A R T H',0,62*scale+16)
+ if(scale>.34)c.fillText('E A R T H',0,74*scale+16)
  c.restore()
 }
 const graphicsKey='deep-core-graphics'
