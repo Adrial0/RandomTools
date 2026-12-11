@@ -60,6 +60,8 @@ const artificialOrbit=3000
 const artificialOrbitSpeed=.0007
 const dockRadius=58*earthScale
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
+const miningRegions=['All','Asteroids','Moons','Planets']
+const drillEffort=b=>b.kind==='Planet'?128:b.kind==='Moon'?32:1
 let bodies=[],selected=0,quantity=1,reroute=false
 const classBoost=(n,k,p=s.perks)=>mkBonus(k)*.1*Math.log2(1+n)*(k===4?(p.assay?2:p.spectra?1.5:1):(p.amplify?2:p.relay?1.5:1))
 const rangeLimit=()=>(s.perks.horizon?160:80)+s.industry.mk[7]*20+40*tierSteps(7)
@@ -324,7 +326,7 @@ function survey(b){
  b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
 }
 const mean=b=>b.available?b.worth/b.available:0
-const cycle=b=>(1+1/returnSpeed())*(b.r-dockRadius)/(flight()*speedFactor(0))+intervalFor(0)*(b.work/(b.available||1))/drilling()
+const cycle=b=>(1+1/returnSpeed())*(b.r-dockRadius)/(flight()*speedFactor(0))+intervalFor(0)*drillEffort(b)*(b.work/(b.available||1))/drilling()
 function label(b){
  const main=minerals.findIndex(m=>m[0]===b.ore)
  return b.counts[main]?b.ore:minerals[b.counts.indexOf(Math.max(...b.counts))][0]
@@ -487,6 +489,7 @@ function world(){
  defaults()
  s.powerLevel??=real?9:0
  s.clock??=0;s.range??=real?maxRange:0;s.strategy??=0
+ s.miningRegion??=0
  if(!s.outerOrbits){
   // The transient rogue planet used the slot now occupied by Selene.
   if(s.fields?.[asteroidCount]){
@@ -547,15 +550,20 @@ function route(d,id){
 function mineable(b){
  return b&&unlocked(b)&&b.available>0&&!b.state.off
 }
+function inMiningRegion(b){
+ const region=b.kind==='Planet'?3:b.kind==='Moon'?2:1
+ return !s.miningRegion||!b.rogue&&s.miningRegion===region
+}
 function keepsTarget(d){
- return mineable(bodies[d.id])&&(mineable(bodies[d.pin])?d.id===d.pin:s.strategy!==5)
+ const site=bodies[d.id]
+ return mineable(site)&&(mineable(bodies[d.pin])?d.id===d.pin:s.strategy!==5&&inMiningRegion(site))
 }
 function choose(d){
  if(mineable(bodies[d.pin]))return d.pin
  if(s.strategy===5)return -1
  let best=-Infinity,id=-1
  for(let b of bodies){
- if(!mineable(b))continue
+ if(!mineable(b)||!inMiningRegion(b))continue
  let score=[1/(1+b.assigned),1/b.r,mean(b),mean(b)/cycle(b),1/b.available][s.strategy]*b.state.priority
  if(score>best){best=score;id=b.id}
  }
@@ -673,7 +681,7 @@ function step(dt){
  }
  }
  }else if(k===4){s.research.scans++}else if(k<4||k===5){
- if((d.t+=dt)>=timings[k])extract(b,d)
+ if((d.t+=dt)>=timings[k]*drillEffort(b))extract(b,d)
  }
  }
  for(let b of bodies)loose+=b.state.n
@@ -697,7 +705,9 @@ function sitePanel(){
  let b=bodies[selected],st=b.state
  let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
  if(b.rogue)html+='<p>Use + to reserve drones. Loaded cargo returns safely. Collect loose ore before departure.</p>'
- html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b><p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
+ html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b>'
+ if(b.kind)html+='<p>'+drillEffort(b)+'× drilling time per cycle at this site</p>'
+ html+='<p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
  if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' on Earth.</p>'
  if(!b.left&&!b.rogue)return html
  html+='<div class="row">Priority<select id="priority" class="push">'+['Low','Normal','High'].map((a,i)=>'<option value="'+[.5,1,2][i]+'" '+(st.priority===[.5,1,2][i]?'selected':'')+'>'+a+'</option>').join('')+'</select></div><article><small>Reserved / routed</small>'
@@ -863,6 +873,7 @@ function prestige(){
  if(real||!gain||!confirm('Prestige for '+gain+' core(s)? Reset drones, credits, cargo, asteroids, Earth upgrades, data and active projects. Keep archived blueprints and permanent campus levels. Factory levels, retrofits, stock, structures, inherited levels and unused cores carry over.'))return
  const previous=s
  s={...fresh(),research:retainResearch(previous.research),industry:s.industry,stock:s.stock,builds:s.builds,awards:s.awards,cleared:s.cleared,diamonds:s.diamonds,cores:s.cores+gain,perks:{...s.perks}}
+ s.miningRegion=previous.miningRegion
  const keep=perkLevel('inherit')
  for(let key of ['bays','storage','powerLevel','range'])s[key]=Math.min(keep,previous[key]||0)
  s.tech=previous.tech.map(v=>Math.min(keep,v))
@@ -933,6 +944,7 @@ function menu(){
  if($('scroll').dataset.tab!==String(tab)){$('scroll').scrollTop=0;$('scroll').dataset.tab=tab}
  $('panel').innerHTML=html
  $('strategy').value=s.strategy
+ $('miningRegion').value=s.miningRegion
  if($('priority'))$('priority').onchange=e=>{bodies[selected].state.priority=+e.target.value;rebalance()}
  if($('quantity'))$('quantity').onchange=e=>quantity=+e.target.value
  if($('site'))$('site').onchange=e=>{
@@ -1363,6 +1375,8 @@ $('demo').onclick=()=>{if(!real)return demo(10000)
  s=real;real=null;paused=prior.paused;speed=prior.speed;$('speed').textContent=speed+'×';$('demo').textContent='Swarm demo';tab=0;world();save()}
 $('strategy').innerHTML=strategies.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
 $('strategy').onchange=e=>{s.strategy=+e.target.value;rebalance(true);if(s.strategy===5)tab=2;menu()}
+$('miningRegion').innerHTML=miningRegions.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')
+$('miningRegion').onchange=e=>{s.miningRegion=+e.target.value;rebalance();hud();save()}
 document.onclick=e=>{
  let a=e.target.dataset
  if(a.build!=null)construct(+a.build)

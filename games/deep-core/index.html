@@ -80,7 +80,7 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div>
 <div class="legend">Select an asteroid to manage its fleet</div><div id="event" hidden><b id="phenomenon"></b><span id="effect"></span><button id="claim"></button></div><div id="toast" role="status"></div></section>
 <aside><div id="fixed"><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
-<div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav></div><div id="scroll" tabindex="0" aria-label="Game controls"><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Delivery earns credits and adds ore to your stockpile. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></div></aside></main>
+<div class="row routing"><small>Routing</small><select id="miningRegion" class="push" aria-label="Automatic mining region" title="Automatic mining region. Site reservations take priority."></select><select id="strategy" aria-label="Routing strategy"></select></div><nav id="tabs"></nav></div><div id="scroll" tabindex="0" aria-label="Game controls"><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Delivery earns credits and adds ore to your stockpile. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></div></aside></main>
 <footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.6</span></footer>
 <dialog id="options" aria-labelledby="graphicsTitle">
 <form method="dialog"><div class="row"><h2 id="graphicsTitle">Graphics</h2><button class="push">Done</button></div>
@@ -106,4 +106,4 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <script src="research.js?v=1"></script>
 <script src="fleet.js?v=4"></script>
 <script src="industry.js?v=7"></script>
-<script src="game.js?v=37"></script></body></html>
+<script src="game.js?v=38"></script></body></html>
