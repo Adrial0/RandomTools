@@ -942,13 +942,15 @@ let dotMap=new Uint8Array(0),dotIndices=new Uint32Array(0)
 const dotColors=[...colors,'#ffd895']
 const dotGroups=dotColors.map(()=>[])
 const shipRadius=2
+let fleetDetail=1
 function renderFleet(){
  const auto=graphics.mode==='auto',full=graphics.mode==='full'
  const q=auto?quality:1
- // Switch the whole fleet together once hulls span about three pixels.
  const proximity=Math.max(zoom,scale)
  const size=shipRadius*scale
- const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||size>=2.1)
+ const t=Math.max(0,Math.min(1,(size-1.8)/3.2))
+ fleetDetail=full?1:t*t*(3-2*t)
+ const drawShips=graphics.mode!=='dots'&&fleetDetail>0
  fleetBackend=drawShips?'Canvas':'Dots'
  const side=Math.max(1,Math.min(3,Math.round(size)))
  const pixel=side/scale
@@ -1008,8 +1010,7 @@ function renderFleet(){
 }
 // Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
 let icons
-const litIcons=new Map()
-function smallFleetArt(loaded,radius){
+function smallFleetArt(){
  if(!icons){
  const atlas=document.createElement('canvas')
  atlas.width=320;atlas.height=160
@@ -1018,24 +1019,7 @@ function smallFleetArt(loaded,radius){
  ctx.drawImage(art.drones,0,0,320,160)
  icons=atlas
  }
- const t=Math.max(0,Math.min(1,(radius-3.5)/6.5))
- const level=Math.round(16*(1-t*t*(3-2*t)))
- if(!level)return icons
- const key=level+(loaded?16:0)
- if(!litIcons.has(key)){
- const atlas=document.createElement('canvas')
- atlas.width=320;atlas.height=160
- const ctx=atlas.getContext('2d')
- ctx.drawImage(icons,0,0)
- ctx.globalCompositeOperation='source-atop'
- ctx.globalAlpha=level/16
- for(let k=0;k<8;k++){
- ctx.fillStyle=dotColors[loaded?8:k]
- ctx.fillRect(k%4*80,Math.floor(k/4)*80,80,80)
- }
- litIcons.set(key,atlas)
- }
- return litIcons.get(key)
+ return icons
 }
 function droneIsDrilling(d){
  return d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
@@ -1046,7 +1030,14 @@ function heading(d,drill){
 function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
  const drill=droneIsDrilling(d),a=heading(d,drill)
- c.save();c.translate(d.x,d.y);c.rotate(a)
+ c.save();c.translate(d.x,d.y)
+ if(fleetDetail<1){
+ c.globalAlpha=1-fleetDetail
+ c.fillStyle=dotColors[d.load?8:d.k]
+ c.fillRect(-1/scale,-1/scale,2/scale,2/scale)
+ c.globalAlpha=fleetDetail
+ }
+ c.rotate(a)
  if(drill&&effects){
  const reach=d.hover+(d.k===2?19:2),beam=Math.min(reach,r*3.5)
  c.strokeStyle=tint
@@ -1066,7 +1057,7 @@ function drone(d,r,effects){
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
- if(art.drones.complete&&art.drones.naturalWidth)sprite(c,r*scale>40?art.drones:smallFleetArt(d.load,r*scale),d.k,4,r)
+ if(art.drones.complete&&art.drones.naturalWidth)sprite(c,r*scale>40?art.drones:smallFleetArt(),d.k,4,r)
  else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
  if(d.load){
  const light=Math.min(r*.17,3/scale)

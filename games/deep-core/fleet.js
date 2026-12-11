@@ -34,6 +34,7 @@ function createFleetRenderer(){
  out vec2 local;
  flat out vec2 tile;
  flat out float loaded;
+ flat out vec2 center;
  void main(){
   local=corner;
   float cs=cos(ship.z),sn=sin(ship.z);
@@ -42,6 +43,7 @@ function createFleetRenderer(){
   float kind=mod(ship.w,8.);
   tile=vec2(mod(kind,4.),floor(kind/4.));
   loaded=step(8.,ship.w);
+  center=vec2(ship.x,view.y-ship.y);
  }`)
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -51,21 +53,25 @@ function createFleetRenderer(){
  in vec2 local;
  flat in vec2 tile;
  flat in float loaded;
+ flat in vec2 center;
+ uniform float detail;
  out vec4 color;
  void main(){
   vec2 uv=(tile+local*.5+.5)/vec2(4.,2.);
   color=texture(atlas,uv);
   // Keep tiny hulls legible through mip filtering, preserving transparent edges.
-  float strength=1.-smoothstep(3.5,10.,view.z);
   int index=loaded>.5?8:int(tile.y*4.+tile.x);
   vec3 paint=palette[index];
-  // Restore opaque highlights lost to filtering without lighting transparent texels.
-  float coverage=max(color.a,smoothstep(.04,.58,color.a));
-  vec3 lit=max(paint*coverage,color.rgb);
-  color=mix(color,vec4(lit,coverage),strength);
+  // Lift the artwork's own midtones without replacing its colors.
+  float lift=1.-smoothstep(2.,10.,view.z);
+  color.rgb+=lift*color.rgb*(1.-color.rgb/max(color.a,.001));
   float dist=length(local+vec2(.83,0.))*view.z;
   float light=loaded*clamp(min(.17*view.z,3.)+.5-dist,0.,1.);
   color=mix(color,vec4(1.,.808,.435,1.),light);
+  vec2 delta=abs(gl_FragCoord.xy-center);
+  float dotAlpha=clamp(1.5-max(delta.x,delta.y),0.,1.)*(1.-detail);
+  color*=detail;
+  color+=vec4(paint,1.)*dotAlpha;
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -73,6 +79,7 @@ function createFleetRenderer(){
  gl.uniform3fv(gl.getUniformLocation(program,'palette[0]'),
   new Float32Array(dotColors.flatMap(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255))))
  const view=gl.getUniformLocation(program,'view')
+ const detail=gl.getUniformLocation(program,'detail')
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art.drones)
@@ -112,6 +119,7 @@ function createFleetRenderer(){
   }
   gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,j)
   gl.uniform3f(view,W,H,radius)
+  gl.uniform1f(detail,fleetDetail)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
   c.save();c.resetTransform();c.drawImage(layer,0,0);c.restore()
