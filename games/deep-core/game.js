@@ -21,7 +21,8 @@ try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 const colors=['#65efcb','#ffc165','#ff7798','#b991ff','#64cdff','#ff9045','#9cff71','#cb8cff']
 const names=['Miner','Hauler','Laser rig','Nanite','Surveyor','Demolition','Support','Gravity']
 const base=[5,35,350,32000,1100,1800,6500,18000],velocity=[1,1.8,1.3,1.65,1.6,1.1,1.4,1.2]
-const cap=()=>Math.min(50000,10*2**s.bays*(built(0)?2:1)),hold=()=>Math.floor((12+8*s.storage)*(built(1)?2:1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*1.1**s.tech[0]
+const techFactor=(i,extra=0)=>(i===2?1.15:1.1)**(s.tech[i]+extra)
+const cap=()=>Math.min(50000,10*2**s.bays*(built(0)?2:1)),hold=()=>Math.floor((12+8*s.storage)*(built(1)?2:1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*techFactor(0)
 const limits=['','5 miners','First asteroid cleared + hauler','First prestige + hauler','3 asteroids cleared','3 asteroids + hauler','6 asteroids cleared','7 asteroids cleared']
 function available(i){return s.units[i]>0||[true,s.units[0]>=5,s.stage>=2&&s.units[1],s.cores&&s.units[1],s.stage>=4,s.stage>=4&&s.units[1],s.stage>=7,s.stage>=8][i]}
 function defaults(){
@@ -40,7 +41,7 @@ const sites=[
  ['Helios','Exotic',1700,-1.1,60,5,100]]
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
-const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*1.15**s.tech[2]*(1+.1*Math.log2(1+s.units[4]))
+const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+.1*Math.log2(1+s.units[4]))
 // Credits pay for deliveries. The minerals themselves go into construction inventory.
 const projectsInOrbit=[
  ['Orbital ring','Double dock capacity, up to 50,000 drones.',{0:500000,2:250000,5:100000}],
@@ -169,7 +170,7 @@ function systemsHud(){
  $('claim').textContent=e.cooldown?(e.id===4?'Salvaged':'Ready in '+Math.ceil(e.cooldown)+'s'):action
  }
 }
-const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*1.1**s.tech[1]*(1+.1*Math.log2(1+s.units[6]))
+const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+.1*Math.log2(1+s.units[6]))
 const unlocked=b=>b.tier<=s.range
 // Name, hardness, minimum power, sale price, hue, saturation.
 const minerals=[
@@ -587,7 +588,9 @@ function menu(){
  let next=minerals[s.powerLevel+1]
  html+='<article><b>Drill power · '+fmt(power())+'</b><p>'+(next?'Upgrade to '+fmt(next[2])+' power to mine '+next[0]+'. Each drilling cycle removes your power from block hardness.':'All minerals unlocked.')+'</p>'+(next?'<button data-buy="6"></button>':'')+'</article>'
  continue}
- html+='<article><b>'+projects[i]+' · Lv. '+(level(i)+(i===5?1:0))+'</b><p>'+details[i]+'</p><div id="need'+i+'"></div><button data-buy="'+i+'"></button></article>'
+ const bonus=extra=>'+'+((techFactor(i,extra)-1)*100).toLocaleString('en',{maximumFractionDigits:2})+'%'
+ const totals=i<3?'<p>Total bonus <strong>'+bonus(0)+'</strong> → '+bonus(1)+' next level</p>':''
+ html+='<article><b>'+projects[i]+' · Lv. '+(level(i)+(i===5?1:0))+'</b><p>'+details[i]+'</p>'+totals+'<div id="need'+i+'"></div><button data-buy="'+i+'"></button></article>'
  }}
  if(tab===2)html=sitePanel()
  if(tab===3)html=prestigePanel()
