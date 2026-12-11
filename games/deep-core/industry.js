@@ -66,10 +66,10 @@ const retrofitRecipes=[[25,10],[200,100,25],[2000,1000,0,500],[0,0,5000,10000,10
 function millCost(i){const n=s.industry.levels[i];return n?parts(millUpgrades[n]):mills[i][4]}
 function retroCost(k){return parts(retrofitRecipes[s.industry.mk[k]])}
 function millRate(i,n=s.industry.levels[i]){
- return n?1.55**(n-1)*(1+.15*s.builds[3]+(built(3)?.5:0))*(1+.1*perkLevel('industry'))/mills[i][3]:0
+ return n?(known('efficient')?1.2:1)*(known('parallel')?1.25:1)*1.55**(n-1)*(1+.15*s.builds[3]+(built(3)?.5:0))*(1+.1*perkLevel('industry'))/mills[i][3]:0
 }
 function room(i){
- return s.perks.smart&&s.industry.limits[i]?Math.max(0,s.industry.limits[i]-s.stock[i+10]):Infinity
+ return limitsEnabled()&&s.industry.limits[i]?Math.max(0,s.industry.limits[i]-s.stock[i+10]):Infinity
 }
 function produce(dt){
  const a=s.industry
@@ -83,7 +83,8 @@ function produce(dt){
  let qty=Math.min(room(i),Math.floor(a.progress[i]))
  for(const m in recipe)qty=Math.min(qty,Math.floor(s.stock[m]/recipe[m]))
  let paid=qty
- if(s.perks.recycle)for(let j=0;j<qty;j++)if(rnd()<.02*s.perks.recycle)paid--
+ const chance=.02*perkLevel('recycle')+(known('reuse')?.1:0)
+ if(chance)for(let j=0;j<qty;j++)if(rnd()<chance)paid--
  for(const m in recipe)s.stock[m]-=paid*recipe[m]
  s.stock[10+i]+=qty
  a.progress[i]%=1
@@ -150,7 +151,12 @@ document.getElementById('surface').onclose=()=>{
 }
 function showDistrict(){
  const a=s.industry
- $('groundNav').innerHTML=['Factories','Retrofits','Orbitals','Depot'].map((title,i)=>'<button class="'+(i===districtTab?'chosen':'')+'" data-district="'+i+'">'+title+'</button>').join('')
+ $('groundNav').innerHTML=['Factories','Retrofits','Orbitals','Depot','Research'].map((title,i)=>'<button class="'+(i===districtTab?'chosen':'')+'" data-district="'+i+'">'+title+'</button>').join('')
+ renderedStudies=s.research.done.length
+ $('techMap').hidden=districtTab!==4
+ $('centerSite').hidden=districtTab===4
+ $('centerSite').classList.toggle('installed',!!s.research.level)
+ $('centerLabel').textContent=s.research.level?'Research · '+s.research.level:'+ Research'
  const era=age(),advanced=a.levels.slice(5).some(Boolean)||era>=2
  $('valley').dataset.era=era
  $('valley').classList.toggle('expanded',advanced)
@@ -164,14 +170,15 @@ function showDistrict(){
  }).join('')
  const action=(type,i,label)=>'<div id="cost-'+type+i+'"></div><button data-order="'+type+'" data-index="'+i+'">'+label+'</button>'
  let h=''
- if(!districtTab){
+ if(districtTab===4)h=studyPanel()
+ else if(!districtTab){
  h='<small>Production lines · Permanent</small><p>Unlock copper and iron with Drill power in the Earth tab, then mine Nyx and Vesta. Lines use stock automatically, even offline. Keep steel and electronics ahead of demand. Pause processors and alloys when saving for upgrades.</p>'
  h+=mills.map(([name,out,recipe],i)=>{
  const level=a.levels[i]
  return '<article id="mill'+i+'"><b>'+name+'</b><strong class="push">Lv. '+level+'</strong><p>'+Object.entries(recipe).map(([m,n])=>n+' '+materialName(m)).join(' + ')+' → 1 '+out+'</p>'+
  (level?'<progress max="1" id="line'+i+'"></progress><p id="output'+i+'"></p><button data-stop="'+i+'">'+(a.off[i]?'Resume':'Pause')+' line</button>':'')+
- (s.perks.smart&&level?'<label>Stop at (0 = unlimited) <input type="number" min="0" max="1000000000" data-limit="'+i+'" value="'+a.limits[i]+'"></label>':'')+
- (level<15?action('mill',i,(level?'Upgrade':'Construct')+' · '+fmt(millRate(i,level+1)*60,1)+'/min'):'Maximum level')+'</article>'
+ (limitsEnabled()&&level?'<label>Stop at (0 = unlimited) <input type="number" min="0" max="1000000000" data-limit="'+i+'" value="'+a.limits[i]+'"></label>':'')+
+ (!canConstruct(i)?'<button data-study="'+facilityTech(i)+'">Research '+projectMap[facilityTech(i)][1]+' ↗</button>':level<15?action('mill',i,(level?'Upgrade':'Construct')+' · '+fmt(millRate(i,level+1)*60,1)+'/min'):'Maximum level')+'</article>'
  }).join('')
  }else if(districtTab===1){
  h='<small>Fleet evolution</small><p>Refit all present and future ships of one class. Retrofits improve class performance and unlock abilities. Retrofits survive prestige.</p>'
@@ -184,12 +191,13 @@ function showDistrict(){
  }else{
  h=haulSelect(true)+'<small>Delivery routing</small><p>All deliveries earn their normal credits. Sell a share for extra base credits, or keep it for industry. Set sales to 0% to keep everything.</p>'+minerals.map(([name,,,price],i)=>'<article><div class="row"><b>'+name+'</b><strong id="raw'+i+'"></strong><select aria-label="'+name+' sales" class="push" data-sale="'+i+'">'+[0,25,50,75,100].map(n=>'<option value="'+n+'" '+(a.sell[i]===n?'selected':'')+'>Sell '+n+'%</option>').join('')+'</select></div><p>+₡ '+price+' per unit sold</p>'+(a.route===4?'<label>Pickup weight <select data-weight="'+i+'">'+[1,2,4,8,16].map(w=>'<option '+(a.priority[i]===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label>':'')+'</article>').join('')
  }
+ if(districtTab!==4)$('techMap').innerHTML=''
  $('groundPanel').innerHTML=h
- industryHud()
+ industryHud();scienceHud()
 }
 function orderCost(type,i){
  if(type==='stage')return !built(i)&&stageCost(i)
- if(type==='mill')return s.industry.levels[i]<15&&millCost(i)
+ if(type==='mill')return canConstruct(i)&&s.industry.levels[i]<15&&millCost(i)
  if(type==='mk')return s.industry.mk[i]<7&&retroCost(i)
 }
 function industryHud(){
