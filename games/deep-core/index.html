@@ -6,6 +6,7 @@
 #metrics{position:absolute;top:20px;right:20px;width:185px;padding:12px 14px;border:1px solid #304057;border-radius:9px;background:#0c1726db;pointer-events:none;font:12px monospace;color:#a6bad1}#metrics small{color:var(--mint)}#metrics div{display:flex;justify-content:space-between;margin-top:6px}#metrics b{color:white}#metrics em{color:#ffc165;display:block;margin-top:7px}#note{top:auto;bottom:65px}#mode{background:#21394b;color:#82efda}#mode:disabled{opacity:.85}#panel article button:disabled{opacity:.72}
 @media(max-width:800px),(max-height:700px){#metrics{top:8px;right:8px;font-size:10px;width:150px;padding:7px}#metrics div{margin-top:2px}.mission{width:147px}#metrics small{font-size:9px}}
 .routing{margin-top:15px}.assign button{width:32px;padding:5px;margin:0}.assign{margin-top:10px}#quantity{margin:12px 0 0}#site{width:100%}option{background:#172336}nav{margin:8px 0}.legend{font-size:11px;pointer-events:none}#metrics{background:#0a1421bc} @media(max-width:800px){section{height:64dvh}.mission{width:120px}#metrics{width:138px}}
+nav{gap:2px}nav button{font-size:12px;padding:12px 2px}nav button[data-tab="3"]{color:#d6b2ff}nav button[data-tab="3"].on{border-color:#c49aff}.core{background:linear-gradient(130deg,#282042,#151e30);border-color:#574875}.core h1,.core small{color:#d8b8ff}article button[data-perk]:enabled,#reset:enabled{background:#cfafff;color:#23143a}
 </style></head><body>
 <header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
@@ -14,5 +15,5 @@
 <div class="legend">Select an asteroid to manage its fleet</div></section>
 <aside><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
 <div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Ore sells on arrival at Earth. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></aside></main>
-<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.3</span></footer>
-<script src="game.js?v=7"></script></body></html>
+<footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.4</span></footer>
+<script src="game.js?v=8"></script></body></html>
