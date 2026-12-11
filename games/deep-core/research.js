@@ -9,7 +9,7 @@ const disciplines=[
  ['nano','Nanite assembly',10000,1800,{14:250,15:100},['rare','exotic'],'Unlock nanites.']
  ]],
  ['Logistics','#69e3fe',[
- ['haul','Cargo transport',10,90,{},[],'Unlock haulers. Requires ten miners.'],
+ ['haul','Cargo transport',5,35,{},[],'Unlock haulers. Requires six miners.'],
  ['cargo','Expanded racks',120,240,{10:15},['haul'],'Increase cargo capacity by 25%.'],
  ['routing','Advanced routing',350,420,{11:40},['cargo'],'Increase hauler flight speed by 20%.'],
  ['gravity','Gravity control',3000,1200,{13:100,14:50},['routing','support'],'Unlock gravity drones.'],
@@ -28,6 +28,11 @@ const disciplines=[
  ['support','Fleet support',1000,720,{11:100,12:25},['survey'],'Unlock support drones.'],
  ['accelerate','Research acceleration',800,480,{12:15},['analysis'],'Generate 35% more data and complete projects 35% faster.'],
  ['exotic','Exotic technology',2000,900,{14:35},['accelerate','recipes'],'Unlock the fusion reactor, nanofactory and matter stabilizer.']
+ ]],
+ ['Mothership','#65efcb',[
+ ['shipScan','Deep Scanner',20,60,{0:20},[],'Survey a nearby site for hidden ore pockets, 15 data and 25% more mothership cargo value until it respawns.'],
+ ['shipFracture','Fracture Drill',90,180,{11:8},['shipScan'],'Expose the next mineral tier at a nearby site for the entire fleet until the site respawns.'],
+ ['shipTransfer','Orbital Transfer',120,240,{10:10,11:10},['shipScan','haul'],'Hand off mothership cargo to the local hauler pickup pool without returning to Earth.']
  ]]
 ]
 const projectMap=Object.fromEntries(disciplines.flatMap(b=>b[2].map(p=>[p[0],p])))
@@ -63,7 +68,7 @@ function missingProject(id){
  if(known(id))return 'Completed'
  if(r.running.some(j=>j.id===id))return 'In progress'
  if(!r.level)return 'Build the Research Center'
- if(id==='haul'&&s.units[0]<10)return 'Build ten miners'
+ if(id==='haul'&&s.units[0]<6)return 'Build six miners'
  const missing=p[5].filter(k=>!known(k))
  if(missing.length)return 'Requires '+missing.map(k=>projectMap[k][1]).join(' + ')
  if(r.running.length>=studySlots())return 'All slots busy'
@@ -125,7 +130,7 @@ function selectStudy(id){
 function studyPanel(){
  const r=s.research,p=projectMap[focusTech],i=droneTech.indexOf(focusTech)
  const centerCost=labPrices[r.level]
- $('techMap').innerHTML='<div class="treeIntro"><div><small>EARTH &nbsp; / &nbsp; SCIENCE</small><h2>Research Center</h2></div><strong>'+r.done.length+' / 20 complete</strong></div><div class="lanes">'+disciplines.map(([name,color,projects])=>
+ $('techMap').innerHTML='<div class="treeIntro"><div><small>EARTH &nbsp; / &nbsp; SCIENCE</small><h2>Research Center</h2></div><strong>'+r.done.length+' / '+Object.keys(projectMap).length+' complete</strong></div><div class="lanes">'+disciplines.map(([name,color,projects])=>
  '<div style="--branch:'+color+'"><h3>'+name+'</h3>'+projects.map(([id,title,price,,,parents],index)=>{
  const k=droneTech.indexOf(id)
  const cross=parents.filter(t=>projects[index-1]?.[0]!==t)

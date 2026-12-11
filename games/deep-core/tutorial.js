@@ -28,16 +28,24 @@ function tutorialHints(){
   tab===0?'#scienceLink':tabButton(0)
  const hints=[]
  const hint=(id,title,body,target,informational=false)=>hints.push({id,title,body,target,informational})
+ if(!hintDone('ship')&&!earth){
+  if(s.mothership.mode!=='docked'||s.total>0)completeHint('ship')
+  else hint('ship','Launch your mothership','Choose Pilot from map, then click Kestrel to fly there and start drilling.',piloting?'@asteroid':tab===7?'#shipPilot':tabButton(7))
+ }
+ if(!hintDone('shipUnload')&&!earth){
+  if(s.total>0)completeHint('shipUnload')
+  else if(s.mothership.n>=3&&s.mothership.mode==='site')hint('shipUnload','Unload at Earth','Return with at least three ore to afford a miner, or wait for the hold to fill.',tab===7||tab===2?'[data-ship="home"]':tabButton(7))
+ }
  if(!hintDone('site')){
   if(tab===2)completeHint('site')
-  else if(!earth)hint('site','Watch your first miners','Your five miners are already working. Select an asteroid to inspect its deposits.','@asteroid')
+  else if(!earth&&s.units[0]&&!piloting)hint('site','Watch your first miners','Select an asteroid to inspect its deposits.','@asteroid')
  }
  if(!earth&&!hintDone('delivery')&&s.total>0)
   hint('delivery','Your first delivery','Ore adds credits and materials when a drone delivers it to Earth.','#money',true)
  if(!hintDone('miner')){
-  if(s.units[0]>5)completeHint('miner')
+  if(s.units[0])completeHint('miner')
   else if(!earth&&s.cash>=cost(0,1)&&count()<cap())
-   hint('miner','Build another miner','Use credits to expand your fleet. Set the build quantity to ×1 for your first purchase.',tab===0?'[data-buy="0"]':tabButton(0))
+   hint('miner','Build your first miner','Use your delivery credits to launch a drone that mines automatically.',tab===0?'[data-buy="0"]':tabButton(0))
  }
  if(!hintDone('earth')){
   if(earth||s.research.level)completeHint('earth')
@@ -52,7 +60,7 @@ function tutorialHints(){
  if(!hintDone('docks')){
   if(s.bays>0)completeHint('docks')
   else if(s.units[0]>=9&&s.cash>=upgrade(3)&&enough(oreCost(3)))
-   hint('docks','Expand the orbital docks','Make room for a hauler after your ten miners.',earth?'#depart':tab===1?'[data-buy="3"]':tabButton(1))
+   hint('docks','Expand the orbital docks','Make room for more drones.',earth?'#depart':tab===1?'[data-buy="3"]':tabButton(1))
  }
  if(!hintDone('haul')){
   if(known('haul'))completeHint('haul')
@@ -66,7 +74,7 @@ function tutorialHints(){
  }
  if(!hintDone('drop')){
   if(s.drop)completeHint('drop')
-  else if(s.units[1])hint('drop','Let your hauler collect','Choose Drop for haulers to keep miners at their deposits.',earth?'#depart':tab===0?'#mode':tabButton(0))
+  else if(s.units[1])hint('drop','Let your hauler collect','Choose Let haulers collect ore to keep miners at their deposits.',earth?'#depart':tab===0?'[data-ship="drop"]':tabButton(0))
  }
  if(!hintDone('drill')){
   if(s.powerLevel>=2)completeHint('drill')

@@ -14,7 +14,7 @@ function fmt(n,decimals=0){
  }
  return n.toExponential(2).replace('e+','e')
 }
-const key='deep-core-1', fresh=()=>({stage:1,stock:Array(10).fill(0),builds:[0,0,0],awards:[],diamonds:0,nextEvent:90,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[5,0,0,0],tech:[0,0,0],cores:0,perks:{},auto:false,total:0})
+const key='deep-core-1', fresh=()=>({stage:1,stock:Array(10).fill(0),builds:[0,0,0],awards:[],diamonds:0,nextEvent:90,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[0,0,0,0],mothership:newMothership(),tech:[0,0,0],cores:0,perks:{},auto:false,total:0})
 let s=fresh(),real=null,tab=0,batch=1,paused=false,speed=1,zoom=1,x=0,y=0,tracking=false,ships=[],dust=[],income=0,rate=0
 try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 
@@ -195,6 +195,7 @@ function enterOrbit(old){
 }
 function departOrbit(){
  const planet=bodies.pop()
+ if(s.mothership.site===rogueId)orderMothershipHome()
  if(s.fleetTarget===rogueId)s.fleetTarget=null
  for(let d of ships){
  if(d.pin===rogueId)d.pin=-1
@@ -266,7 +267,8 @@ const mixes=[
  [3,3,4,6,8,10,12,14,27,13],[2,2,3,4,6,8,10,12,20,33]]
 const powerPrices=[15,90,450,1800,6500,22000,80000,300000,1200000]
 const power=()=>minerals[s.powerLevel][2]
-const cycles=m=>Math.ceil(minerals[m][1]/power())
+const sitePower=b=>b.state.shipFracture?minerals[Math.min(9,s.powerLevel+1)][2]:power()
+const cycles=(m,b)=>Math.ceil(minerals[m][1]/(b?sitePower(b):power()))
 function mineralAt(b,i,j){
  // Deterministic patches survive reloads and change on respawn.
  i=Math.floor(i/b.subdivision)
@@ -336,10 +338,10 @@ function scanColumn(b,i){
  while(j>=0&&st.removed[i][j]>=b.unitsPerVein)j--
  b.outerLayer[i]=j
  b.surfaceDepth[i]=(j+1)/st.depth[i]
- b.target[i]=j>=0&&minerals[b.grid[i][j]][2]<=power()?j:-1
+ b.target[i]=j>=0&&minerals[b.grid[i][j]][2]<=sitePower(b)?j:-1
  return
  }
- while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>power()))j--
+ while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>sitePower(b)))j--
  b.target[i]=j
 }
 function survey(b){
@@ -352,7 +354,7 @@ function survey(b){
  for(let i=0;i<b.sectors;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
- if(minerals[m][2]<=power()){b.available+=n;b.worth+=minerals[m][3]*n;b.work+=cycles(m)*n}
+ if(minerals[m][2]<=sitePower(b)){b.available+=n;b.worth+=minerals[m][3]*n;b.work+=cycles(m,b)*n}
  }
  scanColumn(b,i)
  }
@@ -366,38 +368,42 @@ function label(b){
  const main=minerals.findIndex(m=>m[0]===b.ore)
  return b.counts[main]?b.ore:minerals[b.counts.indexOf(Math.max(...b.counts))][0]
 }
-function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>power())?.[2]}
-function hit(b,d){
+function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>sitePower(b))?.[2]}
+function hit(b,d,mothership=false){
  let i=d.i,j=b.target[i]
  if(!b.openFace[i])return
  let m=b.grid[i][j],st=b.state
- let damage=(st.damage[i*128+j]||0)+power()*(m>=6&&known('rare')?2:1)*(!d.k&&s.industry.mk[0]>=6?2:1)
+ const command=!mothership&&s.perks.shipCommand&&s.mothership.mining&&s.mothership.site===b.id?1.2:1
+ let damage=(st.damage[i*128+j]||0)+sitePower(b)*(mothership?shipDrill():command*(m>=6&&known('rare')?2:1)*(!d.k&&s.industry.mk[0]>=6?2:1))
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
  delete st.damage[i*128+j]
  if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshNearbyFaces(b,i)}
- if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
+ if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m,b);b.worth-=minerals[m][3];b.dirty=true
  b.extractedSinceSample=(b.extractedSinceSample||0)+1
  if(b.kind)b.surfaceChanged=true
- output[d.k]++;mined++;if(++s.ore===1000)dirty=true
+ if(!mothership)output[d.k]++
+ mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
  if(!s.research.seen.includes(m)){s.research.seen.push(m);s.research.data+=5}
  let price=minerals[m][3]*value()*(m===6&&won(3)?1.1:1)
- if(!d.k&&s.industry.mk[0]>=4&&rnd()<.2)deliver(price,1,{[m]:1})
+ if(mothership){
+ d.bag[m]=(d.bag[m]||0)+1;d.n++;d.load+=price*shipYield(b)
+ }else if(!d.k&&s.industry.mk[0]>=4&&rnd()<.2)deliver(price,1,{[m]:1})
  else if(!d.k&&!s.drop){d.bag??={};d.bag[m]=(d.bag[m]||0)+1;d.n++;d.load+=price;d.home=true}
  else if(s.builds[6]&&(st.share=(st.share||0)+s.builds[6])>=10){st.share-=10;deliver(price,1,{[m]:1})}
  else{st.ores??=Array(10).fill(0);st.ores[m]++;st.n++;st.cash+=price;dropped++}
  if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65})
 }
-function extract(b,d){
+function extract(b,d,mothership=false){
  d.t=0
  const origin=d.i
- const strikes=strikeCount(d.k)+Number(!d.k&&evolved(0)&&rnd()<.15)
+ const strikes=mothership?1:strikeCount(d.k)+Number(!d.k&&evolved(0)&&rnd()<.15)
  for(let j=0;j<strikes&&b.available;j++){
  d.i=(origin+b.sectors+Math.ceil(j/2)*(j%2?1:-1))%b.sectors
- hit(b,d)
+ hit(b,d,mothership)
  }
  d.i=origin
- if(b.kind&&b.rim.length&&!d.home&&b.openFace[origin]){
+ if(!mothership&&b.kind&&b.rim.length&&!d.home&&b.openFace[origin]){
  const share=Math.ceil(b.extractors/b.rim.length)
  // Reassign only excess miners and only between cycles.
  if(b.sectorFleet[origin]>Math.max(2,Math.ceil(share*1.5))){
@@ -871,10 +877,11 @@ function step(dt){
  if(!b.rogue&&!b.left&&!b.state.n){
  b.state.delay+=dt
  if(b.state.delay>=respawnDelay()){
- let state={...b.state,depth:null,gen:b.state.gen+1}
+ let state={...b.state,depth:null,gen:b.state.gen+1,shipFracture:false,shipScanned:false,shipPocket:null}
  bodies[b.id]=spawn(b.id,state);reroute=dirty=true
  }}
  }
+ if(!offlineFactory)stepMothership(dt)
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
  for(let d of ships)if(d.id>=0){
  const b=bodies[d.id]
@@ -1053,13 +1060,15 @@ function sitePanel(){
  let b=bodies[selected],st=b.state
  const targeted=s.fleetTarget===selected
  const activeSite=bodies[s.fleetTarget]
+ const miningFleet=count()>s.units[1]
  let html='<div class="fleetOrder">'+(targeted?'<small class="fleetTargetBadge">Fleet target</small>':'')+
-  '<button id="fleetOrder" '+(validFleetTarget(b)?'':'disabled')+'>'+(targeted?'Resume auto routing':'Send miners here')+'</button>'+
+  (miningFleet||targeted?'<button id="fleetOrder" '+(validFleetTarget(b)?'':'disabled')+'>'+(targeted?'Resume auto routing':'Send miners here')+'</button>':'')+
   (activeSite&&!targeted?'<p>Fleet target · '+activeSite.name+'</p>':'')+
   (!validFleetTarget(b)?'<p>'+(unlocked(b)?'Enable mining at this site first.':'This site is out of range.')+'</p>':'')+'</div>'
+ if(!real&&validFleetTarget(b))html+='<div class="shipSite"><button '+(miningFleet?'':'class="shipLaunch" ')+'data-ship="mine">Mine with mothership</button><button data-ship="home">Return to Earth</button></div>'
  html+='<select id="site" aria-label="Mining site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(q.id===s.fleetTarget?' · Fleet target':'')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
  if(b.rogue)html+='<p>Use + to reserve drones. Loaded cargo returns safely. Collect loose ore before departure.</p>'
- html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b>'
+ html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(sitePower(b))+'</b>'
  if(b.kind)html+='<p>'+drillEffort(b)+'× drilling time per cycle at this site</p>'
  html+='<p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
  if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' on Earth.</p>'
@@ -1093,7 +1102,7 @@ function siteHud(){
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
  $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power on Earth':'')
- $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value()*(i===6&&won(3)?1.1:1),1)+' · '+fmt(hp)+' hardness<br>'+(req>power()?'🔒 Needs '+fmt(req)+' power':cycles(i)+' cycle'+(cycles(i)===1?'':'s')+' per ore')+'</p></div>').join('')
+ $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value()*(i===6&&won(3)?1.1:1),1)+' · '+fmt(hp)+' hardness<br>'+(req>sitePower(b)?'🔒 Needs '+fmt(req)+' power':cycles(i,b)+' cycle'+(cycles(i,b)===1?'':'s')+' per ore')+'</p></div>').join('')
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
 }
@@ -1104,7 +1113,7 @@ function cost(i,n){
  for(let j=u;j<u+n;j++){
  const regular=base[i]*(1+j/4)**2.75
  // Discount the first miners after the five starter drones.
- const price=i===0&&j<11?Math.min(regular,3*2**Math.max(0,j-5)):regular
+ const price=i===0&&j<10?[3,5,8,12,18,27,40,60,90,130][j]:regular
  sum+=Math.ceil(price*discount)
  }
  return sum
@@ -1133,7 +1142,7 @@ function buy(i){
 // Lifetime cores gate nanites. Only the unallocated balance is spendable.
 const perks=[
  ['offline','Deep sleep',1,'Add one hour to the offline mining limit.',true],
- ['convoy','Launch convoy',1,'Start each run with nine miners and a hauler in drop mode. Adds four miners and a hauler now.'],
+ ['convoy','Launch convoy',1,'Start each run with four miners and a hauler in drop mode. Adds four miners and a hauler now.'],
  ['yield','Ore premium',1,'Add 20% to the base value of newly mined ore.',true],
  ['lab','Research archive',2,'Keep the research lab open from the start of every run.'],
  ['gate','Return gate',3,'Loaded miners and haulers fly back to Earth at four times their normal speed.'],
@@ -1166,6 +1175,7 @@ for(const [,root,classes] of branches)for(const k of classes){
 parentSkill.gate='convoy'
 parentSkill.beacon='offline'
 const industrialPaths=[
+ ['Mothership',[['shipProspect','Prospector',1,'Mothership cargo earns 25% more credits and new survey pockets contain 50% more ore.',1],['shipCommand','Fleet Commander',2,'Drones at the site your mothership is mining deal 20% more drill damage.',1]]],
  ['Research',[['archive','Blueprint archive',2,'Keep your first two completed projects per level after prestige, in completion order.',10],['campus','Permanent campus',3,'Retain one Research Center level after prestige per level.',8]]],
  ['Production',[['industry','Industrial expertise',1,'+10% factory production per level.',20],['recycle','Recycling',2,'+2% chance per batch to recover its inputs per level.',15],['temporal','Temporal processing',2,'+10% offline factory throughput per level.',10]]],
  ['Construction',[['assembly','Efficient assembly',1,'−2% drone materials per level, rounded per unit. Minimum one of each input.',20],['engineering','Mega engineering',2,'−2% stage materials per level.',15],['inherit','Industrial inheritance',3,'Keep one additional level of each Earth upgrade after prestige per level.',10]]],
@@ -1292,11 +1302,14 @@ function fleetStats(){
  }
 }
 function menu(){
- $('tabs').innerHTML=[['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]].map(([name,i])=>'<button class="'+(tab===i?'on':'')+'" aria-pressed="'+(tab===i)+'" data-tab="'+i+'">'+name+'</button>').join('')
+ const panels=real?[['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]]:[['Ship',7],['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]]
+ $('tabs').style.gridTemplateColumns='repeat('+panels.length+',minmax(0,1fr))'
+ $('tabs').innerHTML=panels.map(([name,i])=>'<button class="'+(tab===i?'on':'')+'" aria-pressed="'+(tab===i)+'" data-tab="'+i+'">'+name+'</button>').join('')
  $('dispatchControls').hidden=tab!==0&&tab!==2
  let html=''
  if(!tab){
  html='<div class="row"><small>Build quantity</small><select class="push" id="batch">'+[1,10,100,1000].map(n=>'<option '+(n===batch?'selected':'')+' value="'+n+'">×'+n+'</option>').join('')+'</select></div>'
+ if(!real&&s.units[1]&&!s.drop)html+='<button class="shipLaunch" data-ship="drop">Let haulers collect ore</button>'
  html+='<button id="scienceLink" data-study="haul"></button><p>Rates use the last minute of game time, including travel and idle time.</p>'
  let info=['Up to '+strikeCount(0)+' sectors per cycle.',hold()+' ore per trip · '+Number(speedFactor(1).toFixed(2))+'× speed','Up to '+strikeCount(2)+' sectors · drops ore','Up to '+strikeCount(3)+' sectors · drops ore','Increases the value of newly mined ore','Hits up to '+strikeCount(5)+' blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
  for(let i of [0,1,2,4,5,6,7,3]){
@@ -1323,6 +1336,7 @@ function menu(){
  if(tab===4)html='<article id="stats"></article><article><b>Swarm demo</b><p>Try a large fleet in a separate simulation. Your regular game stays frozen.</p>'+[1000,10000,25000,50000].map(n=>'<button data-test="'+n+'">'+fmt(n)+' drones</button>').join('')+'</article>'
  if(tab===5)html=surfaceLink()+worksPanel()+'<div id="stock"></div>'
  if(tab===6)html='<div id="awards"></div>'
+ if(tab===7)html=mothershipPanel()
  if($('scroll').dataset.tab!==String(tab)){$('scroll').scrollTop=0;$('scroll').dataset.tab=tab}
  $('panel').innerHTML=html
  $('strategy').value=s.strategy
@@ -1336,6 +1350,7 @@ function menu(){
 }
 function hud(){
  systemsHud()
+ mothershipHud()
  prestigeProgressHud()
  industryHud();scienceHud();if(!tab)fleetStats()
  $('money').textContent='₡ '+fmt(s.cash);$('fleet').textContent=count()+' / '+cap()+' drones'
@@ -1343,6 +1358,7 @@ function hud(){
  siteHud()
  $('status').textContent=paused?'Paused':real?'Demo • save frozen':'● Mining · autosave'
  $('follow').textContent=tracking?'Stop tracking':'Follow drone'
+ $('follow').disabled=!ships.length
  $('followSteps').hidden=!tracking
  if(tracking&&trackedDrone())$('followStatus').textContent=names[trackedDrone().k]+' · '+(followIndex+1)+' / '+ships.length
  $('pause').textContent=paused?'Resume':'Pause'
@@ -1353,7 +1369,7 @@ function hud(){
  el.disabled=full||s.cash<p||!enough(tab?oreCost(i):droneParts(i,batch));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
  let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-dockRadius))
  let deficit=demand-capacity
- $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',Math.round(working/s.units[0]*100)+'%']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
+ $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',s.units[0]?Math.round(working/s.units[0]*100)+'%':'—']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
  if($('status').title==='Save unavailable')$('status').textContent='Save unavailable'
  if($('stats'))$('stats').innerHTML='<b>Expedition log</b><p>Credits earned · '+fmt(s.total)+'<br>Cleared asteroids · '+(s.stage-1)+'<br>Drill power · '+fmt(power())+'<br>Lifetime cores · '+s.cores+'<br>Offline limit · '+offlineHours()+' h</p>'
  updateTutorial()
@@ -1793,6 +1809,7 @@ function draw(dt){
  earth()
  eventArt(true)
  renderFleet()
+ drawMothership()
   c.fillStyle='#ffce86'
  for(let p of dust){p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt;if(graphics.effects)c.fillRect(p.x,p.y,1.5/scale,1.5/scale)}
  dust=dust.filter(p=>p.t>0)
@@ -1901,11 +1918,17 @@ sky.onpointerup=e=>{
  if(drag&&!drag[2]){
  let u=(e.offsetX-W/2)/scale-x,v=(e.offsetY-H/2)/scale-y
  let b=bodies.find(b=>Math.hypot(u-b.x,v-b.y)<Math.max(b.size*1.4,17/scale))
- if(b){selected=b.id;if(followedSite)lockSite(b);tab=2;menu();$('scroll').scrollTop=0}
- else if(Math.hypot(u,v)<62*earthScale)openSurface()
+ if(b){
+  selected=b.id;if(followedSite)lockSite(b)
+  if(piloting&&!real){orderMothershipSite(b);save()}else tab=2
+  menu();$('scroll').scrollTop=0
+ }else if(Math.hypot(u,v)<62*earthScale){
+  if(piloting&&!real){orderMothershipHome();save();hud()}else openSurface()
+ }
  }
  drag=null}
 paused=!!s.paused
+if(!s.time&&!count())tab=7
 initTutorial()
 if(s.cargo){s.cash+=s.cargo;s.total+=s.cargo;delete s.cargo}
 world()

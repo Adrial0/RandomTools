@@ -87,7 +87,7 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <div class="timeControls push" role="group" aria-label="Simulation controls"><button id="exitDemo" hidden>Exit demo</button><button id="pause">Pause</button><button id="speed" title="Change simulation speed">1×</button></div>
 <details id="gameMenu"><summary>☰ <span>Menu</span></summary><div class="gameMenuList"><button id="tutorialOpen">Tutorial / Help</button><button data-tab="4">Statistics</button><button data-tab="6">Achievements</button><button id="graphics">Graphics settings</button><button id="demo">Swarm demo</button></div></details></header>
 <main><section><canvas id="sky"></canvas>
-<div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small class="fleetTargetBadge" id="fleetTargetBadge" hidden>Fleet target</small><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small></div>
+<div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small class="fleetTargetBadge" id="fleetTargetBadge" hidden>Fleet target</small><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small><small id="shipMapStatus" hidden></small></div>
 <div id="metrics"></div><div id="note"></div><div class="mapDock"><div class="tools"><div class="controlGroup" role="group" aria-label="Map zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit orbital map">Fit</button><button id="plus" aria-label="Zoom in">+</button></div><div class="controlGroup" role="group" aria-label="Map tools"><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div><div id="followSteps" role="group" aria-label="Cycle followed drones" hidden><button id="droneBack" aria-label="Previous drone">←</button><span id="followStatus" aria-live="polite"></span><button id="droneForward" aria-label="Next drone">→</button></div></div>
 <div id="siteNav" role="group" aria-label="Mining site navigation"><button id="siteBack" aria-label="Previous mining site">←</button><span id="siteNavName" aria-live="polite"></span><button id="siteForward" aria-label="Next mining site">→</button><label><input id="siteLock" type="checkbox" checked> Lock on</label></div>
 </div><div id="event" hidden><b id="phenomenon"></b><span id="effect"></span><button id="claim"></button></div><div id="toast" role="status"></div></section>
@@ -115,10 +115,11 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <div id="terminal"><div id="groundNav"></div><div id="groundPanel"></div></div>
 </div></dialog>
 <link rel="stylesheet" href="research.css?v=1">
-<link rel="stylesheet" href="interface.css?v=2">
+<link rel="stylesheet" href="interface.css?v=3">
 <div id="tutorialGuide" hidden><div id="tutorialArrow" aria-hidden="true">➜</div><section id="tutorialCard" aria-labelledby="tutorialTitle"><b id="tutorialTitle"></b><p id="tutorialText"></p><div class="row"><button id="tutorialNext"></button><button id="tutorialDismiss" class="push"></button></div></section></div>
-<script src="tutorial.js?v=1"></script>
-<script src="research.js?v=2"></script>
+<script src="tutorial.js?v=2"></script>
+<script src="research.js?v=3"></script>
 <script src="fleet.js?v=5"></script>
 <script src="industry.js?v=9"></script>
-<script src="game.js?v=56"></script></body></html>
+<script src="mothership.js?v=1"></script>
+<script src="game.js?v=57"></script></body></html>
