@@ -273,19 +273,37 @@ function refreshSurface(b){
  b.rim=[]
  for(let i=0;i<64;i++)if(b.target[i]>=0)b.rim.push(i)
 }
-function surfaceTarget(b,i,move=false){
- if(b.target[i]>=0){
- if(!move)return i
- // Sweep locally between digs instead of crossing the entire rock for every unit.
- let start=1+Math.floor(rnd()*4),dir=rnd()<.5?-1:1
- for(let j=0;j<4;j++){
- let n=1+(start+j)%4
- for(let sign of [dir,-dir]){
- let col=(i+sign*n+64)%64
- if(b.target[col]>=0)return col
- }}
+function nearestSector(b,sector,direction){
+ for(let distance=1;distance<=32;distance++){
+ const preferred=(sector+direction*distance+64)%64
+ if(b.target[preferred]>=0)return preferred
+ const alternate=(sector-direction*distance+64)%64
+ if(b.target[alternate]>=0)return alternate
  }
- return b.rim[Math.floor(rnd()*b.rim.length)]
+ return sector
+}
+function moveAroundSurface(d,b,distance){
+ const x=d.x-b.x,y=d.y-b.y
+ const radius=Math.hypot(x,y)
+ const angle=Math.atan2(y,x)
+ const target=Math.atan2(d.ty-b.y,d.tx-b.x)
+ const turn=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
+ if(Math.abs(turn)<1e-6){
+ d.surfaceTransfer=false
+ return false
+ }
+ // Climb clear of the rim before turning. Keep angular travel outside the rock.
+ const clearance=b.size*(b.kind?1:1.2)+d.hover+2
+ if(radius<clearance-.001){
+ const step=Math.min(distance,clearance-radius)
+ d.x+=Math.cos(angle)*step;d.y+=Math.sin(angle)*step
+ }else{
+ const turnStep=Math.min(Math.abs(turn),distance/radius)
+ const next=angle+Math.sign(turn)*turnStep
+ d.x=b.x+Math.cos(next)*radius;d.y=b.y+Math.sin(next)*radius
+ if(turnStep===Math.abs(turn))d.surfaceTransfer=false
+ }
+ return true
 }
 function scanColumn(b,i){
  const st=b.state
@@ -333,13 +351,13 @@ function hit(b,d){
 }
 function extract(b,d){
  d.t=0
- let origin=d.i,previous=b.left
+ const origin=d.i
  const strikes=strikeCount(d.k)+Number(!d.k&&evolved(0)&&rnd()<.15)
  for(let j=0;j<strikes&&b.available;j++){
  d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
  hit(b,d)
  }
- d.i=b.available&&b.left!==previous?surfaceTarget(b,origin,true):origin
+ d.i=origin
  if(!b.available)dirty=reroute=true
  if(!b.left){
  if(!b.rogue){s.stage++;s.cleared++;s.research.data+=10}
@@ -457,7 +475,7 @@ function paintWorldSurface(g,b){
 function snapshot(){
  s.fields=bodies.map(b=>b.state)
  s.outerOrbits=true
- s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag])
+ s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag,!!d.surfaceTransfer])
 }
 function save(){
  if(real)return
@@ -492,16 +510,8 @@ function world(){
  let st=bodies[0].state;st.depth=st.depth.map(n=>Math.ceil(n*f));bodies[0]=spawn(0,st)
  }
  delete s.depth;s.piles=[]
- }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
+ }else for(let [k,x,y,id,pin,n,load,home,i,t,bag,surfaceTransfer] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,surfaceTransfer,t:t/10,tx:x,ty:y})
  s.transit=[];reroute=false;syncFleet()
- // Redistribute older saves once, retaining deliveries and existing reservations.
- if(!s.distributed){
- for(let d of ships){
- const rim=bodies[d.id]?.rim
- if(!d.home&&rim?.length)d.i=rim[Math.floor(rnd()*rim.length)]
- }
- s.distributed=true
- }
  fit();menu()
 }
 function syncFleet(){
@@ -524,8 +534,14 @@ function syncFleet(){
 function route(d,id){
  if(d.id===id)return
  d.id=id;d.t=0
- let rim=bodies[id]?.rim
- d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
+ d.surfaceTransfer=false
+ const site=bodies[id]
+ const rim=site?.rim
+ if(rim?.length&&d.k!==1){
+ const cursor=site.nextSector||0
+ d.i=rim[cursor%rim.length]
+ site.nextSector=cursor+1
+ }else d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*dockRadius/b.r;d.y=b.y*dockRadius/b.r}
 }
 function mineable(b){
@@ -629,11 +645,16 @@ function step(dt){
  let angle=(d.i+d.offset)*tau/64,r=b.size+d.hover+4
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
- d.i=surfaceTarget(b,d.i)
+ if(b.target[d.i]<0){
+ d.i=nearestSector(b,d.i,d.offset<.5?1:-1)
+ d.t=0
+ d.surfaceTransfer=Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.25+d.hover+20
+ }
  const layers=b.kind?b.state.depth[d.i]:b.layers
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
+ if(!returning&&k!==1&&d.surfaceTransfer&&moveAroundSurface(d,b,travel[k]))continue
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
  if(l>move+(k===1&&!returning?reach:0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
