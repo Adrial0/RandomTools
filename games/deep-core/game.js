@@ -409,8 +409,6 @@ function syncFleet(){
  if(d.offset!==undefined)continue
  let hash=Math.imul(i+1,0x9e3779b1)
  hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
- // Stable sampling order independent of drone type and target.
- d.detailRank=((Math.imul(i+1,0x9e3779b1)>>>0)/4294967296)
  d.offset=.02+.96*(hash&65535)/65536
  d.hover=1+22*(hash>>>16)/65536
  }
@@ -936,22 +934,21 @@ function tune(fps){
  if(fps<graphics.target*.85){quality=Math.max(.25,quality-.15);goodFrames=0}
  else if(fps>=graphics.target*.98&&++goodFrames>=3){quality=Math.min(1,quality+.1);goodFrames=0}
 }
-const detailShips=[],cells=new Set()
+const detailShips=[]
 let visibleCount=0
 // At map scale many ships land on the same screen pixel. Keep just the
 // topmost dot there, then draw occupied pixels in batches by color.
 let dotMap=new Uint8Array(0),dotIndices=new Uint32Array(0)
 const dotColors=[...colors,'#ffd895']
 const dotGroups=dotColors.map(()=>[])
-const shipRadius=7
+const shipRadius=2
 function renderFleet(){
  const auto=graphics.mode==='auto',full=graphics.mode==='full'
  const q=auto?quality:1
- // Use one representation across the fleet. Dense cells share a sprite.
+ // Switch the whole fleet together once hulls span about three pixels.
  const proximity=Math.max(zoom,scale)
  const size=shipRadius*scale
- const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||size>=2.5)
- const spacing=Math.max(ships.length>=1500?10:0,1.55*size)/Math.sqrt(q)
+ const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||size>=1.5)
  const side=Math.max(1,Math.min(3,Math.round(size)))
  const pixel=side/scale
  const margin=3*size+12
@@ -961,18 +958,13 @@ function renderFleet(){
  if(dotMap.length!==W*H)dotMap=new Uint8Array(W*H)
  if(dotIndices.length<ships.length)dotIndices=new Uint32Array(ships.length)
  }
- visibleCount=0;cells.clear();detailShips.length=0
+ visibleCount=0;detailShips.length=0
  for(let d of ships){
  let px=W/2+(d.x+x)*scale,py=H/2+(d.y+y)*scale
  if(px < -margin||px>W+margin||py < -margin||py>H+margin)continue
  visibleCount++
  if(drawShips){
- if(tracking&&d===ships[0])continue
- if(full||ships.length<32){detailShips.push(d);continue}
- // Anchor the density grid to the site rather than the camera.
- let site=bodies[d.id]
- let key=(proximity<3?0:d.id*4294967296)+Math.floor((d.x-(proximity<3?0:site?.x||0))*scale/spacing)+65536*Math.floor((d.y-(proximity<3?0:site?.y||0))*scale/spacing)
- if(!cells.has(key)){cells.add(key);detailShips.push(d)}
+ detailShips.push(d)
  continue
  }
  if(batchDots){
@@ -1005,9 +997,9 @@ function renderFleet(){
  }
  c.restore()
  }
- const effects=graphics.effects&&(!auto||q>.45)&&(full||ships.length<300||proximity>=1.8)
- for(let d of detailShips)drone(d,shipRadius,effects)
- if(tracking&&drawShips)drone(ships[0],shipRadius,graphics.effects)
+ const effects=graphics.effects&&(full||visibleCount<=1500*q&&(ships.length<300||proximity>=1.8))
+ for(let d of detailShips)if(!tracking||d!==ships[0])drone(d,shipRadius,effects)
+ if(tracking&&detailShips[0]===ships[0]&&ships.length)drone(ships[0],shipRadius,graphics.effects)
 }
 // Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
 let icons
@@ -1222,7 +1214,7 @@ function frame(now){
  draw(paused?0:dt*speed);frames++
  if(now-tick>=1000){
  tune(frames*1000/(now-tick))
- if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+(detailShips.length+Number(tracking)).toLocaleString()+' detailed · '+Math.round(frames*1000/(now-tick))+' FPS'
+ if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+detailShips.length.toLocaleString()+' detailed · '+Math.round(frames*1000/(now-tick))+' FPS'
  $('fps').textContent=Math.round(frames*1000/(now-tick))+' FPS';rate=rate*.7+income*300/(now-tick);income=frames=0;tick=now}
  if(now-update>200){hud();update=now}
  requestAnimationFrame(frame)

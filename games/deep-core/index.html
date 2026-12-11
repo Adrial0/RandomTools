@@ -85,14 +85,14 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <dialog id="options" aria-labelledby="graphicsTitle">
 <form method="dialog"><div class="row"><h2 id="graphicsTitle">Graphics</h2><button class="push">Done</button></div>
 <label>Drone detail<select id="detail"><option value="auto">Automatic</option><option value="balanced">Balanced</option><option value="full">All sprites</option><option value="dots">Dots only</option></select></label>
-<p>Automatic adjusts detail to your frame rate. Balanced uses zoom and crowding alone. All sprites can slow large fleets.</p>
+<p>Automatic and Balanced show every drone individually when zoomed in. Automatic also adjusts effects to your frame rate. All sprites draws every drone at any zoom.</p>
 <label>Target frame rate<select id="goal"><option value="30">30 FPS</option><option value="50">50 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option></select></label>
 <label>Exhaust and mining effects<input type="checkbox" id="effects"></label>
-<p>Scroll over a drone or pinch to zoom. Follow drone always keeps one ship detailed.</p>
+<p>Scroll over a drone or pinch to zoom. Follow drone keeps the camera on one drone.</p>
 <div id="renderStats" aria-live="off"></div></form></dialog>
 <dialog id="skills" aria-labelledby="treeTitle">
 <form method="dialog"><h2 id="treeTitle">Prestige skills</h2><b id="coreCount"></b><button class="push">Done</button></form>
 <div id="skillMap"></div>
 <div id="inspector"><div aria-live="polite"><b id="skillName"></b><p id="skillInfo"></p></div><button id="learn"></button></div>
 </dialog>
-<script src="game.js?v=22"></script></body></html>
+<script src="game.js?v=23"></script></body></html>
