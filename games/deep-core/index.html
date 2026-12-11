@@ -52,6 +52,27 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 @media(max-width:800px){aside{height:95dvh;min-height:420px}#fixed{padding:11px 15px 0}#scroll{padding:12px 15px 22px}#tabs button{padding:6px 0}#event{bottom:58px;right:8px}#money{font-size:24px}}
 #graphics{font-size:18px;line-height:18px}dialog{width:min(390px,92vw);border:1px solid #405973;color:#eef7ff;background:linear-gradient(145deg,#142536,#091320);border-radius:15px;padding:22px;box-shadow:0 20px 90px #000b}dialog::backdrop{background:#020713ac}dialog label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}dialog input{accent-color:var(--mint);width:18px;height:18px}dialog p{margin:12px 0}#renderStats{font:12px monospace;color:var(--mint);min-height:16px}#options select{max-width:56%}
 @media(max-width:460px){header span,header svg{display:none}#graphics{padding:6px 8px}header b{font-size:12px}header{gap:4px}#demo{font-size:11px}}
+#openTree,.pathLink{width:100%;margin-top:10px}#openTree,#learn:enabled{background:#d6b6ff;color:#221732}#openTree{font-size:15px}.pathLink{justify-content:space-between;border-left:3px solid var(--path);color:var(--path)}.pathLink *,.node *{pointer-events:none}.pathLink span{font-size:12px}.learnedList{color:#d6b6ff}
+#skills{width:min(1240px,97vw);height:min(800px,95dvh);padding:0;overflow:hidden;background:#091220;color:#e3edf9}
+#skills[open]{display:flex;flex-direction:column}
+#skills form,#inspector{background:#111d2f;display:flex;align-items:center;gap:16px;padding:15px 22px}
+#skills form{border-bottom:1px solid #31465b}#coreCount{color:#dfbfff;font-size:14px}
+#skillMap{min-height:0;flex:1;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:18px;align-items:start;background:linear-gradient(#080e1a85,#090e19b0),url(nebula.png) center/cover}
+.branch{padding:12px 9px;border-radius:13px;border:1px solid color-mix(in srgb,var(--path) 24%,#0e1928);background:linear-gradient(color-mix(in srgb,var(--path) 10%,#081423),#091320ee);scroll-margin-top:12px}
+.branch h3{text-align:center;text-transform:uppercase;font:600 12px monospace;color:var(--path);letter-spacing:2px;margin:0 0 13px}
+.node{width:100%;min-height:58px;font-size:12px;padding:8px 3px;flex-direction:column;gap:4px;background:#101b2b;border-color:#304257;position:relative;color:#b4c1d5}
+.node small{font-size:10px;letter-spacing:.3px}.node.readyNode,.node.learned{color:#fff;border-color:var(--path)}.readyNode small,.learned small{color:var(--path)}
+.node.learned{background:color-mix(in srgb,var(--path) 16%,#0d1a28)}.node[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative;margin-top:22px}
+.fork:before{content:'';position:absolute;top:0;left:24%;right:24%;height:1px;background:var(--path)}
+.fork:after,.lane:before,.lane .node:before{content:'';position:absolute;width:1px;background:var(--path);left:50%;height:21px;top:-22px}
+.lane{position:relative;text-align:center;color:var(--path);font-size:12px;padding-top:13px}
+.lane:before{top:0;height:14px}.lane .node{margin-top:20px}.lane .node:before{top:-18px;height:17px}
+.emblem{background:url(drones.png) 0 0/400% 200% no-repeat;aspect-ratio:1;width:70px;margin:auto}
+.sideSkill{text-align:center;border-top:1px solid #304058;margin-top:14px;padding-top:9px}.sideSkill small{font-size:10px;letter-spacing:.3px}.sideSkill button{margin-top:6px}
+#inspector{border-top:1px solid #34465a;min-height:95px}#skillInfo{margin:3px 0;color:#b6c6d8}#learn{margin-left:auto;min-width:185px;flex-shrink:0}
+@media(max-width:1050px){#skillMap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#skillMap{grid-template-columns:1fr;padding:12px}#skills form,#inspector{padding:12px;gap:8px}#skills h2{font-size:16px}#coreCount{font-size:12px}#inspector{display:block}#learn{width:100%;margin-top:5px}}
 </style></head><body>
 <header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="graphics" title="Graphics settings" aria-label="Graphics settings">⚙</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
@@ -69,4 +90,9 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <label>Exhaust and mining effects<input type="checkbox" id="effects"></label>
 <p>Scroll over a drone or pinch to zoom. Follow drone always keeps one ship detailed.</p>
 <div id="renderStats" aria-live="off"></div></form></dialog>
-<script src="game.js?v=15"></script></body></html>
+<dialog id="skills" aria-labelledby="treeTitle">
+<form method="dialog"><h2 id="treeTitle">Prestige skills</h2><b id="coreCount"></b><button class="push">Done</button></form>
+<div id="skillMap"></div>
+<div id="inspector"><div aria-live="polite"><b id="skillName"></b><p id="skillInfo"></p></div><button id="learn"></button></div>
+</dialog>
+<script src="game.js?v=16"></script></body></html>

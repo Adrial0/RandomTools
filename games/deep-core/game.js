@@ -22,7 +22,7 @@ const colors=['#65efcb','#ffc165','#ff7798','#b991ff','#64cdff','#ff9045','#9cff
 const names=['Miner','Hauler','Laser rig','Nanite','Surveyor','Demolition','Support','Gravity']
 const base=[5,35,350,32000,1100,1800,6500,18000],velocity=[1,1.8,1.3,1.65,1.6,1.1,1.4,1.2]
 const techFactor=(i,extra=0)=>(i===2?1.15:1.1)**(s.tech[i]+extra)
-const cap=()=>Math.min(50000,10*2**s.bays*(built(0)?2:1)),hold=()=>Math.floor((12+8*s.storage)*(built(1)?2:1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*techFactor(0)
+const cap=()=>Math.min(50000,10*2**s.bays*(built(0)?2:1)),hold=()=>Math.floor((12+8*s.storage+(s.perks.bins?8:0))*(built(1)?2:1)*(won(7)?1.1:1)),flight=()=>7*(during(1)?2:1)*(won(5)?1.05:1)*techFactor(0)
 const limits=['','5 miners','First asteroid cleared + hauler','First prestige + hauler','3 asteroids cleared','3 asteroids + hauler','6 asteroids cleared','7 asteroids cleared']
 function available(i){return s.units[i]>0||[true,s.units[0]>=5,s.stage>=2&&s.units[1],s.cores&&s.units[1],s.stage>=4,s.stage>=4&&s.units[1],s.stage>=7,s.stage>=8][i]}
 function defaults(){
@@ -41,11 +41,15 @@ const sites=[
  ['Helios','Exotic',1700,-1.1,60,5,100]]
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
-const classBoost=n=>.1*Math.log2(1+n)
-const pickupRange=n=>Math.min(80,n*12)
+const classBoost=(n,k,p=s.perks)=>.1*Math.log2(1+n)*(k===4?(p.assay?2:p.spectra?1.5:1):(p.amplify?2:p.relay?1.5:1))
+const rangeLimit=()=>s.perks.horizon?160:80
+const pickupRange=n=>Math.min(rangeLimit(),n*(s.perks.field?20:12))
+const speedFactor=k=>velocity[k]*(k===0&&s.perks.shuttle||k===1&&s.perks.freight?1.5:k===3&&s.perks.nanoDrive?2:1)
+const strikeCount=k=>k===5?(s.perks.fracture?15:9):k===2&&s.perks.prism?2:1
+const intervalFor=k=>drillSeconds[k]/(k===0&&s.perks.auger?1.25:k===5&&s.perks.fuse?1.3:k===2&&s.perks.focus?1.35:k===3&&s.perks.swarm?1.5:1)
 const drillSeconds=[8,0,3,1,0,14]
 const output=Array(8).fill(0),unitSeconds=Array(8).fill(0)
-const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+classBoost(s.units[4]))
+const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+classBoost(s.units[4],4))
 // Credits pay for deliveries. The minerals themselves go into construction inventory.
 const projectsInOrbit=[
  ['Orbital ring','Double dock capacity, up to 50,000 drones.',{0:500000,2:250000,5:100000}],
@@ -195,7 +199,7 @@ function systemsHud(){
  $('claim').textContent=e.cooldown?(e.id===4?'Salvaged':'Ready in '+Math.ceil(e.cooldown)+'s'):action
  }
 }
-const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+classBoost(s.units[6]))
+const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+classBoost(s.units[6],6))
 const unlocked=b=>b.tier<=s.range
 // Name, hardness, minimum power, sale price, hue, saturation.
 const minerals=[
@@ -258,7 +262,7 @@ function survey(b){
  b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
 }
 const mean=b=>b.available?b.worth/b.available:0
-const cycle=b=>(1+1/returnSpeed())*(b.r-58)/flight()+8*(b.work/(b.available||1))/drilling()
+const cycle=b=>(1+1/returnSpeed())*(b.r-58)/(flight()*speedFactor(0))+intervalFor(0)*(b.work/(b.available||1))/drilling()
 function label(b){
  const main=minerals.findIndex(m=>m[0]===b.ore)
  return b.counts[main]?b.ore:minerals[b.counts.indexOf(Math.max(...b.counts))][0]
@@ -283,7 +287,7 @@ function hit(b,d){
 function extract(b,d){
  d.t=0
  let origin=d.i,previous=b.left
- for(let j=0;j<(d.k===5?9:1)&&b.available;j++){
+ for(let j=0;j<strikeCount(d.k)&&b.available;j++){
  d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
  hit(b,d)
  }
@@ -503,7 +507,7 @@ function step(dt){
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
- let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*velocity[k]*dt*(d.home?returnSpeed():1)
+ let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*speedFactor(k)*dt*(d.home?returnSpeed():1)
  if(l>move+(k===1&&!returning?pickupRange(s.units[7]):0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
@@ -517,7 +521,7 @@ function step(dt){
  if((b.rogue&&s.nextEvent<12)||built(1)||st.n>=hold()||!b.available||d.t>=6){
  d.n=Math.min(hold(),st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
  }else if(k<4||k===5){
- if((d.t+=dt)>=drillSeconds[k]/drill)extract(b,d)
+ if((d.t+=dt)>=intervalFor(k)/drill)extract(b,d)
  }
  }
  for(let b of bodies)loose+=b.state.n
@@ -604,6 +608,62 @@ const perks=[
  ['gate','Return gate',3,'Loaded miners and haulers fly back to Earth at four times their normal speed.'],
  ['beacon','Asteroid beacon',2,'Call in another asteroid 15 seconds after the last pickup instead of waiting 90 seconds.']
 ]
+// The same prerequisite graph drives the view and purchase checks.
+const branches=[
+ ['Extraction','yield',[0,5],'#65efcb'],
+ ['Transport','convoy',[1,7],'#ffc165'],
+ ['Engineering','lab',[2,3],'#ff8ca4'],
+ ['Operations','offline',[4,6],'#b79aff']
+]
+const paths=[
+ [['auger','Deep augers',1,'Miners drill 25% faster.'],['shuttle','Shuttle drives',2,'Miners fly 50% faster on both legs of a trip.']],
+ [['bins','Cargo racks',1,'Add 8 ore to each hauler before other capacity bonuses.'],['freight','Express freight',2,'Haulers fly 50% faster in both directions.']],
+ [['focus','Focused beam',2,'Laser rigs drill 35% faster.'],['prism','Split beam',3,'Laser rigs strike a second nearby sector every cycle.']],
+ [['swarm','Rapid assembly',2,'Nanites drill 50% faster.'],['nanoDrive','Ion swarm',3,'Nanites fly twice as fast.']],
+ [['spectra','Spectrometers',1,'Increase the ore value bonus from surveyors by 50%.'],['assay','Deep assay',2,'Double the original surveyor bonus instead of +50%.']],
+ [['fuse','Short fuse',1,'Demolition drones blast 30% faster.'],['fracture','Fracture wave',3,'Increase each blast from 9 to 15 sectors.']],
+ [['relay','Relay network',1,'Increase the support drilling bonus by 50%.'],['amplify','Amplifiers',3,'Double the original support bonus instead of +50%.']],
+ [['field','Wide field',1,'Each gravity drone adds 20 km of pickup range instead of 12 km.'],['horizon','Event horizon',2,'Increase the pickup range cap from 80 to 160 km.']]
+]
+const parentSkill={}
+for(const [,root,classes] of branches)for(const k of classes){
+ const [first,second]=paths[k]
+ perks.push(first,second)
+ parentSkill[first[0]]=root
+ parentSkill[second[0]]=first[0]
+}
+parentSkill.gate='convoy'
+parentSkill.beacon='offline'
+const skill=id=>perks.find(p=>p[0]===id)
+const readySkill=id=>!parentSkill[id]||!!s.perks[parentSkill[id]]
+let inspecting='yield'
+function node(id){
+ const [,title,cost,,repeat]=skill(id),n=s.perks[id]||0
+ const status=n?(repeat?'Level '+n:'✓ Owned'):readySkill(id)?'✧ '+cost:'Locked · '+cost
+ return '<button class="node '+(n?'learned':readySkill(id)?'readyNode':'')+'" data-skill="'+id+'" aria-pressed="'+(id===inspecting)+'">'+title+'<small>'+status+'</small></button>'
+}
+function showTree(){
+ const tree=$('skillMap'),y=tree.scrollTop
+ tree.innerHTML=branches.map(([name,root,classes,color])=>{
+ const extra=root==='convoy'?'gate':root==='offline'?'beacon':null
+ return '<div class="branch" style="--path:'+color+'"><h3>'+name+'</h3>'+node(root)+'<div class="fork">'+classes.map(k=>
+ '<div class="lane"><div class="emblem" style="background-position:'+((k%4)*100/3)+'% '+(k<4?0:100)+'%"></div><b>'+names[k]+'</b>'+paths[k].map(p=>node(p[0])).join('')+'</div>').join('')+'</div>'+(extra?'<div class="sideSkill"><small>Also from '+skill(root)[1]+'</small>'+node(extra)+'</div>':'')+'</div>'
+ }).join('')
+ tree.scrollTop=y
+ const [id,title,price,info,repeat]=skill(inspecting),owned=s.perks[id]&&!repeat,need=parentSkill[id]
+ const buy=$('learn')
+ $('coreCount').textContent=fmt(balance())+' available · '+fmt(s.cores)+' earned'
+ $('skillName').textContent=title+(repeat?' · Level '+(s.perks[id]||0):'')
+ $('skillInfo').textContent=info+(id==='yield'?' Current bonus +'+20*(s.perks.yield||0)+'%.':id==='offline'?' Current limit '+offlineHours()+' hours.':'')
+ const k=paths.findIndex(path=>path.some(p=>p[0]===id))
+ if((k===4||k===6)&&s.units[k]){
+ const bonus=p=>'+'+(100*classBoost(s.units[k],k,p)).toFixed(2)+'%'
+ $('skillInfo').textContent+=' '+s.units[k]+' '+names[k].toLowerCase()+' drones · '+bonus(s.perks)+(owned?'':' → '+bonus({...s.perks,[id]:1}))+'.'
+ }
+ buy.disabled=!!(real||owned||!readySkill(id)||balance()<price)
+ buy.dataset.perk=id
+ buy.textContent=owned?'✓ Owned':!readySkill(id)?'Requires '+skill(need)[1]:real?'Demo only':(repeat?'Upgrade':'Unlock')+' · '+price+' core'+(price===1?'':'s')
+}
 const balance=()=>s.cores-perks.reduce((n,[id,,price])=>n+(s.perks[id]||0)*price,0)
 const offlineHours=()=>8+(won(6)?1:0)+(s.perks.offline||0)
 const returnSpeed=()=>during(3)?1e9:s.perks.gate?4:1
@@ -611,13 +671,9 @@ const respawnDelay=()=>s.perks.beacon?15:90
 const reward=()=>Math.floor((s.stage-1)/5)
 function prestigePanel(){
  const earned=reward(),cleared=s.stage-1
- let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p>'+cleared+' asteroids cleared this run · '+(5-cleared%5)+' until the next core.</p><p>Reset your fleet, credits, sites and Earth upgrades. Keep cores, permanent upgrades, stockpile, structures and achievements.</p><button id="reset" '+(!earned||real?'disabled':'')+'>Prestige for '+earned+' core'+(earned===1?'':'s')+'</button></article><small>Permanent upgrades</small>'
- for(let [id,name,price,info,repeat] of perks){
- let n=s.perks[id]||0,owned=n&&!repeat
- let label=id==='offline'?offlineHours()+' h':id==='yield'?'+'+n*20+'%':owned?'Owned':''
- html+='<article><div class="row"><b>'+name+'</b><strong class="push">'+label+'</strong></div><p>'+info+'</p>'
- if(!owned)html+='<button data-perk="'+id+'" '+(real||balance()<price?'disabled':'')+'>'+(repeat?'Upgrade':'Unlock')+' · '+price+' core'+(price===1?'':'s')+'</button>'
- html+='</article>'
+ let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p>'+cleared+' asteroids cleared this run · '+(5-cleared%5)+' until the next core.</p><p>Reset your fleet, credits, sites and Earth upgrades. Keep cores, permanent upgrades, stockpile, structures and achievements.</p><button id="reset" '+(!earned||real?'disabled':'')+'>Prestige for '+earned+' core'+(earned===1?'':'s')+'</button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ for(const [name,root,classes,color] of branches){
+ html+='<button class="pathLink" data-path="'+root+'" style="--path:'+color+'"><b>'+name+'</b><span>'+classes.map(k=>names[k]).join(' · ')+' ↗</span></button>'
  }
  return html
 }
@@ -627,7 +683,7 @@ function addConvoy(){
 }
 function unlockPerk(id){
  const perk=perks.find(p=>p[0]===id)
- if(real||!perk||balance()<perk[2]||(!perk[4]&&s.perks[id]))return
+ if(real||!perk||!readySkill(id)||balance()<perk[2]||(!perk[4]&&s.perks[id]))return
  if(id==='convoy'&&count()>49995){alert('Make room for five drones by prestiging first.');return}
  s.perks[id]=(s.perks[id]||0)+1
  if(id==='convoy'){addConvoy();syncFleet()}
@@ -650,13 +706,13 @@ function fleetStats(){
  if(!el)continue
  let n=s.units[i],html=''
  if(i===4||i===6||i===7){
- const metric=i===7?pickupRange:classBoost
+ const metric=i===7?pickupRange:v=>classBoost(v,i)
  const format=v=>i===7?'+'+v+' km':'+'+number(v*100)+'%'
  const title=i===7?'Hauler pickup range':i===6?'Fleet drilling speed':'Ore value'
  html=row(title,format(metric(n)))+row('After buying '+batch,format(metric(n+batch)))
- html+='<p>'+(i===7?(metric(n)===80?'Maximum range reached.':'Range caps at 80 km.'):'Fleet-wide · Diminishing returns')+'</p>'
+ html+='<p>'+(i===7?(metric(n)===rangeLimit()?'Maximum range reached.':'Range caps at '+rangeLimit()+' km.'):'Fleet-wide · Diminishing returns')+'</p>'
  }else{
- if(i!==1)html=row(i===5?'Blast interval':'Drill cycle',number(drillSeconds[i]/drilling())+' s')
+ if(i!==1)html=row(i===5?'Blast interval':'Drill cycle',number(intervalFor(i)/drilling())+' s')
  else html=row('Total cargo capacity',fmt(n*hold())+' ore')
  if(n){
  let amount=0,seconds=0
@@ -664,6 +720,9 @@ function fleetStats(){
  html+=row(i===1?'Delivered by haulers':'Mined by '+names[i].toLowerCase()+'s',seconds?number(amount*60/span)+' ore/min':'Measuring…')
  html+=row('Average per drone',seconds?number(amount*60/seconds)+' ore/min':'—')
  }}
+ if([0,1,3].includes(i))html+=row('Flight speed',number(flight()*speedFactor(i))+' km/s')
+ const learned=paths[i].filter(([id])=>s.perks[id]).map(p=>p[1])
+ if(learned.length)html+='<p class="learnedList">✧ '+learned.join(' · ')+'</p>'
  if(el.innerHTML!==html)el.innerHTML=html
  }
 }
@@ -673,7 +732,7 @@ function menu(){
  if(!tab){
  html='<div class="row"><small>Build quantity</small><select class="push" id="batch">'+[1,10,100,1000].map(n=>'<option '+(n===batch?'selected':'')+' value="'+n+'">×'+n+'</option>').join('')+'</select></div>'
  html+='<p>Rates use the last minute of game time, including travel and idle time.</p>'
- let info=['Mines one block at a time.',hold()+' ore per trip · 1.8× speed','Continuous beam · drops ore','Rapid surface extraction','Increases the value of newly mined ore','Hits up to 9 blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
+ let info=['Mines one block at a time.',hold()+' ore per trip · '+Number(speedFactor(1).toFixed(2))+'× speed',s.perks.prism?'Split beam · up to 2 sectors':'Continuous beam · drops ore','Rapid surface extraction','Increases the value of newly mined ore','Hits up to '+strikeCount(5)+' blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
  for(let i of [0,1,2,4,5,6,7,3]){
  html+='<article class="unit" style="--accent:'+colors[i]+'"><div class="row"><div class="ship" style="background-position:'+((i%4)*100/3)+'% '+(i<4?0:100)+'%"></div><div><b>'+names[i]+'</b><p>'+info[i]+'</p></div><strong class="push">'+s.units[i]+'</strong></div>'
  if(available(i))html+='<div id="work'+i+'"></div>'
@@ -719,7 +778,7 @@ function hud(){
  let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===5):count()+batch>cap()
  if(tab===1&&$('need'+i))$('need'+i).innerHTML=requirements(oreCost(i))
  el.disabled=full||s.cash<p||(tab===1&&!enough(oreCost(i)));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
- let capacity=s.units[1]*hold()*flight()*velocity[1]/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-58))
+ let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-58))
  let deficit=demand-capacity
  $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',Math.round(working/s.units[0]*100)+'%']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
  if($('status').title==='Save unavailable')$('status').textContent='Save unavailable'
@@ -998,7 +1057,12 @@ document.onclick=e=>{
  if(e.target.id==='disable')st.off=!st.off
  for(let d of ships)if(d.pin===selected)d.pin=-1
  rebalance();menu()}
- if(a.perk){unlockPerk(a.perk);if(!motion.matches)pulse=1}
+ if(e.target.id==='openTree'||a.path){
+ inspecting=a.path||'yield';$('skills').showModal();showTree()
+ $('skillMap').querySelector('[data-skill="'+inspecting+'"]').closest('.branch').scrollIntoView({block:'start'})
+ }
+ if(a.skill){inspecting=a.skill;showTree();$('skillMap').querySelector('[data-skill="'+inspecting+'"]').focus({preventScroll:true})}
+ if(a.perk){unlockPerk(a.perk);if($('skills').open)showTree();if(!motion.matches)pulse=1}
  if(e.target.id==='reset')prestige()
 }
 $('pause').onclick=()=>{paused=!paused;hud();save()}
