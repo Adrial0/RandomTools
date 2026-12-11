@@ -328,6 +328,7 @@ function scanColumn(b,i){
  if(b.kind){
  // A deeper seam becomes available after the material above it is removed.
  while(j>=0&&st.removed[i][j]>=b.unitsPerVein)j--
+ b.outerLayer[i]=j
  b.surfaceDepth[i]=(j+1)/st.depth[i]
  b.target[i]=j>=0&&minerals[b.grid[i][j]][2]<=power()?j:-1
  return
@@ -341,6 +342,7 @@ function survey(b){
  b.openFace??=new Uint8Array(b.sectors)
  b.rimSlot??=new Int16Array(b.sectors)
  b.surfaceDepth??=new Float64Array(b.sectors)
+ b.outerLayer??=new Int16Array(b.sectors)
  for(let i=0;i<b.sectors;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
@@ -349,6 +351,7 @@ function survey(b){
  scanColumn(b,i)
  }
  refreshSurface(b)
+ if(b.kind)updateOuterProfile(b)
  b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
 }
 const mean=b=>b.available?b.worth/b.available:0
@@ -368,6 +371,7 @@ function hit(b,d){
  if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshNearbyFaces(b,i)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
  b.extractedSinceSample=(b.extractedSinceSample||0)+1
+ if(b.kind)b.surfaceChanged=true
  output[d.k]++;mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
  if(!s.research.seen.includes(m)){s.research.seen.push(m);s.research.data+=5}
@@ -468,9 +472,8 @@ function paint(b){
  g.setTransform(resolution,0,0,resolution,0,0)
  g.clearRect(0,0,240,240)
  if(b.kind&&!scanning){
- paintOuterMask(g,b)
+ b.dirty=paintOuterMask(g,b)
  paintWorldSurface(g,b)
- b.dirty=false
  return
  }
  for(let i=0;i<a.length;i++){
@@ -505,36 +508,65 @@ function paint(b){
  }
  b.dirty=false
 }
+function updateOuterProfile(b){
+ const n=b.sectors
+ const raw=b.rawSurface??=new Float32Array(n)
+ const profile=b.surfaceProfile??=new Float32Array(n)
+ const blend=b.surfaceBlend??=new Float32Array(n)
+ for(let i=0;i<n;i++){
+ const layer=b.outerLayer[i]
+ raw[i]=layer<0?0:(layer+1-b.state.removed[i][layer]/b.unitsPerVein)/b.state.depth[i]
+ }
+ // Two small circular averages create a smooth contour with a narrow blend.
+ blurContour(raw,blend)
+ blurContour(blend,profile)
+ b.surfaceChanged=false
+ b.nextProfile=s.clock+.1
+ b.dirty=true
+}
+function blurContour(source,result){
+ const n=source.length
+ const radius=5,width=radius*2+1
+ let sum=0
+ for(let i=-radius;i<=radius;i++)sum+=source[(i+n)%n]
+ for(let i=0;i<n;i++){
+ result[i]=sum/width
+ sum+=source[(i+radius+1)%n]-source[(i+n-radius)%n]
+ }
+}
 function paintOuterMask(g,b){
+ const profile=b.surfaceProfile
+ const outline=b.drawnSurface??=profile.slice()
+ let moving=false
  g.fillStyle='#647181'
  g.beginPath()
  for(let i=0;i<b.sectors;i++){
- const a=i*tau/b.sectors,c=(i+1)*tau/b.sectors
- const row=b.state.removed[i],scale=92/row.length
- const ax=Math.cos(a)*scale,ay=Math.sin(a)*scale
- const cx=Math.cos(c)*scale,cy=Math.sin(c)*scale
- let start=-1
- for(let j=0;j<=row.length;j++){
- const remainder=j<row.length?1-row[j]/b.unitsPerVein:0
- if(remainder>0&&start<0)start=j
- if(start<0||remainder===1)continue
- const end=j+remainder
- g.moveTo(120+ax*start,120+ay*start)
- g.lineTo(120+ax*end,120+ay*end)
- g.lineTo(120+cx*end,120+cy*end)
- g.lineTo(120+cx*start,120+cy*start)
- g.closePath()
- start=-1
+ const delta=profile[i]-outline[i]
+ if(Math.abs(delta)>.0001){outline[i]+=delta*.45;moving=true}
+ else outline[i]=profile[i]
+ const angle=(i+.5)*tau/b.sectors,radius=92*outline[i]
+ const x=120+Math.cos(angle)*radius,y=120+Math.sin(angle)*radius
+ if(i===0)g.moveTo(x,y)
+ else g.lineTo(x,y)
  }
- }
- g.fill()
+ g.closePath();g.fill()
+ return moving
+}
+function outerApproach(d,b){
+ // Fan out along the contour while keeping each miner's ore assignment.
+ const slot=d.i+(d.offset-.5)*6
+ const i=Math.floor(slot),fraction=slot-i,n=b.sectors
+ const a=b.surfaceProfile[(i+n)%n],c=b.surfaceProfile[(i+n+1)%n]
+ const radius=b.size*(a+(c-a)*fraction)+9+d.hover*.8
+ const angle=(slot+.5)*tau/n
+ d.tx=b.x+Math.cos(angle)*radius;d.ty=b.y+Math.sin(angle)*radius
 }
 function paintWorldSurface(g,b){
  g.save()
  g.globalCompositeOperation='source-atop'
  const disk=outerDisks[b.id-asteroidCount]
  if(disk){
- // Draw the whole globe through the same mask used by the ore scan.
+ // Draw the whole globe through the softened excavation outline.
  g.drawImage(art.outerSurface,disk.x,disk.y,disk.width,disk.height,20,20,200,200)
  g.restore()
  return
@@ -717,6 +749,7 @@ function step(dt){
  advanceEvent(dt);s.clock+=dt;active=working=loose=0
  for(let b of bodies){
  // Sample actual extraction and pickup, including bonuses and uneven fleets.
+ if(b.kind&&b.surfaceChanged&&(s.clock>=b.nextProfile||!b.left))updateOuterProfile(b)
  if(dt>0){
  const weight=1-Math.exp(-dt/2)
  const extracted=(b.extractedSinceSample||0)/dt
@@ -828,10 +861,11 @@ function step(dt){
  }else sector=nearestSector(b,d.i,direction)
  moveToMiningSector(d,b,sector)
  }
- const layers=b.kind?b.state.depth[d.i]:b.layers
- const hover=d.hover*(b.kind?1.5+b.size/700:1)
- let angle=(d.i+d.offset)*tau/b.sectors,r=hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
+ if(b.kind)outerApproach(d,b)
+ else{
+ let angle=(d.i+d.offset)*tau/b.sectors,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/b.layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
+ }
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
  if(l>move+(k===1&&!returning?reach:0)){
@@ -1510,8 +1544,8 @@ function draw(dt){
  // in one frame. Full detail, scan changes and newly visible art stay immediate.
  if(b.dirty&&((!b.kind&&scale>=.65)||!b.painted||b.scan!==scanning||b.textured!==!!art.worlds.naturalWidth||!b.left||nowArt>=b.nextPaint)){
  paint(b);b.painted=true;b.scan=scanning;b.textured=!!art.worlds.naturalWidth
- const period=b.kind?500:scale<.2?420:180
- b.nextPaint=nowArt+period+(b.id*31%71)
+ const period=b.kind?(scanning?500:70):scale<.2?420:180
+ b.nextPaint=nowArt+period+(b.kind?b.id%4*6:b.id*31%71)
  }
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
  if(b.kind==='Planet'&&b.left)glow(r*.95,b.palette[1]+'66')
