@@ -327,7 +327,8 @@ function siteHud(){
 }
 function cost(i,n){
  let u=s.units[i],sum=0
- for(let j=u;j<u+n;j++)sum+=Math.ceil(base[i]*(1+j/9)**1.65)
+ // Price each unit separately so bulk orders follow the same per-type curve.
+ for(let j=u;j<u+n;j++)sum+=Math.ceil(base[i]*(1+j/4)**2.75)
  return sum
 }
 const lab=()=>s.ore>=1000||s.tech.some(Boolean)
