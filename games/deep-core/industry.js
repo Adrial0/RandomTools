@@ -52,12 +52,59 @@ function droneParts(k,n){
  }
  return cost
 }
+let materialHistory=[],materialSeconds=0,materialSample
+function emptyMaterialSample(){
+ return {seconds:0,added:new Float64Array(20),removed:new Float64Array(20)}
+}
+function resetMaterialFlow(){
+ materialHistory=[];materialSeconds=0
+ materialSample=emptyMaterialSample()
+}
+function changeMaterial(id,amount){
+ s.stock[id]+=amount
+ if(amount>0)materialSample.added[id]+=amount
+ else if(amount<0)materialSample.removed[id]-=amount
+}
+function sampleMaterialFlow(dt){
+ materialSample.seconds+=dt
+ if(materialSample.seconds<1)return
+ materialHistory.push(materialSample)
+ materialSeconds+=materialSample.seconds
+ materialSample=emptyMaterialSample()
+ while(materialHistory.length>1&&materialSeconds-materialHistory[0].seconds>=60){
+ materialSeconds-=materialHistory.shift().seconds
+ }
+}
+function materialRates(){
+ const additions=materialSample.added.slice(),removals=materialSample.removed.slice()
+ let left=Math.max(0,60-materialSample.seconds)
+ for(let i=materialHistory.length-1;i>=0&&left>0;i--){
+ const sample=materialHistory[i]
+ const seconds=Math.min(left,sample.seconds),weight=seconds/sample.seconds
+ for(let m=0;m<20;m++){
+ additions[m]+=sample.added[m]*weight
+ removals[m]+=sample.removed[m]*weight
+ }
+ left-=seconds
+ }
+ const perMinute=60/Math.max(1,60-left)
+ return [additions.map(n=>n*perMinute),removals.map(n=>n*perMinute)]
+}
+function materialRateLabel(id,rates){
+ const added=rates[0][id],removed=rates[1][id]
+ const net=added-removed
+ const number=n=>fmt(Math.abs(n),Math.abs(n)<100?1:0).replace(/\.0$/,'')
+ const signed=n=>Math.abs(n)<.05?'0':(n<0?'−':'+')+number(n)
+ const help='Per game minute · In '+signed(added)+' · Used '+signed(-removed)+' · Net '+signed(net)
+ return '<div class="materialRates" title="'+help+'" aria-label="'+help+'"><span class="'+(added>=.05?'flowIn':'flowZero')+'">'+signed(added)+'</span><span class="'+(removed>=.05?'flowOut':'flowZero')+'">'+signed(-removed)+'</span><b class="flowNet '+(net>=.05?'flowIn':net<=-.05?'flowOut':'flowZero')+'">'+signed(net)+'</b></div>'
+}
 function receive(m,n){
  const a=s.industry
  let split=a.carry[m]+a.sell[m]*n
  let sold=Math.floor(split/100)
  a.carry[m]=split%100
- s.stock[m]+=n-sold
+ changeMaterial(m,n)
+ if(sold)changeMaterial(m,-sold)
  const extra=sold*minerals[m][3]
  s.cash+=extra;s.total+=extra;income+=extra
 }
@@ -85,8 +132,8 @@ function produce(dt){
  let paid=qty
  const chance=.02*perkLevel('recycle')+(known('reuse')?.1:0)
  if(chance)for(let j=0;j<qty;j++)if(rnd()<chance)paid--
- for(const m in recipe)s.stock[m]-=paid*recipe[m]
- s.stock[10+i]+=qty
+ for(const m in recipe)changeMaterial(m,-paid*recipe[m])
+ changeMaterial(10+i,qty)
  a.progress[i]%=1
  }
 }
@@ -189,7 +236,7 @@ function showDistrict(){
  }else if(districtTab===2){
  h='<small>Permanent megastructures</small><p>Every stage adds hardware in orbit. Complete all ten for the full benefit.</p>'+projectsInOrbit.map(([name,desc],i)=>'<article><b>'+name+'</b><strong class="push">'+s.builds[i]+'/10</strong><progress max="10" value="'+s.builds[i]+'"></progress><p>'+desc+'</p>'+(built(i)?'Operational':action('stage',i,'Build stage '+(s.builds[i]+1)))+'</article>').join('')
  }else{
- h=haulSelect(true)+'<small>Delivery routing</small><p>All deliveries earn their normal credits. Sell a share for extra base credits, or keep it for industry. Set sales to 0% to keep everything.</p>'+minerals.map(([name,,,price],i)=>'<article><div class="row"><b>'+name+'</b><strong id="raw'+i+'"></strong><select aria-label="'+name+' sales" class="push" data-sale="'+i+'">'+[0,25,50,75,100].map(n=>'<option value="'+n+'" '+(a.sell[i]===n?'selected':'')+'>Sell '+n+'%</option>').join('')+'</select></div><p>+₡ '+price+' per unit sold</p>'+(a.route===4?'<label>Pickup weight <select data-weight="'+i+'">'+[1,2,4,8,16].map(w=>'<option '+(a.priority[i]===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label>':'')+'</article>').join('')
+ h=haulSelect(true)+'<small>Delivery routing</small><p>All deliveries earn their normal credits. Sell a share for extra base credits, or keep it for industry. Set sales to 0% to keep everything.</p>'+minerals.map(([name,,,price],i)=>'<article><div class="row"><div><b>'+name+'</b><br><strong id="raw'+i+'"></strong></div><div id="rawFlow'+i+'"></div><select aria-label="'+name+' sales" class="push" data-sale="'+i+'">'+[0,25,50,75,100].map(n=>'<option value="'+n+'" '+(a.sell[i]===n?'selected':'')+'>Sell '+n+'%</option>').join('')+'</select></div><p>+₡ '+price+' per unit sold</p>'+(a.route===4?'<label>Pickup weight <select data-weight="'+i+'">'+[1,2,4,8,16].map(w=>'<option '+(a.priority[i]===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label>':'')+'</article>').join('')
  }
  if(districtTab!==4)$('techMap').innerHTML=''
  $('groundPanel').innerHTML=h
@@ -207,7 +254,8 @@ function industryHud(){
  $('balanceEarth').textContent='₡ '+fmt(s.cash)
  $('valley').classList.toggle('paused',paused)
  $('plantPause').textContent=paused?'Resume':'Pause'
- $('groundGoods').innerHTML=mills.map(([,name],i)=>'<div>'+name+'<strong>'+fmt(s.stock[10+i])+'</strong></div>').join('')
+ const rates=materialRates()
+ $('groundGoods').innerHTML='<small class="flowUnit" title="Produced · Used · Net per game minute">In · Used · Net / min</small>'+mills.map(([,name],i)=>'<div class="materialCell"><div class="materialAmount">'+name+'<strong>'+fmt(s.stock[10+i])+'</strong></div>'+materialRateLabel(10+i,rates)+'</div>').join('')
  for(const el of $('groundPanel').querySelectorAll('[data-order]')){
  const {order:type,index}=el.dataset,i=+index,cost=orderCost(type,i)
  el.disabled=!cost||!enough(cost)
@@ -215,6 +263,7 @@ function industryHud(){
  }
  for(let i=0;i<10;i++){
  if($('raw'+i))$('raw'+i).textContent=fmt(s.stock[i])
+ if($('rawFlow'+i))$('rawFlow'+i).innerHTML=materialRateLabel(i,rates)
  if(!$('line'+i))continue
  $('line'+i).value=a.progress[i]
  const missing=Object.entries(mills[i][2]).filter(([m,n])=>s.stock[m]<n).map(([m])=>materialName(m))

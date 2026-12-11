@@ -96,3 +96,22 @@
 #groundGoods strong{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){#valley *,#valley *:after{animation:none!important;transition:none!important}}
+#groundGoods .materialCell{display:flex;align-items:center;justify-content:center;gap:8px;padding:2px 4px;min-width:0}
+#groundGoods .materialAmount{min-width:0;text-align:left;font-size:clamp(9px,.85vw,12px)}
+#groundGoods .materialAmount strong{margin:2px 0 0}
+.materialRates{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:1px 5px;white-space:nowrap;font:500 10px monospace;font-variant-numeric:tabular-nums;color:#c4d6e5}
+.materialRates .flowIn{color:#8adebb}
+.materialRates .flowOut{color:#f1a5a4}
+.materialRates .flowZero{color:#8299ae}
+.materialRates .flowNet{grid-column:1 / -1;text-align:right;border-top:1px solid #34516a;padding-top:2px}
+#groundGoods .flowUnit{position:absolute;right:8px;top:-8px;border:1px solid #385266;border-radius:4px;background:#081624;padding:1px 5px;font:9px monospace;letter-spacing:0;color:#bad5e8}
+@media(max-width:1050px){
+#groundGoods .materialCell{flex-direction:column;gap:2px;padding:1px}
+#groundGoods .materialAmount{text-align:center;font-size:9px}
+#groundGoods .materialRates{display:flex;gap:3px;font-size:9px}
+#groundGoods .flowNet{border-top:0;border-left:1px solid #34516a;padding:0 0 0 3px}
+}
+@media(max-width:900px),(max-aspect-ratio:6/5){
+#plots{bottom:max(30%,112px)}
+#plots .plot i{width:min(96%,8vh)}
+}

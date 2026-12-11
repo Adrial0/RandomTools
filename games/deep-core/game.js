@@ -118,7 +118,7 @@ function stageCost(i){
  return Object.fromEntries(Object.entries(projectsInOrbit[i][2]).map(([m,n])=>[m,Math.round(n/10*(1-.02*perkLevel('engineering')))]))
 }
 const enough=cost=>Object.entries(cost).every(([m,n])=>s.stock[m]>=n)
-function spend(cost){for(let [m,n] of Object.entries(cost))s.stock[m]-=n}
+function spend(cost){for(let [m,n] of Object.entries(cost))changeMaterial(m,-n)}
 function requirements(cost){
  return Object.entries(cost).map(([m,n])=>'<div class="material"><span>'+materialName(m)+'</span><b class="'+(s.stock[m]>=n?'ready':'short')+'">'+s.stock[m].toLocaleString()+' / '+n.toLocaleString()+'</b></div>').join('')
 }
@@ -217,7 +217,7 @@ function claimEvent(){
  if(during(5)){selected=rogueId;tab=2;fit();menu();$('scroll').scrollTop=0;return}
  if(!e||paused||e.cooldown||!events[e.id][2])return
  let n=Math.ceil(Math.sqrt(count())),reward={0:{0:8*n,1:2*n},2:{6:n},4:{2:12*n}}[e.id]
- for(let m in reward)s.stock[m]+=reward[m]
+ for(let m in reward)changeMaterial(m,reward[m])
  if(e.id===4){s.cash+=100*n;s.total+=100*n}
  notify(Object.entries(reward).map(([i,q])=>'+'+q+' '+minerals[i][0]).join(' · ')+(e.id===4?' · +₡'+100*n:''))
  e.cooldown=e.id===4?100:15
@@ -672,6 +672,7 @@ function save(){
  try{snapshot();localStorage.setItem(key,JSON.stringify({...s,time:Date.now(),paused}));$('status').title='Saved'}catch{$('status').title='Save unavailable'}
 }
 function world(){
+ resetMaterialFlow()
  refreshModels()
  output.fill(0);unitSeconds.fill(0)
  defaults()
@@ -996,6 +997,7 @@ function step(dt){
  ;[extraction,collection,demand]=[0,1,3].map(i=>history.reduce((n,h)=>n+h[i],0)/duration)
  elapsed=mined=delivered=dropped=0
  }
+ sampleMaterialFlow(dt)
  if(dirty){dirty=false;menu()}
 }
 let followedSite=null
