@@ -341,6 +341,7 @@ function hit(b,d){
  delete st.damage[i*128+j]
  if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshSurface(b)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
+ b.extractedSinceSample=(b.extractedSinceSample||0)+1
  output[d.k]++;mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
  if(!s.research.seen.includes(m)){s.research.seen.push(m);s.research.data+=5}
@@ -537,6 +538,8 @@ function syncFleet(){
 function route(d,id){
  if(d.id===id)return
  d.id=id;d.t=0
+ d.retryRoute=0
+ d.holding=false
  d.surfaceTransfer=false
  const site=bodies[id]
  const rim=site?.rim
@@ -556,18 +559,45 @@ function inMiningRegion(b){
 }
 function keepsTarget(d){
  const site=bodies[d.id]
- return mineable(site)&&(mineable(bodies[d.pin])?d.id===d.pin:s.strategy!==5&&inMiningRegion(site))
+ if(mineable(bodies[d.pin]))return d.id===d.pin
+ if(s.strategy===5)return false
+ return mineable(site)&&inMiningRegion(site)||d.holding&&canStageAt(d,site)
 }
-function choose(d){
+function arrivalTime(d,b){
+ const distance=d.x||d.y?Math.hypot(d.x-b.x,d.y-b.y):b.r-dockRadius
+ return Math.max(0,distance-b.size*.65)/(flight()*speedFactor(d.k))
+}
+function replenishmentTime(b){
+ const remaining=Math.max(0,respawnDelay()-b.state.delay)
+ if(!b.state.n)return remaining
+ // Allow time for the last cargo to clear before respawn can begin.
+ const collectionRate=(b.cargoRate||0)+10*s.builds[2]
+ return built(6)?remaining:collectionRate?remaining+b.state.n/collectionRate:Infinity
+}
+function canStageAt(d,b){
+ return b&&!b.rogue&&!b.left&&unlocked(b)&&!b.state.off&&inMiningRegion(b)&&
+  Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.4+d.hover+30
+}
+function choose(d,redirect=false){
  if(mineable(bodies[d.pin]))return d.pin
  if(s.strategy===5)return -1
- let best=-Infinity,id=-1
+ const current=bodies[d.id]
+ const staging=canStageAt(d,current)
+ let best=-Infinity,id=-1,eta=Infinity
  for(let b of bodies){
  if(!mineable(b)||!inMiningRegion(b))continue
+ const arrival=arrivalTime(d,b)
+ if(arrival>0&&(b.oreRate||0)*arrival>=b.available)continue
  let score=[1/(1+b.assigned),1/b.r,mean(b),mean(b)/cycle(b),1/b.available][s.strategy]*b.state.priority
- if(score>best){best=score;id=b.id}
+ if(score>best){best=score;id=b.id;eta=arrival}
  }
+ if(staging&&(id<0||!redirect&&replenishmentTime(current)<=eta))return current.id
  return id
+}
+function assignMiningRoute(d,redirect=false){
+ route(d,choose(d,redirect))
+ d.holding=canStageAt(d,bodies[d.id])
+ d.retryRoute=s.clock+2+d.offset
 }
 function rebalance(redirect=false){
  for(let b of bodies)b.assigned=0
@@ -578,7 +608,7 @@ function rebalance(redirect=false){
  }
  for(let d of ships){
  if(d.k===1||!redirect&&keepsTarget(d))continue
- route(d,choose(d))
+ assignMiningRoute(d,redirect)
  if(d.id>=0&&d.id!==d.pin)bodies[d.id].assigned++
  }
  reroute=false
@@ -597,6 +627,15 @@ function step(dt){
  advanceResearch(dt);s.research.scans=0;produce(dt);autoBuild(dt);prioritize();for(let k=0;k<8;k++)unitSeconds[k]+=s.units[k]*dt
  advanceEvent(dt);s.clock+=dt;active=working=loose=0
  for(let b of bodies){
+ // Sample actual extraction and pickup, including bonuses and uneven fleets.
+ if(dt>0){
+ const weight=1-Math.exp(-dt/2)
+ const extracted=(b.extractedSinceSample||0)/dt
+ const collected=(b.collectedSinceSample||0)/dt
+ b.oreRate=(b.oreRate||0)*(1-weight)+extracted*weight
+ b.cargoRate=(b.cargoRate||0)*(1-weight)+collected*weight
+ b.extractedSinceSample=b.collectedSinceSample=0
+ }
  let priority=0
  for(let m=0;m<10;m++)if(b.state.ores?.[m])priority=Math.max(priority,urgency[m])
  b.supply=(priority||1)*(s.industry.route===2?b.state.cash/(b.state.n||1):1)
@@ -605,7 +644,7 @@ function step(dt){
  let n=Math.min(st.n,Math.floor(st.pull))
  if(n){let cash=st.cash*n/st.n;deliver(cash,n,loadOre(st,n));st.cash-=cash;st.n-=n;st.pull-=n;if(!st.n)st.pull=0}
  }
- position(b);b.hauling=b.assigned=0
+ position(b);b.hauling=b.assigned=b.staged=0
  if(!b.rogue&&!b.left&&!b.state.n){
  b.state.delay+=dt
  if(b.state.delay>=respawnDelay()){
@@ -634,10 +673,14 @@ function step(dt){
  }
  if(b&&b.state.n)active++
  }else{
- if(!keepsTarget(d)){
- route(d,choose(d));b=bodies[d.id];if(b)b.assigned++
+ if(!keepsTarget(d)&&(!d.retryRoute||s.clock>=d.retryRoute)){
+ assignMiningRoute(d);b=bodies[d.id];if(mineable(b))b.assigned++
  }
- if(!k&&b)working++
+ if(b&&!mineable(b))b.staged=(b.staged||0)+1
+ if(mineable(b)){
+ if(d.holding){d.holding=false;d.retryRoute=0}
+ if(!k)working++
+ }
  }}
  let returning=d.home||!b
  if(returning){
@@ -652,6 +695,10 @@ function step(dt){
  }else if(k===1){
  let angle=(d.i+d.offset)*tau/64,r=b.size+d.hover+4
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
+ }else if(!mineable(b)){
+ // Stage this fleet close to the cleared orbit, outside the replacement body.
+ const angle=(d.i+d.offset)*tau/64,r=b.size*1.23+d.hover
+ d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  if(b.target[d.i]<0){
  d.i=nearestSector(b,d.i,d.offset<.5?1:-1)
@@ -662,7 +709,7 @@ function step(dt){
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
- if(!returning&&k!==1&&d.surfaceTransfer&&moveAroundSurface(d,b,travel[k]))continue
+ if(!returning&&k!==1&&d.surfaceTransfer&&mineable(b)&&moveAroundSurface(d,b,travel[k]))continue
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
  if(l>move+(k===1&&!returning?reach:0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
@@ -670,12 +717,14 @@ function step(dt){
  if(returning){
  if(d.home){if(k===1)output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;if(k===1)route(d,-1)}
  continue}
+ if(k!==1&&!mineable(b))continue
  if(k===1){
  let st=b.state
  if(!st.n)continue
  d.t+=dt
  if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=6){
  d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0
+ b.collectedSinceSample=(b.collectedSinceSample||0)+d.n
  if((known('remote')&&rnd()<.2)||s.industry.mk[1]>=5&&rnd()<(s.industry.mk[1]===7?.5:.25)){
  output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)
  }
@@ -728,7 +777,7 @@ function siteHud(){
  $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
- $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
+ $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
