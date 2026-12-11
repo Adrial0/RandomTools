@@ -42,7 +42,79 @@ let bodies=[],selected=0,quantity=1,reroute=false
 const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (1+s.cores*.5)*1.15**s.tech[2]*(1+.1*Math.log2(1+s.units[4]))
 const drilling=()=>1.1**s.tech[1]*(1+.1*Math.log2(1+s.units[6]))
 const unlocked=b=>b.tier<=s.range
-const cycle=b=>2*(b.r-58)/flight()+8/drilling()
+// Name, hardness, minimum power, sale price, hue, saturation.
+const minerals=[
+ ['Stone',1,1,1,210,24],['Copper',3,2,3,22,81],['Iron',8,4,6,198,45],
+ ['Silver',20,10,12,230,23],['Gold',50,25,24,45,94],['Titanium',150,75,48,155,63],
+ ['Diamond',500,250,120,183,98],['Iridium',2000,1000,260,273,82],
+ ['Platinum',10000,5000,600,330,64],['Exotic',100000,50000,1800,95,85]
+]
+const mixes=[
+ [84,16],[52,39,9],[55,10,30,4,0,0,1],[21,16,23,33,5,0,2],
+ [15,10,16,20,31,4,4],[10,9,10,10,16,35,8,2],
+ [7,6,8,8,10,14,12,31,4],[5,4,6,8,10,10,10,14,30,3],[4,3,4,5,6,8,10,12,16,32]]
+const powerPrices=[15,90,450,1800,6500,22000,80000,300000,1200000]
+const power=()=>minerals[s.powerLevel][2]
+const cycles=m=>Math.ceil(minerals[m][1]/power())
+function mineralAt(b,i,j){
+ // Deterministic patches survive reloads and change on respawn.
+ let h=Math.imul((i>>1)+37,73856093)^Math.imul((j>>1)+13,19349663)^Math.imul(97*b.id+b.state.gen+1,83492791)
+ h=Math.imul(h^(h>>>16),0x45d9f3b)
+ let roll=((h^(h>>>16))>>>0)%100
+ return mixes[b.id].findIndex(weight=>(roll-=weight)<0)
+}
+function scanColumn(b,i){
+ const st=b.state
+ let j=st.depth[i]-1
+ while(j>=0&&(st.removed[i][j]||minerals[b.grid[i][j]][2]>power()))j--
+ b.target[i]=j
+}
+function survey(b){
+ b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
+ for(let i=0;i<64;i++){
+ for(let j=0;j<b.state.depth[i];j++)if(!b.state.removed[i][j]){
+ let m=b.grid[i][j];b.counts[m]++
+ if(minerals[m][2]<=power()){b.available++;b.worth+=minerals[m][3];b.work+=cycles(m)}
+ }
+ scanColumn(b,i)
+ }
+ b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
+}
+const mean=b=>b.available?b.worth/b.available:0
+const cycle=b=>2*(b.r-58)/flight()+8*(b.work/(b.available||1))/drilling()
+function label(b){
+ const main=minerals.findIndex(m=>m[0]===b.ore)
+ return b.counts[main]?b.ore:minerals[b.counts.indexOf(Math.max(...b.counts))][0]
+}
+function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>power())?.[2]}
+function hit(b,d){
+ let i=d.i,j=b.target[i]
+ if(j<0)return
+ let m=b.grid[i][j],st=b.state
+ let damage=(st.damage[i*128+j]||0)+power()
+ if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
+ st.damage[i*128+j]=0;st.removed[i][j]=1;scanColumn(b,i)
+ if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
+ mined++;if(++s.ore===1000)dirty=true
+ let price=minerals[m][3]*value()
+ if(!d.k&&!s.drop){d.n=1;d.load=price;d.home=true}
+ else{st.n++;st.cash+=price;dropped++}
+ if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65})
+}
+function extract(b,d){
+ d.t=0
+ let origin=d.i
+ for(let j=0;j<(d.k===5?9:1)&&b.available;j++){
+ d.i=(origin+64+Math.ceil(j/2)*(j%2?1:-1))%64
+ hit(b,d)
+ }
+ d.i=origin
+ if(!b.available)dirty=reroute=true
+ if(!b.left){
+ s.stage++
+ for(let unit of ships)if(unit.pin===b.id)unit.pin=-1
+ }
+}
 function position(b){
  let a=b.angle+s.clock*.00036
  b.x=Math.cos(a)*b.r;b.y=Math.sin(a)*b.r
@@ -53,8 +125,11 @@ function spawn(id,old){
  let state=old||{gen:0,priority:1,off:false,n:0,cash:0}
  if(!state.depth){
  state.depth=Array.from({length:N},(_,i)=>Math.round((12+id*4)*(1+.12*Math.cos(i*.3+id)+.07*Math.sin(i*.81+state.gen))))
- state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
+ state.removed=null;state.damage={};state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
  let b={id,name,ore,r,angle,mult,tier,hue,size,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
+ state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
+ b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
+ b.target=[];survey(b)
  b.art.width=b.art.height=240;position(b);return b
 }
 function paint(b){
@@ -63,9 +138,11 @@ function paint(b){
  for(let i=0;i<a.length;i++){
  let u=i*tau/64,v=u+tau/64,step=92/(12+b.id*4)
  for(let j=0;j<a[i];j++){
+ if(b.state.removed[i][j])continue
+ let m=b.grid[i][j],mineral=minerals[m]
  let t=Math.sin(i*.37+j*.71+b.id)+Math.cos(i*.61-j*.34)
  let light=35-15*Math.sin(u+.8)+6*Math.sin(i*47+j*29)
- g.strokeStyle=g.fillStyle='hsl('+b.hue+' '+(t>1.18?82:29)+'% '+(light+(t>1.18?22:0))+'%)'
+ g.strokeStyle=g.fillStyle='hsl('+mineral[4]+' '+mineral[5]+'% '+(light+(t>1.18?12:0)+[0,8,16,34,14,13,30,12,26,16][m])+'%)'
  g.beginPath()
  for(let [w,h] of [[u,j],[u,j+1],[v,j+1],[v,j]])g.lineTo(120+Math.cos(w)*h*step,120+Math.sin(w)*h*step)
  g.closePath();g.stroke();g.fill()
@@ -82,6 +159,7 @@ function save(){
 }
 function world(){
  defaults()
+ s.powerLevel??=real?9:0
  s.clock??=0;s.range??=real?5:0;s.strategy??=0
  bodies=sites.map((_,i)=>spawn(i,s.fields?.[i]))
  ships=[];selected=0;dust=[];history=[];income=rate=working=active=extraction=collection=demand=elapsed=mined=dropped=delivered=0
@@ -111,12 +189,12 @@ function route(d,id){
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*58/b.r;d.y=b.y*58/b.r}
 }
 function choose(d){
- if(d.pin>=0)return d.pin
+ if(d.pin>=0&&bodies[d.pin].available)return d.pin
  if(s.strategy===5)return -1
  let best=-Infinity,id=-1
  for(let b of bodies){
- if(!unlocked(b)||!b.left||b.state.off)continue
- let score=[1/(1+b.assigned),1/b.r,b.mult,b.mult/cycle(b),1/b.left][s.strategy]*b.state.priority
+ if(!unlocked(b)||!b.available||b.state.off)continue
+ let score=[1/(1+b.assigned),1/b.r,mean(b),mean(b)/cycle(b),1/b.available][s.strategy]*b.state.priority
  if(score>best){best=score;id=b.id}
  }
  return id
@@ -136,26 +214,10 @@ function dispatch(d){
  for(let b of bodies){
  let pending=b.state.n-b.hauling*hold()
  if(pending<=0)continue
- let score=pending*b.mult*b.state.priority/b.r
+ let score=pending*(b.state.cash/b.state.n)*b.state.priority/b.r
  if(score>best){best=score;id=b.id}
  }
  return id
-}
-function extract(b,d){
- let a=b.state.depth
- for(let j=0;j<(d.k===5?9:1)&&b.left;j++){
- while(!a[d.i])d.i=(d.i+1)%64
- a[d.i]--;b.left--;b.dirty=true;mined++;if(++s.ore===1000)dirty=true
- let price=b.mult*value()
- if(!d.k&&!s.drop){d.n=1;d.load=price;d.home=true}
- else{b.state.n++;b.state.cash+=price;dropped++}
- if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65})
- }
- d.t=0
- if(!b.left){
- s.stage++;dirty=reroute=true
- for(let unit of ships)if(unit.pin===b.id)unit.pin=-1
- }
 }
 function step(dt){
  s.clock+=dt;active=working=loose=0
@@ -178,7 +240,7 @@ function step(dt){
  if(d.pin>=0){
  let fixed=bodies[d.pin]
  // A reserved hauler may rescue a stranded final load when its own depot is empty.
- let rescue=!fixed.state.n&&bodies.find(q=>!q.left&&q.state.n&&(!q.hauling||q===b))
+ let rescue=!fixed.state.n&&bodies.find(q=>!q.available&&q.state.n&&(!q.hauling||q===b))
  route(d,rescue?rescue.id:d.pin);b=bodies[d.id]
  }
  else if(!b||!b.state.n){
@@ -187,7 +249,7 @@ function step(dt){
  }
  if(b&&b.state.n)active++
  }else{
- if(!b||!b.left||b.state.off){
+ if(!b||!b.available||b.state.off){
  route(d,choose(d));b=bodies[d.id];if(b)b.assigned++
  }
  if(!k&&b)working++
@@ -200,8 +262,8 @@ function step(dt){
  }else if(k===1){
  d.tx=b.x*(1-b.size/b.r);d.ty=b.y*(1-b.size/b.r)
  }else{
- if(b.left)while(!b.state.depth[d.i])d.i=(d.i+1)%64
- let angle=d.i*tau/64,r=b.size*b.state.depth[d.i]/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
+ while(b.target[d.i]<0)d.i=(d.i+1)%64
+ let angle=d.i*tau/64,r=b.size*(b.target[d.i]+1)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*velocity[k]*dt
@@ -215,7 +277,7 @@ function step(dt){
  let st=b.state
  if(!st.n)continue
  d.t+=dt
- if(st.n>=hold()||!b.left||d.t>=6){
+ if(st.n>=hold()||!b.available||d.t>=6){
  d.n=Math.min(hold(),st.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
  }else if(k<4||k===5){
  if((d.t+=dt)>=[8,0,3,1,0,14][k]/drill)extract(b,d)
@@ -233,8 +295,8 @@ function step(dt){
 function fit(){tracking=false;x=y=0;zoom=1}
 function sitePanel(){
  let b=bodies[selected],st=b.state
- let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+q.ore+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
- html+='<article><b>'+b.ore+' · ×'+b.mult+'</b><p>'+b.r+' km · ~'+Math.round(cycle(b))+'s miner round trip</p><p id="siteInfo"></p></article>'
+ let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.left?label(q):'Depleted')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
+ html+='<article><b>'+b.r+' km · Drill power '+fmt(power())+'</b><p id="siteInfo"></p><div id="deposits"></div></article>'
  if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' on Earth.</p>'
  if(!b.left)return html
  html+='<div class="row">Priority<select id="priority" class="push">'+['Low','Normal','High'].map((a,i)=>'<option value="'+[.5,1,2][i]+'" '+(st.priority===[.5,1,2][i]?'selected':'')+'>'+a+'</option>').join('')+'</select></div><article><small>Reserved / routed</small>'
@@ -253,12 +315,13 @@ function siteHud(){
  let b=bodies[selected],st=b.state
  $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
- $('bar').value=1-b.left/st.total;$('percent').textContent=b.ore+' ×'+b.mult+' · '+Math.floor(100*(1-b.left/st.total))+'%'
- $('left').textContent=!unlocked(b)?'Out of range':b.left?fmt(b.left)+' ore left':st.n?'Collecting cargo':'New rock in '+Math.ceil(90-st.delay)+'s'
+ $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
+ $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':'New rock in '+Math.ceil(90-st.delay)+'s'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
- $('siteInfo').textContent=b.left+' ore remaining · '+st.n+' loose · ₡'+fmt(b.mult*value(),1)+' per ore · ~₡'+fmt(routed[0]*b.mult*value()/cycle(b),2)+'/s direct mining potential'
+ $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power on Earth':'')
+ $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value(),1)+' · '+fmt(hp)+' hardness<br>'+(req>power()?'🔒 Needs '+fmt(req)+' power':cycles(i)+' cycle'+(cycles(i)===1?'':'s')+' per block')+'</p></div>').join('')
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
 }
@@ -268,10 +331,12 @@ function cost(i,n){
  return sum
 }
 const lab=()=>s.ore>=1000||s.tech.some(Boolean)
-const projects=['Ion engines','Drill heads','Sale contracts','Orbital docks','Cargo holds','Communications']
+const projects=['Ion engines','Drill heads','Sale contracts','Orbital docks','Cargo holds','Communications','Drill power']
 const details=['+10% current flight speed','+10% current drilling speed','+15% payout on new ore','Double fleet capacity up to 50,000','+8 ore per hauler','Expand mining range to the next orbit']
-const level=i=>i===5?s.range:i===3?s.bays:i===4?s.storage:s.tech[i]
-const upgrade=i=>Math.ceil([400,480,750,220,180,350][i]*[3.4,3.4,4,4.5,3.6,5][i]**level(i))
+const level=i=>i===6?s.powerLevel:i===5?s.range:i===3?s.bays:i===4?s.storage:s.tech[i]
+// Avoid stranding a player who spent every credit before unlocking copper.
+const grant=()=>s.powerLevel===0&&s.cash<15&&bodies.every(b=>!unlocked(b)||(!b.available&&!b.state.n&&b.left))&&!ships.some(d=>d.load)
+const upgrade=i=>i===6?(grant()?0:powerPrices[s.powerLevel]??Infinity):Math.ceil([400,480,750,220,180,350][i]*[3.4,3.4,4,4.5,3.6,5][i]**level(i))
 function buy(i){
  if(!tab){
  let price=cost(i,batch)
@@ -280,7 +345,8 @@ function buy(i){
  }else{
  if((i===5&&s.range>=5)||(i<3&&!lab())||s.cash<upgrade(i)||(i===3&&cap()===50000))return
  s.cash-=upgrade(i)
- if(i===5){s.range++;rebalance();fit()}else if(i===3)s.bays++;else if(i===4)s.storage++;else s.tech[i]++
+ if(i===6){s.powerLevel++;for(let b of bodies)survey(b);rebalance()}
+ else if(i===5){s.range++;rebalance();fit()}else if(i===3)s.bays++;else if(i===4)s.storage++;else s.tech[i]++
  }
  menu()
 }
@@ -296,8 +362,12 @@ function menu(){
  html+=available(i)?'<button data-buy="'+i+'"></button></article>':'<p>Locked · '+limits[i]+'</p></article>'
  }}
  if(tab===1){
- for(let i of [5,3,4,0,1,2]){
+ for(let i of [6,5,3,4,0,1,2]){
  if(!i){html+='<small>Research lab · '+(lab()?'Online':s.ore+' / 1,000 ore mined')+'</small>';if(!lab())break}
+ if(i===6){
+ let next=minerals[s.powerLevel+1]
+ html+='<article><b>Drill power · '+fmt(power())+'</b><p>'+(next?'Upgrade to '+fmt(next[2])+' power to mine '+next[0]+'. Each drilling cycle removes your power from block hardness.':'All minerals unlocked.')+'</p>'+(next?'<button data-buy="6"></button>':'')+'</article>'
+ continue}
  html+='<article><b>'+projects[i]+' · Lv. '+(level(i)+(i===5?1:0))+'</b><p>'+details[i]+'</p><button data-buy="'+i+'"></button></article>'
  }}
  if(tab===2)html=sitePanel()
@@ -320,12 +390,12 @@ function hud(){
  $('pause').textContent=paused?'Resume':'Pause'
  document.querySelectorAll('[data-buy]').forEach(el=>{
  let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===5):count()+batch>cap()
- el.disabled=full||s.cash<p;el.textContent=full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
+ el.disabled=full||s.cash<p;el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
  let capacity=s.units[1]*hold()*flight()*velocity[1]/(2*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-58))
  let deficit=demand-capacity
  $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',Math.round(working/s.units[0]*100)+'%']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
  if($('status').title==='Save unavailable')$('status').textContent='Save unavailable'
- if($('stats'))$('stats').innerHTML='<b>Expedition log</b><p>Credits earned · '+fmt(s.total)+'<br>Cleared asteroids · '+(s.stage-1)+'<br>Base yield · '+fmt(value())+' credits<br>Permanent cores · '+s.cores+'</p>'
+ if($('stats'))$('stats').innerHTML='<b>Expedition log</b><p>Credits earned · '+fmt(s.total)+'<br>Cleared asteroids · '+(s.stage-1)+'<br>Drill power · '+fmt(power())+'<br>Permanent cores · '+s.cores+'</p>'
 }
 
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
@@ -356,7 +426,7 @@ function draw(dt){
  if(b.state.n){c.fillStyle='#ffcf74';for(let i=0;i<Math.min(25,b.state.n);i++)c.fillRect(Math.cos(i*2.4)*r,Math.sin(i*2.4)*r,4,4)}
  c.scale(1/scale,1/scale);c.textAlign='center';c.font='bold 12px system-ui';c.fillStyle='#effaff'
  if(scale>.32||b.id===selected||unlocked(b)){
- c.fillText(b.name+' · '+(unlocked(b)?b.ore+' ×'+b.mult:'Locked'),0,r*scale+15)}
+ c.fillText(b.name+' · '+(unlocked(b)?(b.available?label(b):b.left?'Power '+fmt(nextPower(b)):'Depleted'):'Locked'),0,r*scale+15)}
  c.restore()
  }
  c.lineWidth=1
