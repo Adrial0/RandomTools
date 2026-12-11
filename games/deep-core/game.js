@@ -409,6 +409,8 @@ function syncFleet(){
  if(d.offset!==undefined)continue
  let hash=Math.imul(i+1,0x9e3779b1)
  hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
+ // Stable sampling order independent of drone type and target.
+ d.detailRank=((Math.imul(i+1,0x9e3779b1)>>>0)/4294967296)
  d.offset=.02+.96*(hash&65535)/65536
  d.hover=1+22*(hash>>>16)/65536
  }
@@ -801,7 +803,7 @@ $('scan').onclick=()=>{
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let scanning=false,phase=0,delivery=0,pulse=0,previousIncome=0
 function sprite(ctx,img,id,cols,r){
- const w=img.naturalWidth/cols,h=img.naturalHeight/2
+ const w=(img.naturalWidth||img.width)/cols,h=(img.naturalHeight||img.height)/2
  if(w)ctx.drawImage(img,id%cols*w,Math.floor(id/cols)*h,w,h,-r,-r,2*r,2*r)
 }
 function arc(r,a,b,color,width){
@@ -945,14 +947,16 @@ function renderFleet(){
  const auto=graphics.mode==='auto',full=graphics.mode==='full'
  const q=auto?quality:1
  // Limit work by screen density. Draw the chosen sprites last so dots cannot hide them.
- const close=scale>=1.4||zoom>=5
- const drawShips=full||graphics.mode!=='dots'&&(close||ships.length<32||scale>=.55&&ships.length<300)
- const size=ships.length<24?Math.min(32,Math.max(14,15*scale)):Math.min(25,Math.max(5,4*Math.sqrt(scale)))
- const spacing=Math.max(12,2*size)/Math.sqrt(q)
- const limit=full?Infinity:Math.ceil(900*q)
+ const proximity=Math.max(zoom,scale)
+ const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||proximity>.48)
+ const size=ships.length<24?Math.min(32,Math.max(14,15*scale)):Math.min(25,Math.max(5,13*Math.sqrt(proximity),4*Math.sqrt(scale)))
+ const spacing=2*size*(1+.85/Math.max(1,proximity))/Math.sqrt(q)
+ const limit=full?Infinity:Math.ceil(Math.min(900,160*proximity)*q)
+ // Sample a stable cross-section of all classes before applying the density grid.
+ const sample=full||proximity>=5?1:Math.min(1,limit*6/ships.length)
  const pixel=Math.min(2.3,Math.max(1.3,scale*1.4))/scale
  const margin=3*size+12
- const batchDots=!drawShips&&ships.length>=1500
+ const batchDots=!full&&ships.length>=1500&&(!drawShips||proximity<5)
  let used=0
  if(batchDots){
  if(dotMap.length!==W*H)dotMap=new Uint8Array(W*H)
@@ -964,6 +968,12 @@ function renderFleet(){
  if(px < -margin||px>W+margin||py < -margin||py>H+margin)continue
  visibleCount++
  if(tracking&&d===ships[0])continue
+ if(drawShips&&d.detailRank<sample&&detailShips.length<limit){
+ // Anchor the density grid to the site rather than the camera.
+ let site=bodies[d.id]
+ let key=(proximity<3?0:d.id*4294967296)+Math.floor((d.x-(proximity<3?0:site?.x||0))*scale/spacing)+65536*Math.floor((d.y-(proximity<3?0:site?.y||0))*scale/spacing)
+ if(full||!cells.has(key)){cells.add(key);detailShips.push(d);continue}
+ }
  if(batchDots){
  if(px>=0&&py>=0&&px<W&&py<H){
  const idx=(py|0)*W+(px|0)
@@ -971,12 +981,6 @@ function renderFleet(){
  dotMap[idx]=d.load?9:d.k+1
  }
  continue
- }
- if(drawShips&&detailShips.length<limit){
- // Anchor the density grid to the site rather than the camera.
- let site=bodies[d.id]
- let key=d.id*4294967296+Math.floor((d.x-(site?.x||0))*scale/spacing)+65536*Math.floor((d.y-(site?.y||0))*scale/spacing)
- if(full||!cells.has(key)){cells.add(key);detailShips.push(d);continue}
  }
  c.fillStyle=d.load?'#ffd895':colors[d.k]
  c.fillRect(d.x-pixel/2,d.y-pixel/2,pixel,pixel)
@@ -988,6 +992,7 @@ function renderFleet(){
  dotMap[idx]=0
  }
  c.save();c.resetTransform()
+ if(drawShips)c.globalAlpha=.48
  const side=scale>.95?2:1
  for(let k=0;k<dotGroups.length;k++){
  const group=dotGroups[k]
@@ -1001,9 +1006,27 @@ function renderFleet(){
  }
  c.restore()
  }
- const effects=graphics.effects&&(!auto||q>.45)
+ const effects=graphics.effects&&(!auto||q>.45)&&(full||ships.length<300||proximity>=1.8)
  for(let d of detailShips)drone(d,size/scale,effects)
  if(tracking)drone(ships[0],Math.max(19,size)/scale,graphics.effects)
+}
+// Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
+let icons
+function smallFleetArt(){
+ if(!icons){
+ icons=document.createElement('canvas')
+ icons.width=320;icons.height=160
+ const ctx=icons.getContext('2d')
+ ctx.imageSmoothingQuality='high'
+ for(let i=0;i<8;i++){
+ const u=40+80*(i%4),v=40+80*Math.floor(i/4)
+ const shade=ctx.createRadialGradient(u,v,12,u,v,40)
+ shade.addColorStop(0,'#020814fa');shade.addColorStop(.68,'#020814cc');shade.addColorStop(1,'#02081400')
+ ctx.fillStyle=shade;ctx.fillRect(u-40,v-40,80,80)
+ }
+ ctx.drawImage(art.drones,0,0,320,160)
+ }
+ return icons
 }
 function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
@@ -1029,7 +1052,7 @@ function drone(d,r,effects){
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
- if(art.drones.naturalWidth)sprite(c,art.drones,d.k,4,r)
+ if(art.drones.naturalWidth)sprite(c,smallFleetArt(),d.k,4,r)
  else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
  if(d.load){c.fillStyle='#ffce6f';c.fillRect(-r,-r*.16,r*.34,r*.34)}
  c.restore()
