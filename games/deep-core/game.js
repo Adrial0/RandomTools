@@ -538,6 +538,8 @@ function paintOuterMask(g,b){
  const profile=b.surfaceProfile
  const outline=b.drawnSurface??=profile.slice()
  let moving=false
+ const clip=new Path2D()
+ const worldScale=b.size*1.3/120
  g.fillStyle='#647181'
  g.beginPath()
  for(let i=0;i<b.sectors;i++){
@@ -548,9 +550,62 @@ function paintOuterMask(g,b){
  const x=120+Math.cos(angle)*radius,y=120+Math.sin(angle)*radius
  if(i===0)g.moveTo(x,y)
  else g.lineTo(x,y)
+ if(i===0)clip.moveTo((x-120)*worldScale,(y-120)*worldScale)
+ else clip.lineTo((x-120)*worldScale,(y-120)*worldScale)
  }
  g.closePath();g.fill()
+ clip.closePath();b.detailClip=clip
  return moving
+}
+function surfaceDetailFade(projectedRadius){
+ const t=Math.max(0,Math.min(1,(projectedRadius-370)/1100))
+ return t*t*(3-2*t)
+}
+function outerDetailPattern(index){
+ if(outerDetailPatterns[index])return outerDetailPatterns[index]
+ const image=art.outerDetail
+ if(!image.naturalWidth)return null
+ const width=image.naturalWidth/2,height=image.naturalHeight/2
+ const tile=document.createElement('canvas')
+ const edge=Math.min(768,Math.floor(width),Math.floor(height))
+ tile.width=tile.height=edge*2
+ const ctx=tile.getContext('2d')
+ // Mirroring matches opposite edges so passing tiles have no hard seams.
+ for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+ ctx.setTransform(x?-1:1,0,0,y?-1:1,x*edge*2,y*edge*2)
+ ctx.drawImage(image,index%2*width,Math.floor(index/2)*height,width,height,0,0,edge,edge)
+ }
+ const pattern=c.createPattern(tile,'repeat')
+ if(!pattern)return null
+ const base=new DOMMatrix().scale(560/tile.width)
+ const fine=new DOMMatrix().translate(83,129).rotate(29).scale(125/tile.width)
+ return outerDetailPatterns[index]={pattern,base,fine}
+}
+function drawOuterDetail(b,r){
+ if(scanning||!b.left||!b.detailClip)return
+ const projected=r*scale
+ const fade=surfaceDetailFade(projected)
+ if(!fade)return
+ const detail=outerDetailPattern(b.id-asteroidCount)
+ if(!detail)return
+ // Only shade the part of the globe the camera can see.
+ const left=Math.max(-r,-W/2/scale-x-b.x),right=Math.min(r,W/2/scale-x-b.x)
+ const top=Math.max(-r,-H/2/scale-y-b.y),bottom=Math.min(r,H/2/scale-y-b.y)
+ if(right<=left||bottom<=top)return
+ c.save()
+ c.clip(b.detailClip)
+ const opacity=c.globalAlpha
+ c.globalAlpha=opacity*.58*fade
+ detail.pattern.setTransform(detail.base)
+ c.fillStyle=detail.pattern;c.fillRect(left,top,right-left,bottom-top)
+ const fineFade=surfaceDetailFade(projected/3)
+ if(fineFade){
+ detail.pattern.setTransform(detail.fine)
+ c.globalCompositeOperation='soft-light'
+ c.globalAlpha=opacity*.48*fineFade
+ c.fillStyle=detail.pattern;c.fillRect(left,top,right-left,bottom-top)
+ }
+ c.restore()
 }
 function outerApproach(d,b){
  // Fan out along the contour while keeping each miner's ore assignment.
@@ -903,6 +958,15 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 function fit(){tracking=false;x=y=0;zoom=1}
+function focusSite(id){
+ const site=bodies[id]
+ if(!site)return
+ selected=id
+ fit()
+ x=-site.x;y=-site.y
+ zoom=Math.max(.12,Math.min(256,Math.min(W,H)/(orbitalScale()*site.size*3.4)))
+ menu()
+}
 function orbitalScale(){
  const reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r+(b.kind?b.size:0)))
  return Math.min(W/(reach+115)*.53,H/(reach+100)*.55)
@@ -933,6 +997,8 @@ function siteHud(){
  let b=bodies[selected],st=b.state
  $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
+ const navName=$('siteNavName')
+ if(navName.textContent!==b.name)navName.textContent=b.name
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
  $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
@@ -1154,14 +1220,7 @@ function menu(){
  $('miningRegion').value=s.miningRegion
  if($('priority'))$('priority').onchange=e=>{bodies[selected].state.priority=+e.target.value;rebalance()}
  if($('quantity'))$('quantity').onchange=e=>quantity=+e.target.value
- if($('site'))$('site').onchange=e=>{
- selected=+e.target.value
- fit()
- const site=bodies[selected]
- x=-site.x;y=-site.y
- zoom=Math.max(.12,Math.min(256,Math.min(W,H)/(orbitalScale()*site.size*3.4)))
- menu()
- }
+ if($('site'))$('site').onchange=e=>focusSite(+e.target.value)
  if($('haulMode'))$('haulMode').onchange=e=>{s.industry.route=+e.target.value;menu();save()}
  if($('batch'))$('batch').onchange=e=>{batch=+e.target.value;hud()}
  hud()
@@ -1190,6 +1249,9 @@ function hud(){
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
 const art={}
 const outerDisks=[]
+const outerDetailPatterns=[]
+art.outerDetail=new Image()
+art.outerDetail.src='outer-surfaces.png'
 art.outerSurface=new Image()
 art.outerSurface.onload=()=>{
  const image=art.outerSurface,tiles=document.createElement('canvas')
@@ -1550,6 +1612,7 @@ function draw(dt){
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
  if(b.kind==='Planet'&&b.left)glow(r*.95,b.palette[1]+'66')
  c.drawImage(b.art,-r,-r,r*2,r*2)
+ if(b.kind)drawOuterDetail(b,r)
  if(b.id===selected){
  for(let i=0;i<4;i++){
  let a=phase*.12+i*tau/4
@@ -1611,6 +1674,8 @@ $('pause').onclick=()=>{paused=!paused;hud();save()}
 $('speed').onclick=()=>{speed=speed===4?1:speed*2;$('speed').textContent=speed+'×'}
 
 $('fit').onclick=fit
+$('siteBack').onclick=()=>focusSite((selected+bodies.length-1)%bodies.length)
+$('siteForward').onclick=()=>focusSite((selected+1)%bodies.length)
 $('follow').onclick=()=>{if(tracking)fit();else{tracking=true;zoom=Math.max(zoom,8)}}
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
