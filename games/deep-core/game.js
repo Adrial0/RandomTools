@@ -38,6 +38,23 @@ const sites=[
  ['Eos','Gold',650,-1.85,8,1,43],['Aster','Titanium',820,-.2,13,2,167],
  ['Calypso','Iridium',1040,2.9,21,3,273],['Orion','Platinum',1350,1.1,34,4,333],
  ['Helios','Exotic',1700,-1.1,60,5,100]]
+const asteroidCount=sites.length
+// Extended orbits reuse the same mining, cargo and assignment systems.
+const outerWorlds=[
+ {kind:'Moon',radius:225,layers:48,vein:220,palette:['#f0f6ff','#9baabf','#38455d']},
+ {kind:'Moon',radius:290,layers:56,vein:320,palette:['#ffefcf','#be8f64','#48304b']},
+ {kind:'Planet',radius:510,layers:64,vein:650,palette:['#d1fff6','#398da0','#162743']},
+ {kind:'Planet',radius:660,layers:76,vein:950,palette:['#ffe3bb','#b476a8','#242245']}
+]
+sites.push(
+ ['Selene','Titanium',3400,2.4,90,6,193],
+ ['Umbriel','Iridium',4350,-.37,125,6,266],
+ ['Nereid','Platinum',6900,-2.1,180,7,186],
+ ['Vesper','Exotic',9700,1,240,8,287]
+)
+const maxRange=sites.at(-1)[5]
+const earthScale=2
+const dockRadius=58*earthScale
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
 const classBoost=(n,k,p=s.perks)=>mkBonus(k)*.1*Math.log2(1+n)*(k===4?(p.assay?2:p.spectra?1.5:1):(p.amplify?2:p.relay?1.5:1))
@@ -232,7 +249,9 @@ const minerals=[
 const mixes=[
  [84,16],[52,39,9],[55,10,30,4,0,0,1],[21,16,23,33,5,0,2],
  [15,10,16,20,31,4,4],[10,9,10,10,16,35,8,2],
- [7,6,8,8,10,14,12,31,4],[5,4,6,8,10,10,10,14,30,3],[4,3,4,5,6,8,10,12,16,32]]
+ [7,6,8,8,10,14,12,31,4],[5,4,6,8,10,10,10,14,30,3],[4,3,4,5,6,8,10,12,16,32],
+ [5,4,5,6,8,35,16,11,6,4],[3,3,4,5,7,12,15,31,13,7],
+ [3,3,4,6,8,10,12,14,27,13],[2,2,3,4,6,8,10,12,20,33]]
 const powerPrices=[15,90,450,1800,6500,22000,80000,300000,1200000]
 const power=()=>minerals[s.powerLevel][2]
 const cycles=m=>Math.ceil(minerals[m][1]/power())
@@ -267,14 +286,14 @@ function surfaceTarget(b,i,move=false){
 function scanColumn(b,i){
  const st=b.state
  let j=st.depth[i]-1
- while(j>=0&&(st.removed[i][j]>=veinSize||minerals[b.grid[i][j]][2]>power()))j--
+ while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>power()))j--
  b.target[i]=j
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
  for(let i=0;i<64;i++){
- for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<veinSize){
- let m=b.grid[i][j],n=veinSize-b.state.removed[i][j];b.counts[m]+=n
+ for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
+ let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
  if(minerals[m][2]<=power()){b.available+=n;b.worth+=minerals[m][3]*n;b.work+=cycles(m)*n}
  }
  scanColumn(b,i)
@@ -283,7 +302,7 @@ function survey(b){
  b.left=b.counts.reduce((n,v)=>n+v,0);b.dirty=true
 }
 const mean=b=>b.available?b.worth/b.available:0
-const cycle=b=>(1+1/returnSpeed())*(b.r-58)/(flight()*speedFactor(0))+intervalFor(0)*(b.work/(b.available||1))/drilling()
+const cycle=b=>(1+1/returnSpeed())*(b.r-dockRadius)/(flight()*speedFactor(0))+intervalFor(0)*(b.work/(b.available||1))/drilling()
 function label(b){
  const main=minerals.findIndex(m=>m[0]===b.ore)
  return b.counts[main]?b.ore:minerals[b.counts.indexOf(Math.max(...b.counts))][0]
@@ -296,7 +315,7 @@ function hit(b,d){
  let damage=(st.damage[i*128+j]||0)+power()*(m>=6&&known('rare')?2:1)*(!d.k&&s.industry.mk[0]>=6?2:1)
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
  delete st.damage[i*128+j]
- if(++st.removed[i][j]===veinSize){scanColumn(b,i);refreshSurface(b)}
+ if(++st.removed[i][j]===b.unitsPerVein){scanColumn(b,i);refreshSurface(b)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
  output[d.k]++;mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
@@ -324,29 +343,33 @@ function extract(b,d){
  }
 }
 function position(b){
- let a=b.angle+s.clock*.00036
+ let a=b.angle+s.clock*.00036*(b.kind?1700/b.r:1)
  if(b.rogue){
  const f=1-s.nextEvent/visitSeconds
  a+=1.15+f*1.65
- b.r=155+15*Math.sin(f*Math.PI)
+ b.r=192+15*Math.sin(f*Math.PI)
  }
  b.x=Math.cos(a)*b.r;b.y=Math.sin(a)*b.r
 }
 function spawn(id,old){
  const rogue=id===rogueId
  let [name,ore,r,angle,mult,tier,hue]=rogue?["Rogue planet","Gold",155,sites[0][3],1,0,22]:sites[id]
- let size=rogue?48:78+id*3,N=64
+ const world=outerWorlds[id-asteroidCount]
+ const size=rogue?48:world?.radius??78+id*3
+ const layers=world?.layers??12+id*4
+ const unitsPerVein=world?.vein??veinSize
+ const N=64
  let state=old||{gen:0,priority:1,off:false,n:0,cash:0}
  if(!state.depth){
- state.depth=Array.from({length:N},(_,i)=>rogue?48:Math.round((12+id*4)*(1+.12*Math.cos(i*.3+id)+.07*Math.sin(i*.81+state.gen))))
+ state.depth=Array.from({length:N},(_,i)=>rogue?48:Math.round(layers*(1+(world?.kind==='Planet'?.025:.12)*Math.cos(i*.3+id)+(world?.kind==='Planet'?.015:.07)*Math.sin(i*.81+state.gen))))
  state.removed=null;state.damage={};state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
- if(state.veinSize!==veinSize){
+ if(state.veinSize!==unitsPerVein){
  // Legacy removed cells were boolean flags. Preserve the depleted fraction.
- if(state.removed)state.removed=state.removed.map(row=>row.map(n=>n?veinSize:0))
- state.veinSize=veinSize
+ if(state.removed)state.removed=state.removed.map(row=>row.map(n=>n?unitsPerVein:0))
+ state.veinSize=unitsPerVein
  }
- state.total=state.depth.reduce((a,n)=>a+n,0)*veinSize
- let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
+ state.total=state.depth.reduce((a,n)=>a+n,0)*unitsPerVein
+ let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,layers,unitsPerVein,kind:world?.kind,palette:world?.palette,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
  state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
  b.target=[];survey(b)
@@ -356,9 +379,9 @@ function paint(b){
  let g=b.art.getContext('2d'),a=b.state.depth
  g.clearRect(0,0,240,240)
  for(let i=0;i<a.length;i++){
- let u=i*tau/64,v=u+tau/64,step=92/(12+b.id*4)
+ let u=i*tau/64,v=u+tau/64,step=92/b.layers
  for(let j=0;j<a[i];j++){
- let remaining=1-b.state.removed[i][j]/veinSize
+ let remaining=1-b.state.removed[i][j]/b.unitsPerVein
  if(!remaining)continue
  let m=b.grid[i][j],mineral=minerals[m]
  let t=Math.sin(i*.37+j*.71+b.id)+Math.cos(i*.61-j*.34)
@@ -376,6 +399,8 @@ function paint(b){
  g.globalAlpha=.18;g.strokeStyle='#ffd888'
  for(let n=0;n<11;n++){g.beginPath();g.ellipse(100,49+n*13,127,12+n%3*3,-.2,0,Math.PI);g.stroke()}
  g.restore()
+ }else if(b.kind&&!scanning){
+ paintWorldSurface(g,b)
  }else if(!scanning&&art.worlds.naturalWidth){
  g.save();g.translate(120,120);g.globalCompositeOperation='source-atop'
  g.globalAlpha=.9
@@ -386,8 +411,33 @@ function paint(b){
  }
  b.dirty=false
 }
+function paintWorldSurface(g,b){
+ g.save()
+ g.globalCompositeOperation='source-atop'
+ const f=g.createRadialGradient(70,58,8,102,103,122)
+ b.palette.forEach((color,i)=>f.addColorStop([0,.52,1][i],color))
+ g.globalAlpha=.76;g.fillStyle=f;g.fillRect(0,0,240,240)
+ if(b.kind==='Planet'){
+  for(let i=0;i<14;i++){
+   g.globalAlpha=.09+i%3*.035
+   g.strokeStyle=i%2?b.palette[0]:b.palette[2]
+   g.lineWidth=3+i%4*2
+   g.beginPath();g.ellipse(120,49+i*11,110,10+i%3*3,-.19,0,tau);g.stroke()
+  }
+ }else{
+  for(let i=0;i<19;i++){
+   const x=120+72*Math.sin(i*15.7),y=120+76*Math.cos(i*8.6),r=3+(i*7%12)
+   g.globalAlpha=.19;g.fillStyle=b.palette[2]
+   g.beginPath();g.ellipse(x,y,r,r*.77,-.42,0,tau);g.fill()
+   g.globalAlpha=.24;g.strokeStyle=b.palette[0];g.lineWidth=1
+   g.beginPath();g.ellipse(x,y,r,r*.77,-.42,.1,2.7);g.stroke()
+  }
+ }
+ g.restore()
+}
 function snapshot(){
  s.fields=bodies.map(b=>b.state)
+ s.outerOrbits=true
  s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag])
 }
 function save(){
@@ -399,7 +449,18 @@ function world(){
  output.fill(0);unitSeconds.fill(0)
  defaults()
  s.powerLevel??=real?9:0
- s.clock??=0;s.range??=real?5:0;s.strategy??=0
+ s.clock??=0;s.range??=real?maxRange:0;s.strategy??=0
+ if(!s.outerOrbits){
+  // The transient rogue planet used the slot now occupied by Selene.
+  if(s.fields?.[asteroidCount]){
+   s.fields[rogueId]=s.fields[asteroidCount]
+   delete s.fields[asteroidCount]
+  }
+  if(s.transit&&s.fields)for(const drone of s.transit){
+   for(const index of [3,4])if(drone[index]===asteroidCount)drone[index]=rogueId
+  }
+  s.outerOrbits=true
+ }
  bodies=sites.map((_,i)=>spawn(i,s.fields?.[i]))
  if(during(5))enterOrbit(s.fields?.[rogueId])
  ships=[];selected=0;dust=[];history=[];income=rate=working=active=extraction=collection=demand=elapsed=mined=dropped=delivered=0
@@ -446,7 +507,7 @@ function route(d,id){
  d.id=id;d.t=0
  let rim=bodies[id]?.rim
  d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
- if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*58/b.r;d.y=b.y*58/b.r}
+ if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*dockRadius/b.r;d.y=b.y*dockRadius/b.r}
 }
 function mineable(b){
  return b&&unlocked(b)&&b.available>0&&!b.state.off
@@ -537,10 +598,10 @@ function step(dt){
  }}
  let returning=d.home||!b
  if(returning){
- let f=58/Math.max(58,Math.sqrt(d.x*d.x+d.y*d.y))
+ let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
  if(built(6)&&d.home){
- const px=136*Math.cos(s.clock*.04),py=136*Math.sin(s.clock*.04)
+ const px=136*earthScale*Math.cos(s.clock*.04),py=136*earthScale*Math.sin(s.clock*.04)
  if((d.x-px)**2+(d.y-py)**2<(d.x-d.tx)**2+(d.y-d.ty)**2){d.tx=px;d.ty=py}
  }
  if(d.home&&k===1)active++
@@ -549,7 +610,7 @@ function step(dt){
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  d.i=surfaceTarget(b,d.i)
- let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
+ let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/b.layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
@@ -586,11 +647,15 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 function fit(){tracking=false;x=y=0;zoom=1}
+function orbitalScale(){
+ const reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r+(b.kind?b.size:0)))
+ return Math.min(W/(reach+115)*.53,H/(reach+100)*.55)
+}
 function sitePanel(){
  let b=bodies[selected],st=b.state
- let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.left?label(q):'Depleted')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
+ let html='<select id="site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
  if(b.rogue)html+='<p>Use + to reserve drones. Loaded cargo returns safely. Collect loose ore before departure.</p>'
- html+='<article><b>'+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b><p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
+ html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(power())+'</b><p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
  if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' on Earth.</p>'
  if(!b.left&&!b.rogue)return html
  html+='<div class="row">Priority<select id="priority" class="push">'+['Low','Normal','High'].map((a,i)=>'<option value="'+[.5,1,2][i]+'" '+(st.priority===[.5,1,2][i]?'selected':'')+'>'+a+'</option>').join('')+'</select></div><article><small>Reserved / routed</small>'
@@ -611,7 +676,7 @@ function siteHud(){
  $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
- $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':'New rock in '+Math.ceil(respawnDelay()-st.delay)+'s'
+ $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
@@ -640,7 +705,7 @@ function buy(i){
  if(!available(i)||count()+batch>cap()||s.cash<price||!enough(droneParts(i,batch)))return
  spend(droneParts(i,batch));s.cash-=price;s.units[i]+=batch;syncFleet()
  }else{
- if((i===5&&s.range>=5)||(i<3&&!lab())||s.cash<upgrade(i)||(i===3&&cap()===50000))return
+ if((i===5&&s.range>=maxRange)||(i<3&&!lab())||s.cash<upgrade(i)||(i===3&&cap()===50000))return
  if(!enough(oreCost(i)))return
  spend(oreCost(i));s.cash-=upgrade(i)
  if(i===6){s.powerLevel++;for(let b of bodies)survey(b);rebalance()}
@@ -828,7 +893,14 @@ function menu(){
  $('strategy').value=s.strategy
  if($('priority'))$('priority').onchange=e=>{bodies[selected].state.priority=+e.target.value;rebalance()}
  if($('quantity'))$('quantity').onchange=e=>quantity=+e.target.value
- if($('site'))$('site').onchange=e=>{selected=+e.target.value;let normal=scale/zoom;fit();zoom=Math.min(1,Math.min(W,H)/(normal*(bodies[selected].r+110)*2));menu()}
+ if($('site'))$('site').onchange=e=>{
+ selected=+e.target.value
+ fit()
+ const site=bodies[selected]
+ x=-site.x;y=-site.y
+ zoom=Math.max(.12,Math.min(256,Math.min(W,H)/(orbitalScale()*site.size*3.4)))
+ menu()
+ }
  if($('haulMode'))$('haulMode').onchange=e=>{s.industry.route=+e.target.value;menu();save()}
  if($('batch'))$('batch').onchange=e=>{batch=+e.target.value;hud()}
  hud()
@@ -843,11 +915,11 @@ function hud(){
  $('follow').textContent=tracking?'Stop tracking':'Follow drone'
  $('pause').textContent=paused?'Resume':'Pause'
  document.querySelectorAll('[data-buy]').forEach(el=>{
- let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===5):count()+batch>cap()
+ let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===maxRange):count()+batch>cap()
  if(!tab&&$('parts'+i))$('parts'+i).innerHTML=requirements(droneParts(i,batch))
  if(tab===1&&$('need'+i))$('need'+i).innerHTML=requirements(oreCost(i))
  el.disabled=full||s.cash<p||!enough(tab?oreCost(i):droneParts(i,batch));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
- let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-58))
+ let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-dockRadius))
  let deficit=demand-capacity
  $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',Math.round(working/s.units[0]*100)+'%']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
  if($('status').title==='Save unavailable')$('status').textContent='Save unavailable'
@@ -966,6 +1038,7 @@ function orbitalDocks(){
  c.restore()
 }
 function earth(){
+ c.save();c.scale(earthScale,earthScale)
  orbitArt()
  c.save()
  glow(94,'#1289fdc9')
@@ -978,9 +1051,9 @@ function earth(){
  if(art.worlds.naturalWidth)sprite(c,art.worlds,0,2,54)
  else {c.beginPath();c.arc(0,0,48,0,tau);c.fillStyle='#1267af';c.fill()}
  drawIndustry();if(delivery>0)arc(62+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
- c.scale(1/scale,1/scale);c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
- if(scale>.34)c.fillText('E A R T H',0,74*scale+16)
- c.restore()
+ c.scale(1/(scale*earthScale),1/(scale*earthScale));c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
+ if(scale>.34)c.fillText('E A R T H',0,74*scale*earthScale+16)
+ c.restore();c.restore()
 }
 const graphicsKey='deep-core-graphics'
 const graphics={mode:'auto',effects:!motion.matches,target:50}
@@ -1158,8 +1231,7 @@ function draw(dt){
  c.globalAlpha=Math.sin(t*Math.PI);c.fillStyle=line;c.fillRect(0,0,120,1);c.restore()
  }
  const nowArt=performance.now()
- let reach=Math.max(365,...bodies.filter(unlocked).map(b=>b.r))
- scale=Math.min(W/(reach+115)*.53,H/(reach+100)*.55)*zoom
+ scale=orbitalScale()*zoom
  if(tracking){x=-ships[0].x;y=-ships[0].y}
  c.save();c.translate(W/2,H/2);c.scale(scale,scale);c.translate(x,y)
  for(let b of bodies){
@@ -1172,12 +1244,13 @@ function draw(dt){
  let r=b.size*1.3
  // Sub-pixel changes to distant rocks need not rebuild all nine textures
  // in one frame. Full detail, scan changes and newly visible art stay immediate.
- if(b.dirty&&(scale>=.65||!b.painted||b.scan!==scanning||b.textured!==!!art.worlds.naturalWidth||!b.left||nowArt>=b.nextPaint)){
+ if(b.dirty&&((!b.kind&&scale>=.65)||!b.painted||b.scan!==scanning||b.textured!==!!art.worlds.naturalWidth||!b.left||nowArt>=b.nextPaint)){
  paint(b);b.painted=true;b.scan=scanning;b.textured=!!art.worlds.naturalWidth
- const period=scale<.2?420:180
+ const period=b.kind?500:scale<.2?420:180
  b.nextPaint=nowArt+period+(b.id*31%71)
  }
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
+ if(b.kind==='Planet'&&b.left)glow(r*.95,b.palette[1]+'66')
  c.drawImage(b.art,-r,-r,r*2,r*2)
  if(b.id===selected){
  for(let i=0;i<4;i++){
@@ -1279,7 +1352,7 @@ sky.onpointerup=e=>{
  let u=(e.offsetX-W/2)/scale-x,v=(e.offsetY-H/2)/scale-y
  let b=bodies.find(b=>Math.hypot(u-b.x,v-b.y)<Math.max(b.size*1.4,17/scale))
  if(b){selected=b.id;tab=2;menu();$('scroll').scrollTop=0}
- else if(Math.hypot(u,v)<62)openSurface()
+ else if(Math.hypot(u,v)<62*earthScale)openSurface()
  }
  drag=null}
 paused=!!s.paused
