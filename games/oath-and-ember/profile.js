@@ -36,7 +36,26 @@ function soundTone(type, frequency, endFrequency, start, duration, strength) {
 function playGameSound(kind, progress = 0, offset = 0) {
   if (!audioContext || audioContext.state !== 'running' || !audioSettings.effects) return;
   const now = audioContext.currentTime + offset;
-  if (kind === 'shard') {
+  if (kind === 'legendary') {
+    // A low impact under a burst of bright, wind-like noise.
+    soundTone('sine', 180, 35, now, .46, .36);
+    const noise = audioContext.createBuffer(1, Math.floor(audioContext.sampleRate * 1.3), audioContext.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const burst = audioContext.createBufferSource();
+    burst.buffer = noise;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(380, now);
+    filter.frequency.exponentialRampToValueAtTime(7800, now + .32);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 1.3);
+    const envelope = audioContext.createGain();
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(audioSettings.effects * .32, now + .17);
+    envelope.gain.exponentialRampToValueAtTime(.0001, now + 1.3);
+    burst.connect(filter).connect(envelope).connect(audioContext.destination);
+    burst.start(now);
+  } else if (kind === 'shard') {
     const pitch = 760 * 2 ** (progress * .75);
     soundTone('sine', pitch, pitch, now, .095, .09);
     soundTone('sine', pitch * 2.5, pitch * 2.5, now, .045, .025);
