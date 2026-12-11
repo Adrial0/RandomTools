@@ -116,13 +116,20 @@ function createFleetRenderer(){
    gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW)
   }
   let j=0
-  const follow=tracking&&list[0]===ships[0]
+  const followed=tracking?trackedDrone():null
   for(let i=0;i<list.length;i++){
-   const d=follow?list[i+1]||list[0]:list[i]
+   const d=list[i]
+   if(d===followed)continue
    data[j++]=W/2+(d.x+x)*scale
    data[j++]=H/2+(d.y+y)*scale
    data[j++]=heading(d,droneIsDrilling(d))
    data[j++]=d.k+(d.load?8:0)
+  }
+  if(followed&&j<list.length*4){
+   data[j++]=W/2+(followed.x+x)*scale
+   data[j++]=H/2+(followed.y+y)*scale
+   data[j++]=heading(followed,droneIsDrilling(followed))
+   data[j++]=followed.k+(followed.load?8:0)
   }
   gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,j)
   gl.uniform3f(view,W,H,radius)

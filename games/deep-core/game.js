@@ -14,7 +14,7 @@ function fmt(n,decimals=0){
  }
  return n.toExponential(2).replace('e+','e')
 }
-const key='deep-core-1', fresh=()=>({stage:1,stock:Array(10).fill(0),builds:[0,0,0],awards:[],diamonds:0,nextEvent:90,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[1,0,0,0],tech:[0,0,0],cores:0,perks:{},auto:false,total:0})
+const key='deep-core-1', fresh=()=>({stage:1,stock:Array(10).fill(0),builds:[0,0,0],awards:[],diamonds:0,nextEvent:90,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[5,0,0,0],tech:[0,0,0],cores:0,perks:{},auto:false,total:0})
 let s=fresh(),real=null,tab=0,batch=1,paused=false,speed=1,zoom=1,x=0,y=0,tracking=false,ships=[],dust=[],income=0,rate=0
 try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 
@@ -26,6 +26,7 @@ const cap=()=>Math.min(50000,Math.round(10*2**s.bays*(1+s.builds[0]/10))),hold=(
 function available(i){return i===0||known(droneTech[i])}
 function defaults(){
  s.cleared??=s.stage-1
+ s.coreFloor??=Math.max(0,Math.floor((s.stage-1)/5))
  s={...fresh(),...s};initIndustry();initResearch();while(s.units.length<8)s.units.push(0)
  while(cap()<count()&&cap()<50000)s.bays++
  if(!s.units[1])s.drop=false
@@ -677,6 +678,7 @@ function save(){
 }
 function world(){
  resetMaterialFlow()
+ followIndex=0
  refreshModels()
  output.fill(0);unitSeconds.fill(0)
  defaults()
@@ -1006,6 +1008,13 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 let followedSite=null
+let followIndex=0
+function trackedDrone(){return ships[followIndex]||ships[0]}
+function cycleFollowedDrone(direction){
+ if(!tracking||!ships.length)return
+ followIndex=(followIndex+direction+ships.length)%ships.length
+ hud()
+}
 let siteLockEnabled=true
 function fit(){tracking=false;followedSite=null;x=y=0;zoom=1}
 function lockSite(site){
@@ -1097,7 +1106,7 @@ function buy(i){
 // Lifetime cores gate nanites. Only the unallocated balance is spendable.
 const perks=[
  ['offline','Deep sleep',1,'Add one hour to the offline mining limit.',true],
- ['convoy','Launch convoy',1,'Start each run with five miners and a hauler in drop mode. Adds four miners and a hauler now.'],
+ ['convoy','Launch convoy',1,'Start each run with nine miners and a hauler in drop mode. Adds four miners and a hauler now.'],
  ['yield','Ore premium',1,'Add 20% to the base value of newly mined ore.',true],
  ['lab','Research archive',2,'Keep the research lab open from the start of every run.'],
  ['gate','Return gate',3,'Loaded miners and haulers fly back to Earth at four times their normal speed.'],
@@ -1175,10 +1184,26 @@ const balance=()=>s.cores-perks.reduce((n,[id,,price])=>n+(s.perks[id]||0)*price
 const offlineHours=()=>8+(won(6)?1:0)+(s.perks.offline||0)
 const returnSpeed=()=>during(3)||built(5)?1e9:(s.perks.gate?4:1)*(1+.25*s.builds[5])
 const respawnDelay=()=>s.perks.beacon?15:90
-const reward=()=>Math.floor((s.stage-1)/5)
+const coreOre=38400
+function coreProgress(){
+ const extraction=(s.ore||0)*.18/coreOre
+ const completion=Math.max(0,s.stage-1)*.02
+ // Keep any whole cores already available under the old rules.
+ return Math.max(s.coreFloor||0,extraction+completion)
+}
+const reward=()=>Math.floor(coreProgress()+1e-9)
+function prestigeProgressHud(){
+ const button=$('reset')
+ if(!button)return
+ const earned=reward(),progress=coreProgress()
+ $('coreMining').textContent=fmt(s.ore)+' ore mined · '+fmt(s.stage-1)+' sites cleared'
+ $('coreProgress').value=Math.max(0,progress-earned)
+ $('coreNext').textContent=fmt(Math.max(0,progress-earned)*100,1)+'% toward the next core'
+ button.disabled=!!(!earned||real)
+ button.textContent='Prestige for '+fmt(earned)+' core'+(earned===1?'':'s')
+}
 function prestigePanel(){
- const earned=reward(),cleared=s.stage-1
- let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p>'+cleared+' asteroids cleared this run · '+(5-cleared%5)+' until the next core.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Earth upgrade. Keep cores, stock, factories, structures and achievements. Research resets except for the first '+(2*perkLevel('archive'))+' projects and '+perkLevel('campus')+' center levels. Data and active projects reset.</p><button id="reset" '+(!earned||real?'disabled':'')+'>Prestige for '+earned+' core'+(earned===1?'':'s')+'</button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p id="coreMining"></p><progress id="coreProgress" max="1" aria-label="Progress toward the next core"></progress><p id="coreNext"></p><p>Mine 38,400 ore for 0.18 cores of progress. Fully clearing a site adds 0.02. Prestige awards whole cores.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Earth upgrade. Keep cores, stock, factories, structures and achievements. Research resets except for the first '+(2*perkLevel('archive'))+' projects and '+perkLevel('campus')+' center levels. Data and active projects reset.</p><button id="reset"></button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
  for(const [name,path] of industrialPaths)html+='<button class="pathLink" data-path="'+path[0][0]+'" style="--path:#f8c679"><b>'+name+'</b><span>Industry ↗</span></button>'
  for(const [name,root,classes,color] of branches){
  html+='<button class="pathLink" data-path="'+root+'" style="--path:'+color+'"><b>'+name+'</b><span>'+classes.map(k=>names[k]).join(' · ')+' ↗</span></button>'
@@ -1283,12 +1308,15 @@ function menu(){
 }
 function hud(){
  systemsHud()
+ prestigeProgressHud()
  industryHud();scienceHud();if(!tab)fleetStats()
  $('money').textContent='₡ '+fmt(s.cash);$('fleet').textContent=count()+' / '+cap()+' drones'
  $('rate').textContent='+₡ '+fmt(rate)+'/s'
  siteHud()
  $('status').textContent=paused?'Paused':real?'Demo • save frozen':'● Mining · autosave'
  $('follow').textContent=tracking?'Stop tracking':'Follow drone'
+ $('followSteps').hidden=!tracking
+ if(tracking&&trackedDrone())$('followStatus').textContent=names[trackedDrone().k]+' · '+(followIndex+1)+' / '+ships.length
  $('pause').textContent=paused?'Resume':'Pause'
  document.querySelectorAll('[data-buy]').forEach(el=>{
  let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===maxRange):count()+batch>cap()
@@ -1602,8 +1630,9 @@ function renderFleet(){
  fleetBackend='WebGL2'
  return
  }
- for(let d of detailShips)if(!tracking||d!==ships[0])drone(d,shipRadius,effects)
- if(tracking&&detailShips[0]===ships[0]&&ships.length)drone(ships[0],shipRadius,graphics.effects)
+ const followed=tracking&&trackedDrone()
+ for(let d of detailShips)if(d!==followed)drone(d,shipRadius,effects)
+ if(followed&&detailShips.includes(followed))drone(followed,shipRadius,graphics.effects)
 }
 // Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
 let icons
@@ -1689,7 +1718,7 @@ function draw(dt){
  }
  const nowArt=performance.now()
  scale=orbitalScale()*zoom
- if(tracking){x=-ships[0].x;y=-ships[0].y}
+ if(tracking&&trackedDrone()){const drone=trackedDrone();x=-drone.x;y=-drone.y}
  else if(followedSite){
  const site=bodies[followedSite.id]
  if(site){
@@ -1789,6 +1818,8 @@ $('siteLock').onchange=e=>{
  else followedSite=null
 }
 $('follow').onclick=()=>{if(tracking)fit();else{followedSite=null;tracking=true;zoom=Math.max(zoom,8)}}
+$('droneBack').onclick=()=>cycleFollowedDrone(-1)
+$('droneForward').onclick=()=>cycleFollowedDrone(1)
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
  const ratio=next/zoom

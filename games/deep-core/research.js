@@ -9,7 +9,7 @@ const disciplines=[
  ['nano','Nanite assembly',10000,1800,{14:250,15:100},['rare','exotic'],'Unlock nanites.']
  ]],
  ['Logistics','#69e3fe',[
- ['haul','Cargo transport',10,90,{},[],'Unlock haulers. Requires five miners.'],
+ ['haul','Cargo transport',10,90,{},[],'Unlock haulers. Requires ten miners.'],
  ['cargo','Expanded racks',120,240,{10:15},['haul'],'Increase cargo capacity by 25%.'],
  ['routing','Advanced routing',350,420,{11:40},['cargo'],'Increase hauler flight speed by 20%.'],
  ['gravity','Gravity control',3000,1200,{13:100,14:50},['routing','support'],'Unlock gravity drones.'],
@@ -63,7 +63,7 @@ function missingProject(id){
  if(known(id))return 'Completed'
  if(r.running.some(j=>j.id===id))return 'In progress'
  if(!r.level)return 'Build the Research Center'
- if(id==='haul'&&s.units[0]<5)return 'Build five miners'
+ if(id==='haul'&&s.units[0]<10)return 'Build ten miners'
  const missing=p[5].filter(k=>!known(k))
  if(missing.length)return 'Requires '+missing.map(k=>projectMap[k][1]).join(' + ')
  if(r.running.length>=studySlots())return 'All slots busy'
