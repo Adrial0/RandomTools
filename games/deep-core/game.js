@@ -288,33 +288,47 @@ function moveAroundSurface(d,b,distance){
  const x=d.x-b.x,y=d.y-b.y
  const radius=Math.hypot(x,y)
  const angle=Math.atan2(y,x)
- const target=Math.atan2(d.ty-b.y,d.tx-b.x)
+ const targetX=d.tx-b.x,targetY=d.ty-b.y
+ const target=Math.atan2(targetY,targetX)
  const turn=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
  if(Math.abs(turn)<1e-6){
  d.surfaceTransfer=false
  return false
  }
- // Climb clear of the rim before turning. Keep angular travel outside the rock.
- const clearance=b.size*(b.kind?1:1.2)+d.hover+2
- if(radius<clearance-.001){
- const step=Math.min(distance,clearance-radius)
- d.x+=Math.cos(angle)*step;d.y+=Math.sin(angle)*step
- }else{
- const turnStep=Math.min(Math.abs(turn),distance/radius)
- const next=angle+Math.sign(turn)*turnStep
- d.x=b.x+Math.cos(next)*radius;d.y=b.y+Math.sin(next)*radius
+ const sectorAngle=tau/64
+ const sector=Math.floor((angle+tau)%tau/sectorAngle)
+ const direction=Math.sign(turn)
+ const ahead=(sector+direction+64)%64
+ const margin=2+Math.min(4,d.hover*.2)
+ // Look one sector ahead so we can approach a ridge from an empty sector.
+ // Limit each turn to one sector, so even a large offline step cannot skip a ridge.
+ const clearance=Math.max(remainingSurface(b,sector),remainingSurface(b,ahead))+margin
+ const desiredRadius=Math.max(clearance,Math.min(radius,Math.hypot(targetX,targetY)))
+ const radialStep=Math.min(distance,Math.abs(desiredRadius-radius))
+ const nextRadius=radius+Math.sign(desiredRadius-radius)*radialStep
+ const turnStep=Math.min(Math.abs(turn),sectorAngle,(distance-radialStep)/Math.max(nextRadius,1))
+ const next=angle+direction*turnStep
+ d.x=b.x+Math.cos(next)*nextRadius;d.y=b.y+Math.sin(next)*nextRadius
  if(turnStep===Math.abs(turn))d.surfaceTransfer=false
- }
  return true
+}
+function remainingSurface(b,sector){
+ const j=b.outerVein[sector]
+ if(j<0)return 0
+ const layers=b.kind?b.state.depth[sector]:b.layers
+ return b.size*(j+1-b.state.removed[sector][j]/b.unitsPerVein)/layers
 }
 function scanColumn(b,i){
  const st=b.state
  let j=st.depth[i]-1
+ while(j>=0&&st.removed[i][j]>=b.unitsPerVein)j--
+ b.outerVein[i]=j
  while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>power()))j--
  b.target[i]=j
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
+ b.outerVein=new Int16Array(64)
  for(let i=0;i<64;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
  let m=b.grid[i][j],n=b.unitsPerVein-b.state.removed[i][j];b.counts[m]+=n
