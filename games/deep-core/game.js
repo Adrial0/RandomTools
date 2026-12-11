@@ -381,13 +381,17 @@ function spawn(id,old){
  state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
  b.target=[];survey(b)
- b.art.width=b.art.height=240;position(b);return b
+ b.art.width=b.art.height=b.kind?480:240
+ position(b);return b
 }
 function paint(b){
  let g=b.art.getContext('2d'),a=b.state.depth
+ const resolution=b.art.width/240
+ g.setTransform(resolution,0,0,resolution,0,0)
  g.clearRect(0,0,240,240)
  for(let i=0;i<a.length;i++){
- let u=i*tau/64,v=u+tau/64,step=92/b.layers
+ // Outer bodies start round. Each sector then recedes by the fraction mined.
+ let u=i*tau/64,v=u+tau/64,step=92/(b.kind?a[i]:b.layers)
  for(let j=0;j<a[i];j++){
  let remaining=1-b.state.removed[i][j]/b.unitsPerVein
  if(!remaining)continue
@@ -422,18 +426,10 @@ function paint(b){
 function paintWorldSurface(g,b){
  g.save()
  g.globalCompositeOperation='source-atop'
- if(art.outerSurface.naturalWidth){
- const image=art.outerSurface
- const tile=b.id-asteroidCount
- const width=image.naturalWidth/2,height=image.naturalHeight/2
- // The depleted terrain below the texture masks the excavated sectors.
- g.globalAlpha=.98
- g.drawImage(image,tile%2*width,Math.floor(tile/2)*height,width,height,0,0,240,240)
- const shadow=g.createRadialGradient(69,57,22,92,92,138)
- shadow.addColorStop(0,'#edeeff12')
- shadow.addColorStop(.52,'#06132c13')
- shadow.addColorStop(1,'#03091cce')
- g.globalAlpha=1;g.fillStyle=shadow;g.fillRect(0,0,240,240)
+ const disk=outerDisks[b.id-asteroidCount]
+ if(disk){
+ // Draw the whole globe through the same mask used by the ore scan.
+ g.drawImage(art.outerSurface,disk.x,disk.y,disk.width,disk.height,20,20,200,200)
  g.restore()
  return
  }
@@ -634,7 +630,8 @@ function step(dt){
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  d.i=surfaceTarget(b,d.i)
- let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/b.layers+(k===2?19:k>=4&&k!==5?14:2)
+ const layers=b.kind?b.state.depth[d.i]:b.layers
+ let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
@@ -952,11 +949,27 @@ function hud(){
 
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
 const art={}
+const outerDisks=[]
 art.outerSurface=new Image()
 art.outerSurface.onload=()=>{
+ const image=art.outerSurface,tiles=document.createElement('canvas')
+ const width=tiles.width=image.naturalWidth,height=tiles.height=image.naturalHeight
+ const ctx=tiles.getContext('2d')
+ ctx.drawImage(image,0,0)
+ const pixels=ctx.getImageData(0,0,width,height).data
+ for(let i=0;i<4;i++){
+ const left=Math.floor(i%2*width/2),right=Math.floor((i%2+1)*width/2)
+ const top=Math.floor(Math.floor(i/2)*height/2),bottom=Math.floor((Math.floor(i/2)+1)*height/2)
+ let x1=right,x2=left,y1=bottom,y2=top
+ for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+ if(pixels[(y*width+x)*4+3]<175)continue
+ x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)
+ }
+ outerDisks[i]=x1<x2&&y1<y2?{x:x1,y:y1,width:x2-x1+1,height:y2-y1+1}:null
+ }
  for(const body of bodies)if(body.kind){body.dirty=true;body.nextPaint=0}
 }
-art.outerSurface.src='outer-surfaces.png'
+art.outerSurface.src='outer-globes.png'
 for(const name of ['nebula','worlds','drones','dock']){
  const img=art[name]=new Image()
  img.onload=()=>{if(name==='nebula')W=0;if(name==='worlds')for(let b of bodies)b.dirty=true}
