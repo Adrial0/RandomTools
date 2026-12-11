@@ -948,7 +948,8 @@ function renderFleet(){
  // Switch the whole fleet together once hulls span about three pixels.
  const proximity=Math.max(zoom,scale)
  const size=shipRadius*scale
- const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||size>=1.5)
+ const drawShips=full||graphics.mode!=='dots'&&(ships.length<32||size>=2.1)
+ fleetBackend=drawShips?'Canvas':'Dots'
  const side=Math.max(1,Math.min(3,Math.round(size)))
  const pixel=side/scale
  const margin=3*size+12
@@ -997,7 +998,11 @@ function renderFleet(){
  }
  c.restore()
  }
- const effects=graphics.effects&&(full||visibleCount<=1500*q&&(ships.length<300||proximity>=1.8))
+ const effects=graphics.effects&&visibleCount<=1500*q&&(full||ships.length<300||proximity>=1.8)
+ if(!effects&&detailShips.length>=256&&drawGpuFleet(detailShips,size)){
+ fleetBackend='WebGL2'
+ return
+ }
  for(let d of detailShips)if(!tracking||d!==ships[0])drone(d,shipRadius,effects)
  if(tracking&&detailShips[0]===ships[0]&&ships.length)drone(ships[0],shipRadius,graphics.effects)
 }
@@ -1014,10 +1019,15 @@ function smallFleetArt(){
  }
  return icons
 }
+function droneIsDrilling(d){
+ return d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
+}
+function heading(d,drill){
+ return drill?(d.i+d.offset)*tau/64+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
+}
 function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
- const drill=d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
- const a=drill?(d.i+d.offset)*tau/64+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
+ const drill=droneIsDrilling(d),a=heading(d,drill)
  c.save();c.translate(d.x,d.y);c.rotate(a)
  if(drill&&effects){
  const reach=d.hover+(d.k===2?19:2),beam=Math.min(reach,r*3.5)
@@ -1214,7 +1224,7 @@ function frame(now){
  draw(paused?0:dt*speed);frames++
  if(now-tick>=1000){
  tune(frames*1000/(now-tick))
- if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+detailShips.length.toLocaleString()+' detailed · '+Math.round(frames*1000/(now-tick))+' FPS'
+ if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+detailShips.length.toLocaleString()+' detailed · '+fleetBackend+' · '+Math.round(frames*1000/(now-tick))+' FPS'
  $('fps').textContent=Math.round(frames*1000/(now-tick))+' FPS';rate=rate*.7+income*300/(now-tick);income=frames=0;tick=now}
  if(now-update>200){hud();update=now}
  requestAnimationFrame(frame)
