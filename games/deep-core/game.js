@@ -41,7 +41,11 @@ const sites=[
  ['Helios','Exotic',1700,-1.1,60,5,100]]
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
-const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+.1*Math.log2(1+s.units[4]))
+const classBoost=n=>.1*Math.log2(1+n)
+const pickupRange=n=>Math.min(80,n*12)
+const drillSeconds=[8,0,3,1,0,14]
+const output=Array(8).fill(0),unitSeconds=Array(8).fill(0)
+const count=()=>s.units.reduce((a,b)=>a+b),value=()=> (during(6)?2:1)*(won(1)?1.02:1)*(1+(s.perks.yield||0)*.2)*techFactor(2)*(1+classBoost(s.units[4]))
 // Credits pay for deliveries. The minerals themselves go into construction inventory.
 const projectsInOrbit=[
  ['Orbital ring','Double dock capacity, up to 50,000 drones.',{0:500000,2:250000,5:100000}],
@@ -191,7 +195,7 @@ function systemsHud(){
  $('claim').textContent=e.cooldown?(e.id===4?'Salvaged':'Ready in '+Math.ceil(e.cooldown)+'s'):action
  }
 }
-const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+.1*Math.log2(1+s.units[6]))
+const drilling=()=>(1+(won(0)?.01:0)+(won(2)?.05:0)+(won(4)?.05:0))*techFactor(1)*(1+classBoost(s.units[6]))
 const unlocked=b=>b.tier<=s.range
 // Name, hardness, minimum power, sale price, hue, saturation.
 const minerals=[
@@ -269,7 +273,7 @@ function hit(b,d){
  delete st.damage[i*128+j]
  if(++st.removed[i][j]===veinSize){scanColumn(b,i);refreshSurface(b)}
  if(!--b.counts[m])dirty=true;b.available--;b.left--;b.work-=cycles(m);b.worth-=minerals[m][3];b.dirty=true
- mined++;if(++s.ore===1000)dirty=true
+ output[d.k]++;mined++;if(++s.ore===1000)dirty=true
  if(m===6)s.diamonds++
  let price=minerals[m][3]*value()*(m===6&&won(3)?1.1:1)
  if(!d.k&&!s.drop){d.bag={[m]:1};d.n=1;d.load=price;d.home=true}
@@ -362,6 +366,7 @@ function save(){
  try{snapshot();localStorage.setItem(key,JSON.stringify({...s,time:Date.now(),paused}));$('status').title='Saved'}catch{$('status').title='Save unavailable'}
 }
 function world(){
+ output.fill(0);unitSeconds.fill(0)
  defaults()
  s.powerLevel??=real?9:0
  s.clock??=0;s.range??=real?5:0;s.strategy??=0
@@ -445,6 +450,7 @@ function dispatch(d){
  return id
 }
 function step(dt){
+ for(let k=0;k<8;k++)unitSeconds[k]+=s.units[k]*dt
  advanceEvent(dt);s.clock+=dt;active=working=loose=0
  for(let b of bodies){
  if(built(2)&&b.state.n){
@@ -498,11 +504,11 @@ function step(dt){
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*velocity[k]*dt*(d.home?returnSpeed():1)
- if(l>move+(k===1&&!returning?Math.min(80,s.units[7]*12):0)){
+ if(l>move+(k===1&&!returning?pickupRange(s.units[7]):0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
  if(returning){
- if(d.home){deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)}
+ if(d.home){if(k===1)output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)}
  continue}
  if(k===1){
  let st=b.state
@@ -511,12 +517,15 @@ function step(dt){
  if((b.rogue&&s.nextEvent<12)||built(1)||st.n>=hold()||!b.available||d.t>=6){
  d.n=Math.min(hold(),st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0}
  }else if(k<4||k===5){
- if((d.t+=dt)>=[8,0,3,1,0,14][k]/drill)extract(b,d)
+ if((d.t+=dt)>=drillSeconds[k]/drill)extract(b,d)
  }
  }
  for(let b of bodies)loose+=b.state.n
  if((elapsed+=dt)>=1){
- history.push([mined,delivered,elapsed,dropped]);if(history.length>60)history.shift()
+ history.push([mined,delivered,elapsed,dropped,output.slice(),unitSeconds.slice()])
+ output.fill(0);unitSeconds.fill(0)
+ let span=history.reduce((n,h)=>n+h[2],0)
+ while(history.length>1&&span-history[0][2]>=60)span-=history.shift()[2]
  let duration=history.reduce((n,h)=>n+h[2],0)
  ;[extraction,collection,demand]=[0,1,3].map(i=>history.reduce((n,h)=>n+h[i],0)/duration)
  elapsed=mined=delivered=dropped=0
@@ -632,14 +641,42 @@ function prestige(){
  checkAwards()
  world();save();$('scroll').scrollTop=0
 }
+function fleetStats(){
+ const span=history.reduce((sum,h)=>sum+h[2],0)
+ const number=n=>n.toLocaleString('en',{maximumFractionDigits:2})
+ const row=(label,text)=>'<div class="material"><span>'+label+'</span><strong>'+text+'</strong></div>'
+ for(let i=0;i<8;i++){
+ const el=$('work'+i)
+ if(!el)continue
+ let n=s.units[i],html=''
+ if(i===4||i===6||i===7){
+ const metric=i===7?pickupRange:classBoost
+ const format=v=>i===7?'+'+v+' km':'+'+number(v*100)+'%'
+ const title=i===7?'Hauler pickup range':i===6?'Fleet drilling speed':'Ore value'
+ html=row(title,format(metric(n)))+row('After buying '+batch,format(metric(n+batch)))
+ html+='<p>'+(i===7?(metric(n)===80?'Maximum range reached.':'Range caps at 80 km.'):'Fleet-wide · Diminishing returns')+'</p>'
+ }else{
+ if(i!==1)html=row(i===5?'Blast interval':'Drill cycle',number(drillSeconds[i]/drilling())+' s')
+ else html=row('Total cargo capacity',fmt(n*hold())+' ore')
+ if(n){
+ let amount=0,seconds=0
+ for(let h of history){amount+=h[4][i];seconds+=h[5][i]}
+ html+=row(i===1?'Delivered by haulers':'Mined by '+names[i].toLowerCase()+'s',seconds?number(amount*60/span)+' ore/min':'Measuring…')
+ html+=row('Average per drone',seconds?number(amount*60/seconds)+' ore/min':'—')
+ }}
+ if(el.innerHTML!==html)el.innerHTML=html
+ }
+}
 function menu(){
  $('tabs').innerHTML=['Fleet','Earth','Sites','Prestige','Stats','Build','Achievements'].map((a,i)=>'<button class="'+(tab===i?'on':'')+'" data-tab="'+i+'">'+a+'</button>').join('')
  let html=''
  if(!tab){
  html='<div class="row"><small>Build quantity</small><select class="push" id="batch">'+[1,10,100,1000].map(n=>'<option '+(n===batch?'selected':'')+' value="'+n+'">×'+n+'</option>').join('')+'</select></div>'
- let info=['Mines one block at a time.',hold()+' ore per trip · 1.8× speed','Continuous beam · drops ore','Rapid surface extraction','Survey bonus with diminishing returns','Breaks up to 9 blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
+ html+='<p>Rates use the last minute of game time, including travel and idle time.</p>'
+ let info=['Mines one block at a time.',hold()+' ore per trip · 1.8× speed','Continuous beam · drops ore','Rapid surface extraction','Increases the value of newly mined ore','Hits up to 9 blocks per blast','Boosts fleet drilling speed','Extends hauler pickup range']
  for(let i of [0,1,2,4,5,6,7,3]){
  html+='<article class="unit" style="--accent:'+colors[i]+'"><div class="row"><div class="ship" style="background-position:'+((i%4)*100/3)+'% '+(i<4?0:100)+'%"></div><div><b>'+names[i]+'</b><p>'+info[i]+'</p></div><strong class="push">'+s.units[i]+'</strong></div>'
+ if(available(i))html+='<div id="work'+i+'"></div>'
  if(!i)html+='<button id="mode" '+(s.units[1]?'':'disabled')+'>Cargo · '+(s.drop?'Drop for haulers':'Deliver to Earth')+' ⇄</button><p>'+(s.units[1]?'Switch delivery mode for new ore.':'Build a hauler to enable ore drops.')+'</p>'
  html+=available(i)?'<button data-buy="'+i+'"></button></article>':'<p class="locked">'+limits[i]+'</p></article>'
  }}
@@ -671,6 +708,7 @@ function menu(){
 }
 function hud(){
  systemsHud()
+ if(!tab)fleetStats()
  $('money').textContent='₡ '+fmt(s.cash);$('fleet').textContent=count()+' / '+cap()+' drones'
  $('rate').textContent='+₡ '+fmt(rate)+'/s'
  siteHud()
