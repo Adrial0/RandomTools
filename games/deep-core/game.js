@@ -217,19 +217,22 @@ function mineralAt(b,i,j){
 // Keep the compact terrain grid. Each cell contains 50 independently mined units.
 const veinSize=50
 function refreshSurface(b){
- b.outer=Math.max(...b.target)
+ // Each sector exposes its own outermost accessible layer, even on uneven terrain.
  b.rim=[]
- for(let i=0;i<64;i++)if(b.target[i]>=0&&b.target[i]>=b.outer-1)b.rim.push(i)
+ for(let i=0;i<64;i++)if(b.target[i]>=0)b.rim.push(i)
 }
 function surfaceTarget(b,i,move=false){
- if(!move&&b.target[i]>=0&&b.target[i]>=b.outer-1)return i
- // Prefer nearby exposed faces so a miner sweeps around the rock.
- const direction=rnd()<.5?-1:1
- for(let offset=1;offset<=5;offset++){
- for(let sign of [direction,-direction]){
- let col=(i+sign*offset+64)%64
- if(b.target[col]>=0&&b.target[col]>=b.outer-1)return col
+ if(b.target[i]>=0){
+ if(!move)return i
+ // Sweep locally between digs instead of crossing the entire rock for every unit.
+ let start=1+Math.floor(rnd()*4),dir=rnd()<.5?-1:1
+ for(let j=0;j<4;j++){
+ let n=1+(start+j)%4
+ for(let sign of [dir,-dir]){
+ let col=(i+sign*n+64)%64
+ if(b.target[col]>=0)return col
  }}
+ }
  return b.rim[Math.floor(rnd()*b.rim.length)]
 }
 function scanColumn(b,i){
@@ -259,7 +262,7 @@ function label(b){
 function nextPower(b){return minerals.find((m,i)=>b.counts[i]&&m[2]>power())?.[2]}
 function hit(b,d){
  let i=d.i,j=b.target[i]
- if(j<0||j<b.outer-1)return
+ if(j<0)return
  let m=b.grid[i][j],st=b.state
  let damage=(st.damage[i*128+j]||0)+power()
  if(damage<minerals[m][1]){st.damage[i*128+j]=damage;return}
@@ -375,19 +378,39 @@ function world(){
  }
  delete s.depth;s.piles=[]
  }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
- s.transit=[];reroute=false;syncFleet();fit();menu()
+ s.transit=[];reroute=false;syncFleet()
+ // Redistribute older saves once, retaining deliveries and existing reservations.
+ if(!s.distributed){
+ for(let d of ships){
+ const rim=bodies[d.id]?.rim
+ if(!d.home&&rim?.length)d.i=rim[Math.floor(rnd()*rim.length)]
+ }
+ s.distributed=true
+ }
+ fit();menu()
 }
 function syncFleet(){
  for(let k=0;k<8;k++){
  let n=s.units[k]-ships.filter(d=>d.k===k).length
  while(n-->0)ships.push({k,x:0,y:0,id:-1,pin:-1,n:0,load:0,home:false,t:0,i:0,tx:0,ty:0})
  }
+ // Stable fractional positions give each ship its own spot within a sector.
+ for(let i=0;i<ships.length;i++){
+ const d=ships[i]
+ if(d.offset!==undefined)continue
+ let hash=Math.imul(i+1,0x9e3779b1)
+ hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
+ d.offset=.02+.96*(hash&65535)/65536
+ d.hover=1+22*(hash>>>16)/65536
+ }
  rebalance()
  if(real)for(let d of ships)if(d.id>=0&&!d.home){let b=bodies[d.id],f=rnd();d.x=b.x*f;d.y=b.y*f}
 }
 function route(d,id){
  if(d.id===id)return
- d.id=id;d.i=Math.floor(rnd()*64);d.t=0
+ d.id=id;d.t=0
+ let rim=bodies[id]?.rim
+ d.i=rim?.length?rim[Math.floor(rnd()*rim.length)]:Math.floor(rnd()*64)
  if(id>=0&&d.x===0&&d.y===0){let b=bodies[id];d.x=b.x*58/b.r;d.y=b.y*58/b.r}
 }
 function choose(d){
@@ -467,10 +490,11 @@ function step(dt){
  d.tx=d.x*f;d.ty=d.y*f
  if(d.home&&k===1)active++
  }else if(k===1){
- d.tx=b.x*(1-b.size/b.r);d.ty=b.y*(1-b.size/b.r)
+ let angle=(d.i+d.offset)*tau/64,r=b.size+d.hover+4
+ d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else{
  d.i=surfaceTarget(b,d.i)
- let angle=(d.i+.5)*tau/64,r=b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
+ let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/veinSize)/(12+b.id*4)+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.hypot(dx,dy),move=v*velocity[k]*dt*(d.home?returnSpeed():1)
@@ -769,34 +793,84 @@ function earth(){
  if(scale>.34)c.fillText('E A R T H',0,62*scale+16)
  c.restore()
 }
-function drone(d){
+const graphicsKey='deep-core-graphics'
+const graphics={mode:'auto',effects:!motion.matches,target:50}
+try{Object.assign(graphics,JSON.parse(localStorage.getItem(graphicsKey)))}catch{}
+let quality=1,goodFrames=0
+function graphicsUI(){
+ $('detail').value=graphics.mode;$('effects').checked=graphics.effects;$('goal').value=graphics.target
+ $('goal').disabled=graphics.mode!=='auto'
+}
+$('graphics').onclick=()=>{graphicsUI();$('options').showModal()}
+$('options').onchange=()=>{
+ graphics.mode=$('detail').value;graphics.effects=$('effects').checked;graphics.target=+$('goal').value
+ quality=1;goodFrames=0;graphicsUI()
+ try{localStorage.setItem(graphicsKey,JSON.stringify(graphics))}catch{notify('Settings apply to this session only')}
+}
+function tune(fps){
+ if(graphics.mode!=='auto'||document.hidden||paused)return
+ if(fps<graphics.target*.85){quality=Math.max(.25,quality-.15);goodFrames=0}
+ else if(fps>=graphics.target*.98&&++goodFrames>=3){quality=Math.min(1,quality+.1);goodFrames=0}
+}
+const detailShips=[],cells=new Set()
+let visibleCount=0
+function renderFleet(){
+ const auto=graphics.mode==='auto',full=graphics.mode==='full'
+ const q=auto?quality:1
+ // Limit work by screen density. Draw the chosen sprites last so dots cannot hide them.
+ const close=scale>=1.4||zoom>=5
+ const drawShips=full||graphics.mode!=='dots'&&(close||ships.length<32||scale>=.55&&ships.length<300)
+ const size=ships.length<24?Math.min(32,Math.max(14,15*scale)):Math.min(25,Math.max(5,4*Math.sqrt(scale)))
+ const spacing=Math.max(12,2*size)/Math.sqrt(q)
+ const limit=full?Infinity:Math.ceil(900*q)
+ const pixel=Math.min(2.3,Math.max(1.3,scale*1.4))/scale
+ const margin=3*size+12
+ visibleCount=0;cells.clear();detailShips.length=0
+ for(let d of ships){
+ let px=W/2+(d.x+x)*scale,py=H/2+(d.y+y)*scale
+ if(px < -margin||px>W+margin||py < -margin||py>H+margin)continue
+ visibleCount++
+ if(tracking&&d===ships[0])continue
+ if(drawShips&&detailShips.length<limit){
+ // Anchor the density grid to the site rather than the camera.
+ let site=bodies[d.id]
+ let key=d.id*4294967296+Math.floor((d.x-(site?.x||0))*scale/spacing)+65536*Math.floor((d.y-(site?.y||0))*scale/spacing)
+ if(full||!cells.has(key)){cells.add(key);detailShips.push(d);continue}
+ }
+ c.fillStyle=d.load?'#ffd895':colors[d.k]
+ c.fillRect(d.x-pixel/2,d.y-pixel/2,pixel,pixel)
+ }
+ const effects=graphics.effects&&(!auto||q>.45)
+ for(let d of detailShips)drone(d,size/scale,effects)
+ if(tracking)drone(ships[0],Math.max(19,size)/scale,graphics.effects)
+}
+function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
- if(ships.length>650&&(!tracking||d!==ships[0])){
- c.fillStyle=d.load?'#ffd895':tint
- const z=Math.max(1.4,1.35/scale)
- c.fillRect(d.x,d.y,z,z);return
- }
- const drill=d.t>0&&!d.home&&d.k!==1
- let a=drill?(d.i+.5)*tau/64+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
+ const drill=d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
+ const a=drill?(d.i+d.offset)*tau/64+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
  c.save();c.translate(d.x,d.y);c.rotate(a)
- let r=ships.length<24||tracking&&d===ships[0]?Math.max(15,14/scale):7
- if(drill){
- c.shadowColor=tint;c.shadowBlur=6;c.strokeStyle=tint;c.lineWidth=2/scale
- c.beginPath();c.moveTo(0,0);c.lineTo(17,0);c.stroke();c.shadowBlur=0
- c.fillStyle='#fff3a4'
- for(let i=0;i<6;i++){
- let f=(phase*2.8+i*.273)%1
- c.fillRect(17-f*12,f*Math.sin(i*47)*14,1.7,1.7)
+ if(drill&&effects){
+ const reach=d.hover+(d.k===2?19:2),beam=Math.min(reach,r*3.5)
+ c.strokeStyle=tint
+ if(beam<reach){
+ let fade=c.createLinearGradient(0,0,beam,0)
+ fade.addColorStop(0,tint);fade.addColorStop(1,'transparent');c.strokeStyle=fade
  }
- }else if(d.home||d.id>=0){
+ c.lineWidth=1.5/scale
+ c.beginPath();c.moveTo(0,0);c.lineTo(beam,0);c.stroke();c.fillStyle='#fff3a4'
+ for(let i=0;i<4;i++){
+ let f=(phase*2.8+i*.273)%1
+ c.fillRect(reach-f*r*.8,f*Math.sin(i*47)*r,1.7/scale,1.7/scale)
+ }
+ }else if(effects&&(d.home||d.id>=0)){
  let len=r*(2.5+.23*Math.sin(phase*12+d.i))
  let f=c.createLinearGradient(-len,0,-r*.4,0)
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
  if(art.drones.naturalWidth)sprite(c,art.drones,d.k,4,r)
- else{c.fillStyle=tint;c.fillRect(-4,-2,9,5)}
- if(d.load){c.fillStyle='#ffce6f';c.fillRect(-r,-2,4,4)}
+ else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
+ if(d.load){c.fillStyle='#ffce6f';c.fillRect(-r,-r*.16,r*.34,r*.34)}
  c.restore()
 }
 function draw(dt){
@@ -832,7 +906,7 @@ function draw(dt){
  c.strokeStyle=unlocked(b)?'#94cee625':'#97acc312';c.lineWidth=1/scale;c.beginPath();c.arc(0,0,b.r,0,tau);c.stroke()
  }
  for(let b of bodies){
- if(Math.abs((b.x+x)*scale)>W/2+120||Math.abs((b.y+y)*scale)>H/2+100)continue
+ if(Math.abs((b.x+x)*scale)>W/2+b.size*1.4*scale+85||Math.abs((b.y+y)*scale)>H/2+b.size*1.4*scale+45)continue
  c.save();c.translate(b.x,b.y)
  if(!unlocked(b))c.globalAlpha=zoom<.94||b.id===selected?.38:.12
  let r=b.size*1.3
@@ -853,9 +927,9 @@ function draw(dt){
  c.lineWidth=1
  earth()
  eventArt(true)
- for(let d of ships)drone(d)
+ renderFleet()
   c.fillStyle='#ffce86'
- for(let p of dust){p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt;c.fillRect(p.x,p.y,1.5,1.5)}
+ for(let p of dust){p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt;if(graphics.effects)c.fillRect(p.x,p.y,1.5/scale,1.5/scale)}
  dust=dust.filter(p=>p.t>0)
  if(pulse>0)arc(60+110*(1-pulse),0,tau,'rgba(119,255,223,'+pulse+')',2)
  c.restore()
@@ -893,17 +967,43 @@ $('pause').onclick=()=>{paused=!paused;hud();save()}
 $('speed').onclick=()=>{speed=speed===4?1:speed*2;$('speed').textContent=speed+'×'}
 
 $('fit').onclick=fit
-$('follow').onclick=()=>{if(tracking)fit();else{tracking=true;zoom=3}}
-function magnify(f){zoom=Math.max(.12,Math.min(9,zoom*f))}
-$('plus').onclick=()=>magnify(1.3);$('minus').onclick=()=>magnify(1/1.3)
-sky.onwheel=e=>{e.preventDefault();magnify(e.deltaY>0?.9:1.11)}
-let drag
-sky.onpointerdown=e=>{sky.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,x,y]}
-sky.onpointermove=e=>{if(!drag)return
+$('follow').onclick=()=>{if(tracking)fit();else{tracking=true;zoom=Math.max(zoom,8)}}
+function magnify(f,px=W/2,py=H/2){
+ const next=Math.max(.12,Math.min(256,zoom*f))
+ const ratio=next/zoom
+ if(!tracking){
+ x+=(px-W/2)*(1/ratio-1)/scale
+ y+=(py-H/2)*(1/ratio-1)/scale
+ }
+ zoom=next;scale*=ratio
+}
+$('plus').onclick=()=>magnify(1.4);$('minus').onclick=()=>magnify(1/1.4)
+sky.onwheel=e=>{e.preventDefault();magnify(Math.exp(-Math.max(-180,Math.min(180,e.deltaY))*.002),e.offsetX,e.offsetY)}
+let drag,pinch
+const contacts=new Map()
+function touchPair(){
+ const [a,b]=contacts.values()
+ return [Math.hypot(a[0]-b[0],a[1]-b[1])||1,(a[0]+b[0])/2,(a[1]+b[1])/2]
+}
+sky.onpointerdown=e=>{
+ sky.setPointerCapture(e.pointerId);contacts.set(e.pointerId,[e.offsetX,e.offsetY])
+ if(contacts.size===1)drag=[e.clientX,e.clientY,x,y]
+ else{drag=null;pinch=touchPair()}
+}
+sky.onpointermove=e=>{
+ if(!contacts.has(e.pointerId))return
+ contacts.set(e.pointerId,[e.offsetX,e.offsetY])
+ if(contacts.size>=2){
+ let next=touchPair()
+ if(!tracking){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
+ magnify(next[0]/pinch[0],next[1],next[2]);pinch=next;return
+ }
+ if(!drag)return
  let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
  if(Math.hypot(dx,dy)>4){tracking=false;x=drag[2]+dx/scale;y=drag[3]+dy/scale;drag[4]=true}}
-sky.onpointercancel=()=>drag=null
+sky.onpointercancel=e=>{contacts.delete(e.pointerId);drag=null}
 sky.onpointerup=e=>{
+ contacts.delete(e.pointerId)
  if(drag&&!drag[4]){
  let u=(e.offsetX-W/2)/scale-x,v=(e.offsetY-H/2)/scale-y
  let b=bodies.find(b=>Math.hypot(u-b.x,v-b.y)<Math.max(b.size*1.4,17/scale))
@@ -927,7 +1027,10 @@ function frame(now){
  let dt=Math.min(.1,(now-last)/1000);last=now
  if(!paused)step(dt*speed)
  draw(paused?0:dt*speed);frames++
- if(now-tick>=1000){$('fps').textContent=Math.round(frames*1000/(now-tick))+' FPS';rate=rate*.7+income*300/(now-tick);income=frames=0;tick=now}
+ if(now-tick>=1000){
+ tune(frames*1000/(now-tick))
+ if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+(detailShips.length+Number(tracking)).toLocaleString()+' detailed · '+Math.round(frames*1000/(now-tick))+' FPS'
+ $('fps').textContent=Math.round(frames*1000/(now-tick))+' FPS';rate=rate*.7+income*300/(now-tick);income=frames=0;tick=now}
  if(now-update>200){hud();update=now}
  requestAnimationFrame(frame)
 }

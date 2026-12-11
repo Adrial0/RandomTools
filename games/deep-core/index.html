@@ -50,8 +50,10 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 #claim{margin:6px auto 0;padding:5px 12px;color:#e5c8ff}#toast{bottom:65px;pointer-events:none;border-color:#3a8075;color:#97f3d8}#toast:empty{display:none}
 @media(max-width:1100px){#event{top:auto;bottom:60px;left:auto;right:12px;transform:none;width:210px}#toast{bottom:168px}}
 @media(max-width:800px){aside{height:95dvh;min-height:420px}#fixed{padding:11px 15px 0}#scroll{padding:12px 15px 22px}#tabs button{padding:6px 0}#event{bottom:58px;right:8px}#money{font-size:24px}}
+#graphics{font-size:18px;line-height:18px}dialog{width:min(390px,92vw);border:1px solid #405973;color:#eef7ff;background:linear-gradient(145deg,#142536,#091320);border-radius:15px;padding:22px;box-shadow:0 20px 90px #000b}dialog::backdrop{background:#020713ac}dialog label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}dialog input{accent-color:var(--mint);width:18px;height:18px}dialog p{margin:12px 0}#renderStats{font:12px monospace;color:var(--mint);min-height:16px}#options select{max-width:56%}
+@media(max-width:460px){header span,header svg{display:none}#graphics{padding:6px 8px}header b{font-size:12px}header{gap:4px}#demo{font-size:11px}}
 </style></head><body>
-<header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="pause">Pause</button><button id="speed">1×</button></header>
+<header><svg width="34" height="38" viewBox="0 0 34 38" fill="#65efcb"><path d="M17 1 33 10 17 19 1 10ZM1 15 17 24 33 15V21L17 30 1 21ZM1 25 17 34 33 25V29L17 38 1 29Z"/></svg><b>DEEP CORE</b><span class="label"> / Orbital mining</span><button class="push" id="demo">Swarm demo</button><button id="graphics" title="Graphics settings" aria-label="Graphics settings">⚙</button><button id="pause">Pause</button><button id="speed">1×</button></header>
 <main><section><canvas id="sky"></canvas>
 <div class="mission"><strong class="label" id="sector"></strong><h1 id="target"></h1><small id="percent"></small><progress max="1" id="bar"></progress><small id="left"></small></div>
 <div id="metrics"></div><div id="note"></div><div class="tools"><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="follow">Follow drone</button><button id="scan" aria-pressed="false" title="Reveal mineral deposits">Scan ore</button></div>
@@ -59,4 +61,12 @@ aside{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 <aside><div id="fixed"><small>Available credits</small><div id="money"></div><div class="row"><strong id="rate"></strong><span class="push" id="fleet"></span></div>
 <div class="row routing"><small>Routing</small><select id="strategy" class="push"></select></div><nav id="tabs"></nav></div><div id="scroll" tabindex="0" aria-label="Game controls"><div id="panel"></div><p id="hint">Click an asteroid or open Sites to reserve drones. Delivery earns credits and adds ore to your stockpile. Upgrade docks and cargo holds under Earth. Drag to pan and scroll to zoom.</p></div></aside></main>
 <footer><strong id="status"></strong><span id="fps" class="push"></span><span> • Deep Core v0.6</span></footer>
-<script src="game.js?v=13"></script></body></html>
+<dialog id="options" aria-labelledby="graphicsTitle">
+<form method="dialog"><div class="row"><h2 id="graphicsTitle">Graphics</h2><button class="push">Done</button></div>
+<label>Drone detail<select id="detail"><option value="auto">Automatic</option><option value="balanced">Balanced</option><option value="full">All sprites</option><option value="dots">Dots only</option></select></label>
+<p>Automatic adjusts detail to your frame rate. Balanced uses zoom and crowding alone. All sprites can slow large fleets.</p>
+<label>Target frame rate<select id="goal"><option value="30">30 FPS</option><option value="50">50 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option></select></label>
+<label>Exhaust and mining effects<input type="checkbox" id="effects"></label>
+<p>Scroll over a drone or pinch to zoom. Follow drone always keeps one ship detailed.</p>
+<div id="renderStats" aria-live="off"></div></form></dialog>
+<script src="game.js?v=14"></script></body></html>
