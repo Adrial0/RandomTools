@@ -46,6 +46,7 @@ function createFleetRenderer(){
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
  uniform sampler2D atlas;
+ uniform vec3 palette[9];
  uniform vec3 view;
  in vec2 local;
  flat in vec2 tile;
@@ -54,6 +55,12 @@ function createFleetRenderer(){
  void main(){
   vec2 uv=(tile+local*.5+.5)/vec2(4.,2.);
   color=texture(atlas,uv);
+  // Keep tiny hulls legible through mip filtering, preserving transparent edges.
+  float strength=.88*(1.-smoothstep(2.1,10.,view.z));
+  int index=loaded>.5?8:int(tile.y*4.+tile.x);
+  vec3 paint=palette[index];
+  color.rgb=mix(color.rgb,paint*color.a,strength);
+  color*=1.+strength*(1.-color.a);
   float dist=length(local+vec2(.83,0.))*view.z;
   float light=loaded*clamp(min(.17*view.z,3.)+.5-dist,0.,1.);
   color=mix(color,vec4(1.,.808,.435,1.),light);
@@ -61,6 +68,8 @@ function createFleetRenderer(){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
+ gl.uniform3fv(gl.getUniformLocation(program,'palette[0]'),
+  new Float32Array(dotColors.flatMap(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255))))
  const view=gl.getUniformLocation(program,'view')
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)

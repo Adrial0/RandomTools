@@ -1008,7 +1008,8 @@ function renderFleet(){
 }
 // Cache a filtered, icon-sized atlas instead of rescaling the full artwork per ship.
 let icons
-function smallFleetArt(){
+const litIcons=new Map()
+function smallFleetArt(loaded,radius){
  if(!icons){
  const atlas=document.createElement('canvas')
  atlas.width=320;atlas.height=160
@@ -1017,7 +1018,24 @@ function smallFleetArt(){
  ctx.drawImage(art.drones,0,0,320,160)
  icons=atlas
  }
- return icons
+ const t=Math.max(0,Math.min(1,(radius-2.1)/7.9))
+ const level=Math.round(16*.88*(1-t*t*(3-2*t)))
+ if(!level)return icons
+ const key=level+(loaded?16:0)
+ if(!litIcons.has(key)){
+ const atlas=document.createElement('canvas')
+ atlas.width=320;atlas.height=160
+ const ctx=atlas.getContext('2d')
+ ctx.drawImage(icons,0,0)
+ ctx.globalCompositeOperation='source-atop'
+ ctx.globalAlpha=level/16
+ for(let k=0;k<8;k++){
+ ctx.fillStyle=dotColors[loaded?8:k]
+ ctx.fillRect(k%4*80,Math.floor(k/4)*80,80,80)
+ }
+ litIcons.set(key,atlas)
+ }
+ return litIcons.get(key)
 }
 function droneIsDrilling(d){
  return d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
@@ -1048,7 +1066,7 @@ function drone(d,r,effects){
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
- if(art.drones.complete&&art.drones.naturalWidth)sprite(c,r*scale>40?art.drones:smallFleetArt(),d.k,4,r)
+ if(art.drones.complete&&art.drones.naturalWidth)sprite(c,r*scale>40?art.drones:smallFleetArt(d.load,r*scale),d.k,4,r)
  else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
  if(d.load){
  const light=Math.min(r*.17,3/scale)
