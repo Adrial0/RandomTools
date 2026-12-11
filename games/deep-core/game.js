@@ -791,6 +791,17 @@ function assignMiningRoute(d,redirect=false){
  d.holding=canStageAt(d,bodies[d.id])
  d.retryRoute=s.clock+2+d.offset
 }
+function stagingStride(slots){
+ // A coprime stride interleaves adjacent fleet entries while keeping
+ // exactly one drone in each evenly spaced slot.
+ if(slots<3)return 1
+ for(let stride=Math.max(2,Math.round(slots*.382));stride<slots;stride++){
+ let a=slots,b=stride
+ while(b){const remainder=a%b;a=b;b=remainder}
+ if(a===1)return stride
+ }
+ return 1
+}
 function rebalance(redirect=false){
  for(let b of bodies)b.assigned=0
  // Count existing commitments before placing unassigned drones.
@@ -866,6 +877,7 @@ function step(dt){
  if(isExtractor(d.k)){b.extractors=(b.extractors||0)+1;b.sectorFleet[d.i]++}
  }
  }
+ for(const b of bodies)if(b.holdSlots)b.holdStride=stagingStride(b.holdSlots)
  const v=flight(),drill=drilling(),capacity=hold(),reach=pickupRange(s.units[7]),back=returnSpeed()
  const travel=velocity.map((_,i)=>v*speedFactor(i)*dt)
  const timings=drillSeconds.map((_,i)=>intervalFor(i)/drill)
@@ -919,7 +931,8 @@ function step(dt){
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
  const slots=Math.max(1,b.holdSlots||0)
- const turn=((d.holdSlot??0)+.5)/slots
+ const slot=((d.holdSlot??0)*(b.holdStride||1))%slots
+ const turn=(slot+.5)/slots
  if(!b.left)d.holdTurn=turn
  const angle=turn*tau
  const r=b.size*1.23+d.hover
@@ -1037,6 +1050,7 @@ function siteHud(){
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
  $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
+ if(unlocked(b)&&wormholeProgress(b)>0)$('left').textContent='Wormhole arrival · '+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.kind&&unlocked(b)&&b.left&&!b.rim.length)$('left').textContent='Upgrade drill power to clear the surface'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
@@ -1329,6 +1343,47 @@ function glow(r,color){
  let f=c.createRadialGradient(0,0,0,0,0,r)
  f.addColorStop(0,color);f.addColorStop(1,'transparent')
  c.fillStyle=f;c.fillRect(-r,-r,r*2,r*2)
+}
+const arrivalWindow=4.5
+function wormholeProgress(b){
+ if(!b.kind||b.left||b.state.n)return 0
+ return Math.max(0,Math.min(1,1-(respawnDelay()-b.state.delay)/arrivalWindow))
+}
+function drawWormholeArrival(b,r,progress){
+ if(!(progress>0))return
+ const aperture=r*.88
+ const energy=Math.sin(Math.PI*progress)
+ const turn=motion.matches?0:progress*tau*.83
+ c.save()
+ const opacity=c.globalAlpha
+ c.globalAlpha=opacity*energy*.8
+ c.save();c.rotate(-.22);c.scale(1,.38)
+ glow(aperture*1.44,'#785affeb')
+ for(let i=0;i<5;i++){
+ const size=aperture*(.4+i*.18)
+ arc(size,turn+i*.82,turn+i*.82+4.2,i%2?'#8ff2ff':'#b9a2ff',i<2?1.3:2.4)
+ }
+ for(let i=0;i<34;i++){
+ const a=turn*.55+i*tau/34
+ const radius=aperture*(.98+.14*Math.sin(i*9))
+ c.fillStyle=i%3?'#b3ecff':'#e3a7ff'
+ c.beginPath();c.arc(radius*Math.cos(a),radius*Math.sin(a),Math.max(1/scale,r*.004),0,tau);c.fill()
+ }
+ c.restore()
+ const emergence=Math.max(0,(progress-.14)/.86)
+ const eased=emergence*emergence*(3-2*emergence)
+ const disk=outerDisks[b.id-asteroidCount]
+ if(disk&&eased>0){
+ const radius=r*92/120*eased
+ c.globalAlpha=opacity*Math.min(1,eased*2)
+ const y=r*.21*eased*(1-eased)
+ c.drawImage(art.outerSurface,disk.x,disk.y,disk.width,disk.height,-radius,y-radius,2*radius,2*radius)
+ }
+ c.globalAlpha=opacity*energy*.7
+ c.rotate(-.22);c.scale(1,.38)
+ arc(aperture,0,Math.PI,'#95e8ff',2.5)
+ arc(aperture*.91,.2,Math.PI-.15,'#c3a1ff',1.25)
+ c.restore()
 }
 function tag(name,ore,offset,highlight){
  c.save();c.scale(1/scale,1/scale);c.translate(0,offset*scale)
@@ -1654,7 +1709,10 @@ function draw(dt){
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
  if(b.kind==='Planet'&&b.left)glow(r*.95,b.palette[1]+'66')
  c.drawImage(b.art,-r,-r,r*2,r*2)
- if(b.kind)drawOuterDetail(b,r)
+ if(b.kind){
+ drawOuterDetail(b,r)
+ if(!scanning)drawWormholeArrival(b,r,wormholeProgress(b))
+ }
  if(b.id===selected){
  for(let i=0;i<4;i++){
  let a=phase*.12+i*tau/4
