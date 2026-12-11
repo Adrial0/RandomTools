@@ -432,7 +432,7 @@ function drawIndustry(){
  }
  }
  if(s.builds[6]){
- c.save();c.rotate(s.clock*artificialOrbitSpeed);c.translate(artificialOrbit,0)
+ c.save();c.rotate(artificialOrbitAngle());c.translate(artificialOrbit,0)
  const r=2+s.builds[6]*1.4
  const g=c.createRadialGradient(-r*.4,-r*.4,.2,0,0,r)
  g.addColorStop(0,'#b7f8df');g.addColorStop(.55,'#3689ac');g.addColorStop(1,'#102940')

@@ -58,6 +58,10 @@ const earthScale=8
 const nearEventOrbit=590
 const artificialOrbit=3000
 const artificialOrbitSpeed=.0007
+const naturalOrbitSpeed=.00036
+const orbitSpeedMultiplier=5
+const orbitTime=()=>s.clock+s.orbitAdvance
+const artificialOrbitAngle=()=>artificialOrbitSpeed*(s.clock+.375*s.orbitAdvance)
 const dockRadius=58*earthScale
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 const miningRegions=['All','Asteroids','Moons','Planets']
@@ -405,7 +409,7 @@ function extract(b,d){
  }
 }
 function position(b){
- let a=b.angle+s.clock*.00036*(b.kind?1700/b.r:1)
+ let a=b.angle+orbitTime()*naturalOrbitSpeed*(b.kind?1700/b.r:1)
  if(b.rogue){
  const f=1-s.nextEvent/visitSeconds
  a+=1.15+f*1.65
@@ -678,6 +682,7 @@ function world(){
  defaults()
  s.powerLevel??=real?9:0
  s.clock??=0;s.range??=real?maxRange:0;s.strategy??=0
+ s.orbitAdvance??=0
  s.miningRegion??=0
  if(!s.outerOrbits){
   // The transient rogue planet used the slot now occupied by Selene.
@@ -829,7 +834,7 @@ function dispatch(capacity){
 }
 function step(dt){
  advanceResearch(dt);s.research.scans=0;produce(dt);autoBuild(dt);prioritize();for(let k=0;k<8;k++)unitSeconds[k]+=s.units[k]*dt
- advanceEvent(dt);s.clock+=dt;active=working=loose=0
+ advanceEvent(dt);s.clock+=dt;s.orbitAdvance+=dt*(orbitSpeedMultiplier-1);active=working=loose=0
  for(let b of bodies){
  // Sample actual extraction and pickup, including bonuses and uneven fleets.
  if(b.kind&&b.surfaceChanged&&(s.clock>=b.nextProfile||!b.left))updateOuterProfile(b)
@@ -921,7 +926,7 @@ function step(dt){
  let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
  if(built(6)&&d.home){
- const angle=s.clock*artificialOrbitSpeed
+ const angle=artificialOrbitAngle()
  const px=artificialOrbit*Math.cos(angle),py=artificialOrbit*Math.sin(angle)
  if((d.x-px)**2+(d.y-py)**2<(d.x-d.tx)**2+(d.y-d.ty)**2){d.tx=px;d.ty=py}
  }
@@ -1449,7 +1454,7 @@ function eventArt(inOrbit){
  }else{
  // Travel through the gap inside Kestrel's orbit using simulation time.
  const progress=1-s.nextEvent/90
- const angle=bodies[0].angle+s.clock*.00036+1.15+progress*1.65
+ const angle=bodies[0].angle+orbitTime()*naturalOrbitSpeed+1.15+progress*1.65
  const radius=nearEventOrbit+15*Math.sin(progress*Math.PI)
  c.translate(Math.cos(angle)*radius,Math.sin(angle)*radius)
  if(id===2){
