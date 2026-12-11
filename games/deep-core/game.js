@@ -1099,8 +1099,14 @@ function siteHud(){
 }
 function cost(i,n){
  let u=s.units[i],sum=0
+ const discount=1-.03*s.builds[4]-(built(4)?.1:0)
  // Price each unit separately so bulk orders follow the same per-type curve.
- for(let j=u;j<u+n;j++)sum+=Math.ceil(base[i]*(1+j/4)**2.75*(1-.03*s.builds[4]-(built(4)?.1:0)))
+ for(let j=u;j<u+n;j++){
+ const regular=base[i]*(1+j/4)**2.75
+ // Discount the first miners after the five starter drones.
+ const price=i===0&&j<11?Math.min(regular,3*2**Math.max(0,j-5)):regular
+ sum+=Math.ceil(price*discount)
+ }
  return sum
 }
 const lab=()=>s.perks.lab||s.ore>=1000||s.tech.some(Boolean)
