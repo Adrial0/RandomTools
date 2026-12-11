@@ -1,22 +1,46 @@
-.featured-games{position:relative;overflow:hidden;border-radius:14px;background:#1b211b}
-.featured-track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;transition:transform .55s cubic-bezier(.22,.75,.24,1)}
-.featured-track .featured{border-radius:0;min-width:0}
-.featured-track .featured-art{position:relative;min-width:0}
-.featured-track img{position:absolute;inset:0;image-rendering:auto}
-.featured-track .featured:first-child img{object-fit:contain}
-.featured-track .featured-art:focus-visible{outline-offset:-4px}
-.featured-controls{position:absolute;bottom:14px;left:16px;display:flex;align-items:center;background:#0b100ee8;color:#fff;border:1px solid #ffffff38;border-radius:30px;padding:2px 4px;box-shadow:0 2px 10px #0004}
-.featured-controls button{cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border:0;background:none;color:inherit;border-radius:50%;padding:0}
-.featured-controls button:hover,.featured-controls button:focus-visible{color:#ffcf83;background:#ffffff16}
-.featured-controls button:focus-visible{outline:2px solid #e6b567}
-.featured-controls .next-game svg{transform:rotate(180deg)}
-.featured-controls button[aria-current]{width:26px}
-.featured-controls button[aria-current]::before{content:"";width:7px;height:7px;border-radius:9px;background:#ffffff85}
-.featured-controls button[aria-current=true]::before{background:#e6b567;width:20px}
-.featured-controls button:last-child{border-left:1px solid #ffffff36;border-radius:0 20px 20px 0}
-@media(max-width:620px){
-  .featured-controls{bottom:auto;top:calc(56.25cqw - 52px);left:50%;transform:translateX(-50%)}
-  .featured-games{container-type:inline-size}
-  .featured-copy .button{gap:10px}
+.featured-games:has(.feature-window){
+  display:grid;grid-template-columns:38px minmax(0,1fr) 38px;
+  grid-template-areas:"head head head" "prev cards next" ". dots .";
+  gap:10px 12px;align-items:center
 }
-@media(prefers-reduced-motion:reduce){.featured-track{transition:none}}
+.feature-heading{grid-area:head;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.feature-heading h2{font-size:clamp(18px,2vw,23px);letter-spacing:-.7px;margin:0 auto 0 0}
+.feature-heading a,.featured-games button{
+  display:grid;place-items:center;background:#1c2422;color:#ebece6;border:1px solid #374640;
+  border-radius:9px;cursor:pointer;padding:0;height:36px;min-width:36px
+}
+.feature-heading a{display:flex;gap:10px;padding:0 13px;font-size:13px;font-weight:650}
+.feature-heading a span{color:#e6b567;font-size:17px}
+.featured-games button:focus-visible,.featured-track .card:focus-visible{outline:2px solid #e6b567;outline-offset:-3px}
+.feature-heading a:hover,.featured-games button:hover{background:#303a34;color:#ffcf83}
+.feature-window{grid-area:cards;overflow:clip}
+.featured-track{
+  --visible:3;--gap:16px;--width:calc((100% + var(--gap))/var(--visible) - var(--gap));
+  position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:var(--width);gap:var(--gap)
+}
+.featured-track .outgoing{position:absolute;inset-block:0;right:calc(100% + var(--gap));width:var(--width)}
+.featured-track .card{background:#1b2421;border:1px solid #34413a;border-radius:13px}
+.featured-track .card:hover{transform:none;background:#222f29;border-color:#667b6c}
+.featured-track .preview{height:auto;aspect-ratio:1.95;background:#020602}
+.featured-track .preview img{image-rendering:auto}
+.featured-track .bramblebound img{object-fit:contain}
+.featured-track .card-copy{padding:15px 17px 18px}
+.featured-track .category{background:#2a3e35;color:#c4ddc5;border-radius:5px;padding:3px 7px;align-self:flex-start;font-weight:600}
+.featured-track h3{margin:9px 0 6px;font-size:18px}
+.featured-track p{margin:0;color:#bac4be;font-size:13px;line-height:1.5}
+.previous-game{grid-area:prev}.next-game{grid-area:next}
+.previous-game::before,.next-game::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:3px}
+.previous-game::before{transform:rotate(-135deg);margin:0 0 0 3px}
+.feature-dots{grid-area:dots;display:flex;justify-content:center}
+.feature-dots button{background:transparent;border:0;min-width:30px;height:30px}
+.feature-dots button::before{content:"";height:8px;width:8px;background:#56645c;border-radius:8px}
+.feature-dots button[aria-current=true]::before{width:23px;background:#e6b567}
+@media(max-width:960px){.featured-track{--visible:2}}
+@media(max-width:740px){
+  .featured-games:has(.feature-window){grid-template-areas:"head head head" "cards cards cards" "prev dots next"}
+}
+@media(max-width:600px){
+  .featured-track{--visible:1}
+  .feature-heading a{padding:0 8px;gap:4px;font-size:12px}
+}
+.featured-games+.collection{padding-top:24px}
