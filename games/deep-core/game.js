@@ -1014,17 +1014,12 @@ function renderFleet(){
 let icons
 function smallFleetArt(){
  if(!icons){
- icons=document.createElement('canvas')
- icons.width=320;icons.height=160
- const ctx=icons.getContext('2d')
+ const atlas=document.createElement('canvas')
+ atlas.width=320;atlas.height=160
+ const ctx=atlas.getContext('2d')
  ctx.imageSmoothingQuality='high'
- for(let i=0;i<8;i++){
- const u=40+80*(i%4),v=40+80*Math.floor(i/4)
- const shade=ctx.createRadialGradient(u,v,12,u,v,40)
- shade.addColorStop(0,'#020814fa');shade.addColorStop(.68,'#020814cc');shade.addColorStop(1,'#02081400')
- ctx.fillStyle=shade;ctx.fillRect(u-40,v-40,80,80)
- }
  ctx.drawImage(art.drones,0,0,320,160)
+ icons=atlas
  }
  return icons
 }
@@ -1052,7 +1047,7 @@ function drone(d,r,effects){
  f.addColorStop(0,'transparent');f.addColorStop(1,tint)
  c.fillStyle=f;c.beginPath();c.moveTo(-len,0);c.lineTo(-r*.45,-r*.26);c.lineTo(-r*.45,r*.26);c.fill()
  }
- if(art.drones.naturalWidth)sprite(c,smallFleetArt(),d.k,4,r)
+ if(art.drones.complete&&art.drones.naturalWidth)sprite(c,smallFleetArt(),d.k,4,r)
  else{c.fillStyle=tint;c.fillRect(-r/2,-r/4,r,r/2)}
  if(d.load){c.fillStyle='#ffce6f';c.fillRect(-r,-r*.16,r*.34,r*.34)}
  c.restore()
