@@ -285,9 +285,33 @@ function fleetModels(){
  }
  return modelAtlas=atlas
 }
+function orbitalHull(width,height,light){
+ const hull=c.createLinearGradient(0,-height,0,height)
+ hull.addColorStop(0,'#d3e1ed');hull.addColorStop(.36,'#607890')
+ hull.addColorStop(.61,'#2b4057');hull.addColorStop(1,'#121d30')
+ c.fillStyle=hull;c.strokeStyle='#9cb7cb';c.lineWidth=.65
+ c.beginPath()
+ c.moveTo(-width,-height*.48);c.lineTo(-width*.48,-height)
+ c.lineTo(width*.6,-height);c.lineTo(width,-height*.52)
+ c.lineTo(width,height*.52);c.lineTo(width*.6,height)
+ c.lineTo(-width*.48,height);c.lineTo(-width,height*.48)
+ c.closePath();c.fill();c.stroke()
+ c.fillStyle='#1c334b';c.fillRect(-width*.62,-height*.35,width*1.24,height*.7)
+ c.fillStyle=light
+ for(let i=-1;i<=1;i++)c.fillRect(i*width*.35-1,-.65,2,1.3)
+}
+function orbitalPanel(width,height,color){
+ c.fillStyle='#101c31';c.strokeStyle='#7298b0';c.lineWidth=.7
+ c.fillRect(-width/2,-height/2,width,height);c.strokeRect(-width/2,-height/2,width,height)
+ c.fillStyle=color
+ for(let row=0;row<4;row++){
+ for(let col=0;col<2;col++)c.fillRect(-width/2+.7+col*width/2,-height/2+.7+row*height/4,width/2-1.3,height/4-1.1)
+ }
+}
 function drawIndustry(){
  const levels=s.industry.levels
  c.save()
+ c.scale(earthScale,earthScale)
  for(let i=0;i<10;i++){
  if(!levels[i])continue
  const a=i*2.4+.3
@@ -297,26 +321,40 @@ function drawIndustry(){
  c.fillRect(Math.cos(a+Math.sin(j)*.27)*radius,Math.sin(a+Math.sin(j)*.27)*radius,1.2,1.2)
  }
  }
+ c.restore()
  for(let i=3;i<7;i++){
- const radius=77+(i-3)*2
+ const radius=dockRadius+62+(i-3)*20
  for(let j=0;j<s.builds[i];j++){
  const a=phase*(i%2?1:-1)*.045+j*tau/10
  c.save();c.rotate(a);c.translate(radius,0)
- c.fillStyle=['#ffd277','#a5f9ff','#d799ff','#80dfb4'][i-3]
- if(i===3){c.fillRect(-2,-6,4,12);c.fillStyle='#7c531a';c.fillRect(-2,-.5,4,1)}
- if(i===4){c.fillRect(-4,-5,8,10);c.fillStyle='#507893';c.fillRect(-2,-8,4,16)}
- if(i===5)arc(4,0,tau,'#cb99ff',1.4)
- if(i===6)arc(5,0,tau,'#7bffd7',2)
+ if(i===3){
+ c.save();c.translate(0,-9);orbitalPanel(9,12,'#8b6ec4');c.restore()
+ c.save();c.translate(0,9);orbitalPanel(9,12,'#5c92b8');c.restore()
+ orbitalHull(6,4,'#ffd277')
+ }
+ if(i===4){
+ orbitalHull(11,6,'#a5f9ff')
+ c.save();c.translate(-7,6);orbitalHull(4,3,'#80d9ff');c.restore()
+ c.save();c.translate(6,-6);orbitalHull(4,3,'#80d9ff');c.restore()
+ }
+ if(i===5||i===6){
+ const light=i===5?'#d8a6ff':'#80dfb4'
+ c.strokeStyle='#45617a';c.lineWidth=3
+ c.beginPath();c.ellipse(0,0,7,10,-.35,0,tau);c.stroke()
+ c.strokeStyle=light;c.lineWidth=1.25
+ c.beginPath();c.ellipse(0,0,7,10,-.35,phase,phase+tau*.73);c.stroke()
+ orbitalHull(4,3,light)
+ }
  c.restore()
  }
  }
  if(s.builds[6]){
- c.rotate(s.clock*artificialOrbitSpeed);c.translate(artificialOrbit/earthScale,0)
+ c.save();c.rotate(s.clock*artificialOrbitSpeed);c.translate(artificialOrbit,0)
  const r=2+s.builds[6]*1.4
  const g=c.createRadialGradient(-r*.4,-r*.4,.2,0,0,r)
  g.addColorStop(0,'#b7f8df');g.addColorStop(.55,'#3689ac');g.addColorStop(1,'#102940')
  c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,tau);c.fill()
  arc(r+2,0,tau,'#74e9ff',.8)
- }
  c.restore()
+ }
 }

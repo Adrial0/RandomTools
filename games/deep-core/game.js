@@ -972,21 +972,37 @@ function tag(name,ore,offset,highlight){
 }
 function orbitArt(){
  const [ring,lift,beam]=s.builds
+ const ringRadius=dockRadius+48
  for(let i=0;i<ring;i++){
  let a=i*tau/10+phase*.035
- arc(76,a,a+.59,'#859ab3',4);arc(76,a,a+.47,'#6bf2d9',1)
+ arc(ringRadius,a,a+.55,'#263b53',4)
+ arc(ringRadius,a,a+.55,'#9cbbce',1.5)
+ arc(ringRadius+4,a+.04,a+.51,'#479fbb',.8)
+ for(let j=0;j<5;j++){
+ c.save();c.rotate(a+.035+j*.12);c.translate(ringRadius,0)
+ orbitalPanel(5,12,'#3387b0');c.restore()
+ }
  }
  if(lift){
- c.save();c.rotate(phase*.1+.9)
- c.fillStyle='#add6f5';c.fillRect(44,-1,5*lift,2)
- c.fillStyle='#ffcf74';c.fillRect(44+5*lift,-4,6,8);c.restore()
+ c.save();c.rotate(.9)
+ const hub=432+lift*8
+ c.strokeStyle='#5b7797';c.lineWidth=2
+ c.beginPath();c.moveTo(404,-3);c.lineTo(hub,-2);c.moveTo(404,3);c.lineTo(hub,2);c.stroke()
+ c.translate(411+(hub-411)*(.5+.45*Math.sin(phase*.8)),0)
+ orbitalHull(5,4,'#ffd394');c.restore()
+ c.save();c.rotate(.9);c.translate(hub,0);orbitalHull(9,8,'#ffd394');c.restore()
  }
  if(beam){
- for(let i=0;i<beam;i++){let a=i*tau/10-phase*.07;arc(69,a,a+.27,'#c798ff',2)}
+ for(let i=0;i<beam;i++){
+ c.save();c.rotate(i*tau/10-phase*.07);c.translate(dockRadius+27,0)
+ orbitalHull(7,5,'#d7a4ff')
+ c.strokeStyle='#e4c7ff';c.lineWidth=1.6
+ c.beginPath();c.ellipse(7,0,3,7,0,-Math.PI/2,Math.PI/2);c.stroke();c.restore()
+ }
  if(s.builds[2])for(let b of bodies)if(b.state.n){
- const tx=b.x/earthScale,ty=b.y/earthScale
+ const tx=b.x,ty=b.y
  c.strokeStyle='#ac88fb73';c.beginPath();c.moveTo(0,0);c.lineTo(tx,ty);c.stroke()
- c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(tx*f,ty*f,4/earthScale,4/earthScale)}
+ c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(tx*f,ty*f,4,4)}
  }
 }
 function eventArt(inOrbit){
@@ -1023,13 +1039,13 @@ function eventArt(inOrbit){
 function orbitalDocks(){
  const img=art.dock
  if(!img.naturalWidth)return
- const count=s.bays+1,width=Math.min(38,332/count)
+ const count=s.bays+1,width=Math.min(28,250/count)
  c.save()
  c.imageSmoothingQuality='high'
  for(let n=0;n<count;n++){
  c.save()
  c.rotate(n*tau/count+phase*.15)
- c.translate(62,0);c.rotate(Math.PI/2);c.scale(width/2,width/2)
+ c.translate(dockRadius+12,0);c.rotate(Math.PI/2);c.scale(width/2,width/2)
  c.drawImage(img,-1,-.5,2,1)
  // Sequence the three runway lights from the outer arms toward Earth.
  c.globalCompositeOperation='lighter'
@@ -1048,22 +1064,21 @@ function orbitalDocks(){
  c.restore()
 }
 function earth(){
- c.save();c.scale(earthScale,earthScale)
- orbitArt()
  c.save()
- glow(94,'#1289fdc9')
- arc(60,0,tau,'#7dc8ff75',2/earthScale)
+ glow(54*earthScale+46,'#1289fdc9')
+ arc(dockRadius+12,0,tau,'#7dc8ff55',1)
  for(let n=0;n<3;n++){
  let a=phase*.15+n*tau/3
- arc(63,a,a+.6,'#82deffb0',2.8/earthScale)
+ arc(dockRadius+16,a,a+.6,'#82deff88',1)
  }
- orbitalDocks()
- if(art.worlds.naturalWidth)sprite(c,art.worlds,0,2,54)
- else {c.beginPath();c.arc(0,0,48,0,tau);c.fillStyle='#1267af';c.fill()}
- drawIndustry();if(delivery>0)arc(62+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
- c.scale(1/(scale*earthScale),1/(scale*earthScale));c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
+ orbitArt()
+ if(art.worlds.naturalWidth)sprite(c,art.worlds,0,2,54*earthScale)
+ else {c.beginPath();c.arc(0,0,48*earthScale,0,tau);c.fillStyle='#1267af';c.fill()}
+ drawIndustry();orbitalDocks()
+ if(delivery>0)arc(dockRadius+12+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
+ c.scale(1/scale,1/scale);c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
  if(scale*54*earthScale>18)c.fillText('E A R T H',0,74*scale*earthScale+16)
- c.restore();c.restore()
+ c.restore()
 }
 const graphicsKey='deep-core-graphics'
 const graphics={mode:'auto',effects:!motion.matches,target:50}
