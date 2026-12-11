@@ -39,21 +39,25 @@ const sites=[
  ['Calypso','Iridium',1040,2.9,21,3,273],['Orion','Platinum',1350,1.1,34,4,333],
  ['Helios','Exotic',1700,-1.1,60,5,100]]
 const asteroidCount=sites.length
+for(const site of sites)site[2]+=520
 // Extended orbits reuse the same mining, cargo and assignment systems.
 const outerWorlds=[
- {kind:'Moon',radius:225,layers:48,vein:220,palette:['#f0f6ff','#9baabf','#38455d']},
- {kind:'Moon',radius:290,layers:56,vein:320,palette:['#ffefcf','#be8f64','#48304b']},
- {kind:'Planet',radius:510,layers:64,vein:650,palette:['#d1fff6','#398da0','#162743']},
- {kind:'Planet',radius:660,layers:76,vein:950,palette:['#ffe3bb','#b476a8','#242245']}
+ {kind:'Moon',radius:900,layers:48,vein:880,palette:['#f0f6ff','#9baabf','#38455d']},
+ {kind:'Moon',radius:1160,layers:56,vein:1280,palette:['#ffefcf','#be8f64','#48304b']},
+ {kind:'Planet',radius:2040,layers:64,vein:2600,palette:['#d1fff6','#398da0','#162743']},
+ {kind:'Planet',radius:2640,layers:76,vein:3800,palette:['#ffe3bb','#b476a8','#242245']}
 ]
 sites.push(
- ['Selene','Titanium',3400,2.4,90,6,193],
- ['Umbriel','Iridium',4350,-.37,125,6,266],
- ['Nereid','Platinum',6900,-2.1,180,7,186],
- ['Vesper','Exotic',9700,1,240,8,287]
+ ['Selene','Titanium',4600,2.4,90,6,193],
+ ['Umbriel','Iridium',7400,-.37,125,6,266],
+ ['Nereid','Platinum',13000,-2.1,180,7,186],
+ ['Vesper','Exotic',21500,1,240,8,287]
 )
 const maxRange=sites.at(-1)[5]
-const earthScale=2
+const earthScale=8
+const nearEventOrbit=590
+const artificialOrbit=3000
+const artificialOrbitSpeed=.0007
 const dockRadius=58*earthScale
 const strategies=['Balanced','Nearest','Most valuable','Most efficient','Least remaining','Manual']
 let bodies=[],selected=0,quantity=1,reroute=false
@@ -347,13 +351,13 @@ function position(b){
  if(b.rogue){
  const f=1-s.nextEvent/visitSeconds
  a+=1.15+f*1.65
- b.r=192+15*Math.sin(f*Math.PI)
+ b.r=nearEventOrbit+15*Math.sin(f*Math.PI)
  }
  b.x=Math.cos(a)*b.r;b.y=Math.sin(a)*b.r
 }
 function spawn(id,old){
  const rogue=id===rogueId
- let [name,ore,r,angle,mult,tier,hue]=rogue?["Rogue planet","Gold",155,sites[0][3],1,0,22]:sites[id]
+ let [name,ore,r,angle,mult,tier,hue]=rogue?["Rogue planet","Gold",nearEventOrbit,sites[0][3],1,0,22]:sites[id]
  const world=outerWorlds[id-asteroidCount]
  const size=rogue?48:world?.radius??78+id*3
  const layers=world?.layers??12+id*4
@@ -364,8 +368,12 @@ function spawn(id,old){
  state.depth=Array.from({length:N},(_,i)=>rogue?48:Math.round(layers*(1+(world?.kind==='Planet'?.025:.12)*Math.cos(i*.3+id)+(world?.kind==='Planet'?.015:.07)*Math.sin(i*.81+state.gen))))
  state.removed=null;state.damage={};state.total=state.depth.reduce((a,b)=>a+b);state.delay=0}
  if(state.veinSize!==unitsPerVein){
- // Legacy removed cells were boolean flags. Preserve the depleted fraction.
- if(state.removed)state.removed=state.removed.map(row=>row.map(n=>n?unitsPerVein:0))
+ // Preserve the depleted fraction when resizing a vein or loading a legacy boolean grid.
+ if(state.removed){
+ const previousVeinSize=state.veinSize
+ state.removed=state.removed.map(row=>row.map(removed=>
+  previousVeinSize?Math.round(removed*unitsPerVein/previousVeinSize):removed?unitsPerVein:0))
+ }
  state.veinSize=unitsPerVein
  }
  state.total=state.depth.reduce((a,n)=>a+n,0)*unitsPerVein
@@ -601,7 +609,8 @@ function step(dt){
  let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
  if(built(6)&&d.home){
- const px=136*earthScale*Math.cos(s.clock*.04),py=136*earthScale*Math.sin(s.clock*.04)
+ const angle=s.clock*artificialOrbitSpeed
+ const px=artificialOrbit*Math.cos(angle),py=artificialOrbit*Math.sin(angle)
  if((d.x-px)**2+(d.y-py)**2<(d.x-d.tx)**2+(d.y-d.ty)**2){d.tx=px;d.ty=py}
  }
  if(d.home&&k===1)active++
@@ -975,8 +984,9 @@ function orbitArt(){
  if(beam){
  for(let i=0;i<beam;i++){let a=i*tau/10-phase*.07;arc(69,a,a+.27,'#c798ff',2)}
  if(s.builds[2])for(let b of bodies)if(b.state.n){
- c.strokeStyle='#ac88fb73';c.beginPath();c.moveTo(0,0);c.lineTo(b.x,b.y);c.stroke()
- c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(b.x*f,b.y*f,4,4)}
+ const tx=b.x/earthScale,ty=b.y/earthScale
+ c.strokeStyle='#ac88fb73';c.beginPath();c.moveTo(0,0);c.lineTo(tx,ty);c.stroke()
+ c.fillStyle='#ffdfad';let f=1-phase%1;c.fillRect(tx*f,ty*f,4/earthScale,4/earthScale)}
  }
 }
 function eventArt(inOrbit){
@@ -997,7 +1007,7 @@ function eventArt(inOrbit){
  // Travel through the gap inside Kestrel's orbit using simulation time.
  const progress=1-s.nextEvent/90
  const angle=bodies[0].angle+s.clock*.00036+1.15+progress*1.65
- const radius=155+15*Math.sin(progress*Math.PI)
+ const radius=nearEventOrbit+15*Math.sin(progress*Math.PI)
  c.translate(Math.cos(angle)*radius,Math.sin(angle)*radius)
  if(id===2){
  let f=c.createLinearGradient(0,0,110,-44);f.addColorStop(0,'#abffff');f.addColorStop(1,'transparent')
@@ -1042,17 +1052,17 @@ function earth(){
  orbitArt()
  c.save()
  glow(94,'#1289fdc9')
- arc(60,0,tau,'#7dc8ff75',1)
+ arc(60,0,tau,'#7dc8ff75',2/earthScale)
  for(let n=0;n<3;n++){
  let a=phase*.15+n*tau/3
- arc(63,a,a+.6,'#82deffb0',1.4)
+ arc(63,a,a+.6,'#82deffb0',2.8/earthScale)
  }
  orbitalDocks()
  if(art.worlds.naturalWidth)sprite(c,art.worlds,0,2,54)
  else {c.beginPath();c.arc(0,0,48,0,tau);c.fillStyle='#1267af';c.fill()}
  drawIndustry();if(delivery>0)arc(62+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
  c.scale(1/(scale*earthScale),1/(scale*earthScale));c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
- if(scale>.34)c.fillText('E A R T H',0,74*scale*earthScale+16)
+ if(scale*54*earthScale>18)c.fillText('E A R T H',0,74*scale*earthScale+16)
  c.restore();c.restore()
 }
 const graphicsKey='deep-core-graphics'

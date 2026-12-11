@@ -298,7 +298,7 @@ function drawIndustry(){
  }
  }
  for(let i=3;i<7;i++){
- const radius=83+(i-3)*9
+ const radius=77+(i-3)*2
  for(let j=0;j<s.builds[i];j++){
  const a=phase*(i%2?1:-1)*.045+j*tau/10
  c.save();c.rotate(a);c.translate(radius,0)
@@ -311,7 +311,7 @@ function drawIndustry(){
  }
  }
  if(s.builds[6]){
- c.rotate(s.clock*.04);c.translate(136,0)
+ c.rotate(s.clock*artificialOrbitSpeed);c.translate(artificialOrbit/earthScale,0)
  const r=2+s.builds[6]*1.4
  const g=c.createRadialGradient(-r*.4,-r*.4,.2,0,0,r)
  g.addColorStop(0,'#b7f8df');g.addColorStop(.55,'#3689ac');g.addColorStop(1,'#102940')
