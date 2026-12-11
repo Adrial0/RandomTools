@@ -1,0 +1,51 @@
+/* Shared control groups and optional tutorial overlay. */
+.timeControls,.controlGroup,.mapDock{display:flex;align-items:center}
+.timeControls,.controlGroup{gap:3px}
+.timeControls button{padding:7px 11px}
+#gameMenu{position:relative}
+#gameMenu summary,#dispatchControls summary{cursor:pointer;color:#def2ff;font-size:12px;font-weight:650;list-style:none}
+#gameMenu summary{padding:8px 10px;background:#0c1829;border:1px solid #30475a;border-radius:7px;white-space:nowrap}
+#gameMenu summary::-webkit-details-marker,#dispatchControls summary::-webkit-details-marker{display:none}
+.gameMenuList{position:absolute;top:calc(100% + 8px);right:0;width:190px;display:grid;gap:3px;padding:5px;border:1px solid #3a526a;border-radius:9px;background:#0b182a;box-shadow:0 8px 25px #0009}
+.gameMenuList button{justify-content:flex-start;width:100%;border-color:transparent;padding:8px 9px}
+#gameMenu #graphics{font-size:13px}
+header{z-index:6}
+#tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:9px}
+#tabs button{width:100%;min-width:0;padding:10px 4px}
+#tabs button:last-child{grid-column:auto}
+#dispatchControls{margin:0 0 10px;border:1px solid #293e54;border-radius:8px;background:#0b1626}
+#dispatchControls summary{padding:8px 10px}
+#dispatchControls summary:after{content:'▾';float:right;color:#83b6c8}
+#dispatchControls[open] summary:after{content:'▴'}
+#dispatchControls .routing{margin:0;padding:0 10px 9px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dispatchControls label{font-size:11px;color:#a9bdd0;min-width:0}
+#dispatchControls select{display:block;width:100%;margin-top:4px}
+.mapDock{position:absolute;left:12px;right:12px;bottom:12px;justify-content:space-between;gap:8px;pointer-events:none}
+.mapDock .tools,.mapDock #siteNav{position:relative;inset:auto;pointer-events:auto}
+.mapDock .tools{gap:6px}
+.mapDock button{padding:7px 8px}
+.mapDock #siteNav{padding:3px}
+.controlGroup{border:1px solid #304359;background:#081323ea;border-radius:8px;padding:3px}
+.controlGroup button{border-color:transparent}
+#followSteps{bottom:calc(100% + 8px)}
+@media(max-width:1100px){
+#event{bottom:108px}
+}
+@media(max-width:1020px){
+.mapDock{flex-direction:column;align-items:flex-start}
+.mapDock #siteNav{order:-1}
+#followSteps{bottom:calc(100% + 44px)}
+}
+@media(max-width:420px){
+.mapDock{left:8px;right:8px;bottom:8px}
+.mapDock .tools button{font-size:11px;padding:6px}
+#siteNavName{min-width:60px}
+}
+#tutorialGuide{position:fixed;inset:0;z-index:30;pointer-events:none}
+#tutorialCard{position:absolute;width:min(290px,calc(100vw - 24px));height:auto;min-height:0;pointer-events:auto;overflow:visible;background:#102438;border:1px solid #478a96;border-radius:10px;box-shadow:0 8px 28px #0008;padding:12px;text-align:left}
+#tutorialCard b{color:#8ef3db;font-size:13px}
+#tutorialCard p{font-size:12px;margin:5px 0 10px;color:#d5e4f1}
+#tutorialCard button{padding:5px 8px;font-size:11px}
+#tutorialNext{background:#65e5c8;color:#071f22;border-color:#65e5c8}
+#tutorialDismiss{background:transparent}
+#tutorialArrow{position:absolute;color:#b1ffe9;font-size:29px;line-height:30px;text-shadow:0 0 8px #0a3355;transform-origin:center;pointer-events:none}

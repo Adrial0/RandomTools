@@ -1265,7 +1265,8 @@ function fleetStats(){
  }
 }
 function menu(){
- $('tabs').innerHTML=['Fleet','Earth','Sites','Prestige','Stats','Build','Achievements'].map((a,i)=>'<button class="'+(tab===i?'on':'')+'" data-tab="'+i+'">'+a+'</button>').join('')
+ $('tabs').innerHTML=[['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]].map(([name,i])=>'<button class="'+(tab===i?'on':'')+'" aria-pressed="'+(tab===i)+'" data-tab="'+i+'">'+name+'</button>').join('')
+ $('dispatchControls').hidden=tab!==0&&tab!==2
  let html=''
  if(!tab){
  html='<div class="row"><small>Build quantity</small><select class="push" id="batch">'+[1,10,100,1000].map(n=>'<option '+(n===batch?'selected':'')+' value="'+n+'">×'+n+'</option>').join('')+'</select></div>'
@@ -1279,7 +1280,7 @@ function menu(){
  html+=available(i)?'<div id="parts'+i+'"></div><button data-buy="'+i+'"></button></article>':'<button data-study="'+droneTech[i]+'">Research · '+projectMap[droneTech[i]][1]+' ↗</button></article>'
  }}
  if(tab===1){
- html=surfaceLink()+'<div id="stock"></div>'
+ html=surfaceLink()+'<button data-tab="5">Orbital projects</button><div id="stock"></div>'
  for(let i of [6,5,3,4,0,1,2]){
  if(!i){html+='<small>Research lab · '+(lab()?'Online':s.ore+' / 1,000 ore mined')+'</small>';if(!lab())break}
  if(i===6){
@@ -1328,6 +1329,7 @@ function hud(){
  $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',Math.round(working/s.units[0]*100)+'%']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
  if($('status').title==='Save unavailable')$('status').textContent='Save unavailable'
  if($('stats'))$('stats').innerHTML='<b>Expedition log</b><p>Credits earned · '+fmt(s.total)+'<br>Cleared asteroids · '+(s.stage-1)+'<br>Drill power · '+fmt(power())+'<br>Lifetime cores · '+s.cores+'<br>Offline limit · '+offlineHours()+' h</p>'
+ updateTutorial()
 }
 
 let W,H,scale,stars=Array.from({length:1300},()=>[rnd(),rnd(),rnd()]),bg
@@ -1775,10 +1777,12 @@ let prior
 function demo(n){
  if(!real){save();prior={paused,speed};real=s}
  s={...fresh(),stage:18,drop:true,tech:[6,1,0],storage:3,units:[n*.6,n*.2,n*.1,n*.1],auto:true}
- paused=false;speed=1;$('speed').textContent='1×';$('demo').textContent='Exit demo';tab=4;world()
+ paused=false;speed=1;$('speed').textContent='1×';$('exitDemo').hidden=false;$('demo').hidden=true;tab=4;world()
 }
-$('demo').onclick=()=>{if(!real)return demo(10000)
- s=real;real=null;paused=prior.paused;speed=prior.speed;$('speed').textContent=speed+'×';$('demo').textContent='Swarm demo';tab=0;world();save()}
+$('demo').onclick=()=>demo(10000)
+$('exitDemo').onclick=()=>{
+ s=real;real=null;paused=prior.paused;speed=prior.speed;$('speed').textContent=speed+'×';$('exitDemo').hidden=true;$('demo').hidden=false;tab=0;world();save()
+}
 $('strategy').innerHTML=strategies.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')
 $('strategy').onchange=e=>{s.strategy=+e.target.value;rebalance(true);if(s.strategy===5)tab=2;menu()}
 $('miningRegion').innerHTML=miningRegions.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')
@@ -1868,6 +1872,7 @@ sky.onpointerup=e=>{
  }
  drag=null}
 paused=!!s.paused
+initTutorial()
 if(s.cargo){s.cash+=s.cargo;s.total+=s.cargo;delete s.cargo}
 world()
 if(s.time&&!paused){
@@ -1883,6 +1888,7 @@ function frame(now){
  let dt=Math.min(.1,(now-last)/1000);last=now
  if(!paused)step(dt*speed)
  if(!$('surface').open)draw(paused?0:dt*speed);frames++
+ if(activeHint?.target?.startsWith('@')&&!tutorialGuide.hidden)placeTutorial()
  if(now-tick>=1000){
  tune(frames*1000/(now-tick))
  if($('options').open)$('renderStats').textContent=visibleCount.toLocaleString()+' on screen · '+detailShips.length.toLocaleString()+' detailed · '+fleetBackend+' · '+Math.round(frames*1000/(now-tick))+' FPS'
