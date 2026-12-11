@@ -308,20 +308,49 @@ function orbitalPanel(width,height,color){
  for(let col=0;col<2;col++)c.fillRect(-width/2+.7+col*width/2,-height/2+.7+row*height/4,width/2-1.3,height/4-1.1)
  }
 }
-function drawIndustry(){
+// District positions follow the land visible in the Earth sprite.
+const earthDistricts=[[-13,-16,-.4],[-22,-14,1],[-6,-13,-.3],[-1,11,.9],
+ [5,24,1.1],[-17,-9,.45],[-19,-23,.5],[-9,-20,.35],[7,19,.8],[-4,5,1]]
+let earthLights,earthLightsKey
+function drawEarthLights(){
  const levels=s.industry.levels
- c.save()
- c.scale(earthScale,earthScale)
- for(let i=0;i<10;i++){
+ const key=levels.join(',')
+ if(key!==earthLightsKey){
+ earthLightsKey=key
+ earthLights=document.createElement('canvas')
+ earthLights.width=earthLights.height=432
+ const light=earthLights.getContext('2d')
+ light.setTransform(4,0,0,4,216,216)
+ for(let i=0;i<earthDistricts.length;i++){
  if(!levels[i])continue
- const a=i*2.4+.3
- c.fillStyle=['#ffc987','#60f9ff','#e391ff','#ff9851','#95bbff'][i%5]
- for(let j=0;j<6+levels[i]*4;j++){
- const radius=22+i%5*4+7*Math.sin(j*5)
- c.fillRect(Math.cos(a+Math.sin(j)*.27)*radius,Math.sin(a+Math.sin(j)*.27)*radius,1.2,1.2)
+ const [x,y,angle]=earthDistricts[i]
+ const spread=1+Math.sqrt(levels[i])*.56
+ light.save();light.translate(x,y);light.rotate(angle)
+ const glow=light.createRadialGradient(0,0,0,0,0,spread*1.65)
+ glow.addColorStop(0,'#ffb86f88');glow.addColorStop(.38,'#ffb86f35');glow.addColorStop(1,'#ffc27c00')
+ light.fillStyle=glow
+ light.fillRect(-spread*2,-spread*2,spread*4,spread*4)
+ light.strokeStyle='#ffc38296';light.lineWidth=.15
+ for(let road=-1;road<=1;road++){
+ light.beginPath();light.moveTo(-spread,road*spread*.32)
+ light.quadraticCurveTo(0,road*spread*.32+.5,spread,road*spread*.25);light.stroke()
+ }
+ for(let j=0;j<9+levels[i]*5;j++){
+ const radius=Math.sqrt((j+.5)/(9+levels[i]*5))*spread
+ const a=j*2.39996+i
+ light.fillStyle=j%7===0?'#fff2c2ec':'#ffd49ba8'
+ light.beginPath()
+ light.arc(Math.cos(a)*radius,Math.sin(a)*radius*.57,j%7===0?.24:.13,0,Math.PI*2)
+ light.fill()
+ }
+ light.restore()
  }
  }
- c.restore()
+ const radius=54*earthScale
+ c.drawImage(earthLights,-radius,-radius,radius*2,radius*2)
+}
+function drawIndustry(){
+ drawEarthLights()
  for(let i=3;i<7;i++){
  const radius=dockRadius+62+(i-3)*20
  for(let j=0;j<s.builds[i];j++){
