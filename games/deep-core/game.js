@@ -292,53 +292,15 @@ function moveToMiningSector(d,b,sector){
  b.sectorFleet[sector]++
  }
  d.i=sector;d.t=0
- d.surfaceTransfer=Math.hypot(d.x-b.x,d.y-b.y)<b.size*1.25+d.hover+20
-}
-function moveAroundSurface(d,b,distance){
- const x=d.x-b.x,y=d.y-b.y
- const radius=Math.hypot(x,y)
- const angle=Math.atan2(y,x)
- const targetX=d.tx-b.x,targetY=d.ty-b.y
- const target=Math.atan2(targetY,targetX)
- const turn=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
- if(Math.abs(turn)<1e-6){
- d.surfaceTransfer=false
- return false
- }
- const sectorAngle=tau/64
- const sector=Math.floor((angle+tau)%tau/sectorAngle)
- const direction=Math.sign(turn)
- const ahead=(sector+direction+64)%64
- const margin=2+Math.min(4,d.hover*.2)
- // Look one sector ahead so we can approach a ridge from an empty sector.
- // Limit each turn to one sector, so even a large offline step cannot skip a ridge.
- const clearance=Math.max(remainingSurface(b,sector),remainingSurface(b,ahead))+margin
- const desiredRadius=Math.max(clearance,Math.min(radius,Math.hypot(targetX,targetY)))
- const radialStep=Math.min(distance,Math.abs(desiredRadius-radius))
- const nextRadius=radius+Math.sign(desiredRadius-radius)*radialStep
- const turnStep=Math.min(Math.abs(turn),sectorAngle,(distance-radialStep)/Math.max(nextRadius,1))
- const next=angle+direction*turnStep
- d.x=b.x+Math.cos(next)*nextRadius;d.y=b.y+Math.sin(next)*nextRadius
- if(turnStep===Math.abs(turn))d.surfaceTransfer=false
- return true
-}
-function remainingSurface(b,sector){
- const j=b.outerVein[sector]
- if(j<0)return 0
- const layers=b.kind?b.state.depth[sector]:b.layers
- return b.size*(j+1-b.state.removed[sector][j]/b.unitsPerVein)/layers
 }
 function scanColumn(b,i){
  const st=b.state
  let j=st.depth[i]-1
- while(j>=0&&st.removed[i][j]>=b.unitsPerVein)j--
- b.outerVein[i]=j
  while(j>=0&&(st.removed[i][j]>=b.unitsPerVein||minerals[b.grid[i][j]][2]>power()))j--
  b.target[i]=j
 }
 function survey(b){
  b.available=0;b.worth=0;b.work=0;b.counts=minerals.map(()=>0)
- b.outerVein=new Int16Array(64)
  b.sectorFleet??=new Uint32Array(64)
  for(let i=0;i<64;i++){
  for(let j=0;j<b.state.depth[i];j++)if(b.state.removed[i][j]<b.unitsPerVein){
@@ -510,7 +472,7 @@ function paintWorldSurface(g,b){
 function snapshot(){
  s.fields=bodies.map(b=>b.state)
  s.outerOrbits=true
- s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag,!!d.surfaceTransfer])
+ s.transit=ships.map(d=>[d.k,Math.round(d.x),Math.round(d.y),d.id,d.pin,d.n,d.load,+d.home,d.i,Math.round(d.t*10),d.bag])
 }
 function save(){
  if(real)return
@@ -546,7 +508,7 @@ function world(){
  let st=bodies[0].state;st.depth=st.depth.map(n=>Math.ceil(n*f));bodies[0]=spawn(0,st)
  }
  delete s.depth;s.piles=[]
- }else for(let [k,x,y,id,pin,n,load,home,i,t,bag,surfaceTransfer] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,surfaceTransfer,t:t/10,tx:x,ty:y})
+ }else for(let [k,x,y,id,pin,n,load,home,i,t,bag] of s.transit)ships.push({k,x,y,id,pin,n,load,home,i,bag,t:t/10,tx:x,ty:y})
  s.transit=[];reroute=false;syncFleet()
  fit();menu()
 }
@@ -572,7 +534,6 @@ function route(d,id){
  d.id=id;d.t=0
  d.retryRoute=0
  d.holding=false
- d.surfaceTransfer=false
  const site=bodies[id]
  const rim=site?.rim
  if(rim?.length&&d.k!==1){
@@ -760,7 +721,6 @@ function step(dt){
  let angle=(d.i+d.offset)*tau/64,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
- if(!returning&&k!==1&&d.surfaceTransfer&&mineable(b)&&moveAroundSurface(d,b,travel[k]))continue
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
  if(l>move+(k===1&&!returning?reach:0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
