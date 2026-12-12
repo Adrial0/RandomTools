@@ -16,6 +16,7 @@ function fmt(n,decimals=0){
 }
 const key='deep-core-1', fresh=()=>({stage:1,stock:Array(10).fill(0),builds:[0,0,0],awards:[],diamonds:0,nextEvent:90,cash:0,ore:0,bays:0,storage:0,piles:[],transit:[],drop:false,units:[0,0,0,0],mothership:newMothership(),tech:[0,0,0],cores:0,perks:{},auto:false,total:0})
 let s=fresh(),real=null,tab=0,batch=1,paused=false,speed=1,zoom=1,x=0,y=0,tracking=false,ships=[],dust=[],income=0,rate=0
+let backgroundSince=null
 try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
 
 const colors=['#65efcb','#ffc165','#ff7798','#b991ff','#64cdff','#ff9045','#9cff71','#cb8cff']
@@ -703,7 +704,7 @@ function snapshot(){
 }
 function save(){
  if(real)return
- try{snapshot();localStorage.setItem(key,JSON.stringify({...s,time:Date.now(),paused}));$('status').title='Saved'}catch{$('status').title='Save unavailable'}
+ try{snapshot();localStorage.setItem(key,JSON.stringify({...s,time:backgroundSince??Date.now(),paused}));$('status').title='Saved'}catch{$('status').title='Save unavailable'}
 }
 function world(){
  resetMaterialFlow()
@@ -2100,19 +2101,41 @@ paused=!!s.paused
 if(!s.time&&!count())tab=7
 initTutorial()
 if(s.cargo){s.cash+=s.cargo;s.total+=s.cargo;delete s.cargo}
-world()
-if(s.time&&!paused){
- let seconds=Math.min(offlineHours()*3600,(Date.now()-s.time)/1000)
- if(seconds>30){
- let before=s.cash
+function catchUpIdle(since){
+ if(since==null||paused||real)return
+ const seconds=Math.min(offlineHours()*3600,(Date.now()-since)/1000)
+ if(seconds<=0)return
+ const before=s.total
  // Replay actual trips with a bounded number of simulation updates.
- let interval=Math.max(.25,seconds/Math.min(60000,3000000/count()))
- offlineFactory=true;for(let t=0;t+interval<=seconds;t+=interval)step(interval);offlineFactory=false
- $('note').textContent='Offline deliveries +₡ '+fmt(s.cash-before);setTimeout(()=>$('note').textContent='',7000);save()}}
+ const steps=Math.min(60000,Math.floor(3000000/Math.max(1,count())),Math.ceil(seconds/.25))
+ offlineFactory=true
+ try{for(let i=0;i<steps;i++)step(seconds/steps)}
+ finally{offlineFactory=false}
+ if(seconds>=30){
+  $('note').textContent='Idle deliveries +₡ '+fmt(s.total-before)
+  setTimeout(()=>$('note').textContent='',7000)
+ }
+ save()
+}
+world()
+catchUpIdle(s.time)
 let last=performance.now(),tick=last,frames=0,update=0
+function updateTabVisibility(){
+ if(document.hidden){
+  if(backgroundSince==null){backgroundSince=Date.now();save()}
+ }else if(backgroundSince!=null){
+  const since=backgroundSince
+  backgroundSince=null
+  catchUpIdle(since)
+  last=tick=performance.now();frames=0;update=0
+  hud()
+ }
+}
+document.addEventListener('visibilitychange',updateTabVisibility)
+updateTabVisibility()
 function frame(now){
  let dt=Math.min(.1,(now-last)/1000);last=now
- if(!paused)step(dt*speed)
+ if(!paused&&backgroundSince==null)step(dt*speed)
  if(!$('surface').open)draw(paused?0:dt*speed);frames++
  if(activeHint?.target?.startsWith('@')&&!tutorialGuide.hidden)placeTutorial()
  if(now-tick>=1000){
