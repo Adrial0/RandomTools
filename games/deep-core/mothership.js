@@ -139,6 +139,7 @@ function moveMothership(d,tx,ty,dt){
 function stepMothership(dt){
  if(real)return
  const d=s.mothership
+ const wasMining=d.mining
  d.mining=false
  if(d.mode==='docked')return
  if(d.mode==='site')handleFullShip(d,bodies[d.site])
@@ -153,15 +154,16 @@ function stepMothership(dt){
  }
  const b=bodies[d.site]
  if(!b||!unlocked(b)||b.state.off){orderMothershipHome();return}
+ if(wasMining&&b.spinPeriod&&mineable(b))carryWithSurface(d,b)
  const tauSector=tau/b.sectors
- const bearing=(Math.atan2(d.y-b.y,d.x-b.x)+tau)%tau
- const bearingSector=Math.floor(bearing/tauSector)
+ const bearing=Math.atan2(d.y-b.y,d.x-b.x)
+ const bearingSector=surfaceSector(b,bearing)
  const drill=mineable(b)&&d.n<shipCapacity()
  if(drill&&(d.sector==null||!b.openFace[d.sector])){
   const origin=d.sector??bearingSector
   d.sector=b.openFace[origin]?origin:nearestSector(b,origin,1)
  }
- const angle=drill?(d.sector+.5)*tauSector:bearing
+ const angle=drill?(d.sector+.5)*tauSector+b.spin:bearing
  const j=drill?b.target[d.sector]:-1
  const radius=j>=0?b.size*(b.kind?b.surfaceProfile[d.sector]:(j+1-b.state.removed[d.sector][j]/b.unitsPerVein)/b.layers)+16:b.size+25
  if(!moveMothership(d,b.x+radius*Math.cos(angle),b.y+radius*Math.sin(angle),dt)||!drill)return

@@ -43,10 +43,10 @@ const asteroidCount=sites.length
 for(const site of sites)site[2]+=520
 // Extended orbits reuse the same mining, cargo and assignment systems.
 const outerWorlds=[
- {kind:'Moon',radius:900,layers:48,vein:880,palette:['#f0f6ff','#9baabf','#38455d']},
- {kind:'Moon',radius:1160,layers:56,vein:1280,palette:['#ffefcf','#be8f64','#48304b']},
- {kind:'Planet',radius:2040,layers:64,vein:2600,palette:['#d1fff6','#398da0','#162743']},
- {kind:'Planet',radius:2640,layers:76,vein:3800,palette:['#ffe3bb','#b476a8','#242245']}
+ {kind:'Moon',radius:900,layers:48,vein:880,spinPeriod:760,palette:['#f0f6ff','#9baabf','#38455d']},
+ {kind:'Moon',radius:1160,layers:56,vein:1280,spinPeriod:-1120,palette:['#ffefcf','#be8f64','#48304b']},
+ {kind:'Planet',radius:2040,layers:64,vein:2600,spinPeriod:2150,palette:['#d1fff6','#398da0','#162743']},
+ {kind:'Planet',radius:2640,layers:76,vein:3800,spinPeriod:3020,palette:['#ffe3bb','#b476a8','#242245']}
 ]
 sites.push(
  ['Selene','Titanium',4600,2.4,90,6,193],
@@ -424,6 +424,21 @@ function position(b){
  b.r=nearEventOrbit+15*Math.sin(f*Math.PI)
  }
  b.x=Math.cos(a)*b.r;b.y=Math.sin(a)*b.r
+ if(b.spinPeriod){
+  const spin=(s.clock-s.spinStart)/b.spinPeriod%1*tau
+  const delta=spin-b.spin
+  b.spin=spin
+  b.spinCos=Math.cos(delta);b.spinSin=Math.sin(delta)
+ }
+}
+function carryWithSurface(d,b){
+ const x=d.x-b.x+b.driftX,y=d.y-b.y+b.driftY
+ d.x=b.x+x*b.spinCos-y*b.spinSin
+ d.y=b.y+x*b.spinSin+y*b.spinCos
+}
+function surfaceSector(b,angle){
+ const turn=(angle-b.spin)/tau
+ return Math.floor((turn-Math.floor(turn))*b.sectors)%b.sectors
 }
 function subdivideTerrain(state,subdivision){
  const previousDepth=state.depth
@@ -471,7 +486,7 @@ function spawn(id,old){
  state.veinSize=unitsPerVein
  }
  state.total=state.depth.reduce((a,n)=>a+n,0)*unitsPerVein
- let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,layers,unitsPerVein,sectors,subdivision,migrated,kind:world?.kind,palette:world?.palette,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
+ let b={id,rogue,name,ore,r,angle,mult,tier,hue,size,layers,unitsPerVein,sectors,subdivision,migrated,kind:world?.kind,palette:world?.palette,spinPeriod:world?.spinPeriod??(rogue?480:0),spin:0,state,left:state.depth.reduce((a,v)=>a+v),art:document.createElement('canvas'),dirty:true,assigned:0,hauling:0}
  state.removed??=state.depth.map(n=>Array(n).fill(0));state.damage??={}
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
  b.target=[];survey(b)
@@ -617,8 +632,13 @@ function drawOuterDetail(b,r){
  const detail=outerDetailPatch(b.id-asteroidCount)
  if(!detail)return
  // Only shade the part of the globe the camera can see.
- const left=Math.max(-r,-W/2/scale-x-b.x),right=Math.min(r,W/2/scale-x-b.x)
- const top=Math.max(-r,-H/2/scale-y-b.y),bottom=Math.min(r,H/2/scale-y-b.y)
+ const cos=Math.cos(b.spin),sin=Math.sin(b.spin)
+ const cx=-x-b.x,cy=-y-b.y
+ const localX=cx*cos+cy*sin,localY=cy*cos-cx*sin
+ const halfW=(W*Math.abs(cos)+H*Math.abs(sin))/(2*scale)
+ const halfH=(W*Math.abs(sin)+H*Math.abs(cos))/(2*scale)
+ const left=Math.max(-r,localX-halfW),right=Math.min(r,localX+halfW)
+ const top=Math.max(-r,localY-halfH),bottom=Math.min(r,localY+halfH)
  if(right<=left||bottom<=top)return
  c.save()
  c.clip(b.detailClip)
@@ -634,13 +654,14 @@ function drawOuterDetail(b,r){
  }
  c.restore()
 }
+const outerMiningSlot=d=>d.i+(d.offset-.5)*6
 function outerApproach(d,b){
  // Fan out along the contour while keeping each miner's ore assignment.
- const slot=d.i+(d.offset-.5)*6
+ const slot=outerMiningSlot(d)
  const i=Math.floor(slot),fraction=slot-i,n=b.sectors
  const a=b.surfaceProfile[(i+n)%n],c=b.surfaceProfile[(i+n+1)%n]
  const radius=b.size*(a+(c-a)*fraction)+9+d.hover*.8
- const angle=(slot+.5)*tau/n
+ const angle=(slot+.5)*tau/n+b.spin
  d.tx=b.x+Math.cos(angle)*radius;d.ty=b.y+Math.sin(angle)*radius
 }
 function paintWorldSurface(g,b){
@@ -692,6 +713,7 @@ function world(){
  defaults()
  s.powerLevel??=real?9:0
  s.clock??=0;s.range??=real?maxRange:0;s.strategy??=0
+ s.spinStart??=s.clock
  s.orbitAdvance??=0
  s.miningRegion??=0
  if(!s.outerOrbits){
@@ -721,7 +743,7 @@ function world(){
  }else for(let [k,x,y,id,pin,n,load,home,i,t,bag,holdTurn] of s.transit){
  const body=bodies[id]
  if(body?.migrated)i=i*body.subdivision+ships.length%body.subdivision
- ships.push({k,x,y,id,pin,n,load,home,i,bag,holdTurn,t:t/10,tx:x,ty:y})
+ ships.push({k,x,y,id,pin,n,load,home,i,bag,holdTurn,t:t/10,tx:x,ty:y,attached:body?.spinPeriod&&k!==1&&!home&&t>0?body:null})
  }
  s.transit=[];reroute=false;syncFleet()
  fit();menu()
@@ -746,6 +768,7 @@ function syncFleet(){
 function route(d,id){
  if(d.id===id)return
  d.id=id;d.t=0
+ d.attached=null
  d.nextSectorSearch=0
  d.retryRoute=0
  d.holding=false
@@ -897,7 +920,7 @@ function step(dt){
  // The staging slot already spreads the fleet around this orbit. Start
  // mining along that bearing, even if the replacement arrived mid-flight.
  if(d.holdTurn!=null){
- const sector=Math.floor(d.holdTurn*b.sectors)%b.sectors
+ const sector=surfaceSector(b,d.holdTurn*tau)
  d.i=b.openFace[sector]?sector:nearestSector(b,sector,d.offset<.5?1:-1)
  d.holdTurn=null;d.t=0
  }
@@ -944,6 +967,10 @@ function step(dt){
  }
  }}
  let returning=d.home||!b
+ if(d.attached){
+  if(!returning&&d.attached===b&&mineable(b))carryWithSurface(d,b)
+  else d.attached=null
+ }
  const shipCargo=k===1&&!returning?shipPickup(b):null
  if(returning){
  let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
@@ -958,7 +985,7 @@ function step(dt){
  const angle=d.offset*tau,r=16+d.hover*.4
  d.tx=s.mothership.x+Math.cos(angle)*r;d.ty=s.mothership.y+Math.sin(angle)*r
  }else if(k===1){
- let angle=(d.i+d.offset)*tau/b.sectors,r=b.size+d.hover+4
+ let angle=(d.i+d.offset)*tau/b.sectors+b.spin,r=b.size+d.hover+4
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
@@ -983,7 +1010,8 @@ function step(dt){
  d.nextSectorSearch=s.clock+.3+d.offset
  }
  if(sector===d.i){
- d.x+=b.driftX||0;d.y+=b.driftY||0;d.tx=d.x;d.ty=d.y
+ if(d.attached!==b){d.x+=b.driftX||0;d.y+=b.driftY||0}
+ d.tx=d.x;d.ty=d.y
  continue
  }
  }else sector=nearestSector(b,d.i,direction)
@@ -991,7 +1019,7 @@ function step(dt){
  }
  if(b.kind)outerApproach(d,b)
  else{
- let angle=(d.i+d.offset)*tau/b.sectors,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/b.layers+(k===2?19:k>=4&&k!==5?14:2)
+ let angle=(d.i+d.offset)*tau/b.sectors+b.spin,r=d.hover+b.size*(b.target[d.i]+1-b.state.removed[d.i][b.target[d.i]]/b.unitsPerVein)/b.layers+(k===2?19:k>=4&&k!==5?14:2)
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
  }
  }
@@ -1003,6 +1031,7 @@ function step(dt){
  if(d.home){if(k===1)output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;if(k===1)route(d,-1)}
  continue}
  if(k!==1&&!mineable(b))continue
+ if(k!==1&&b.spinPeriod)d.attached=b
  if(k===1){
  const st=shipCargo||b.state
  if(!st.n)continue
@@ -1501,7 +1530,9 @@ function drawWormholeArrival(b,r,progress){
  const radius=r*92/120*eased
  c.globalAlpha=opacity*Math.min(1,eased*2)
  const y=r*.21*eased*(1-eased)
- c.drawImage(art.outerSurface,disk.x,disk.y,disk.width,disk.height,-radius,y-radius,2*radius,2*radius)
+ c.save();c.translate(0,y);c.rotate(b.spin)
+ c.drawImage(art.outerSurface,disk.x,disk.y,disk.width,disk.height,-radius,-radius,2*radius,2*radius)
+ c.restore()
  }
  c.globalAlpha=opacity*energy*.7
  c.rotate(-.22);c.scale(1,.38)
@@ -1777,7 +1808,9 @@ function droneIsDrilling(d){
  return d.t>0&&!d.home&&d.k!==1&&d.id>=0&&Math.abs(d.x-d.tx)+Math.abs(d.y-d.ty)<.1
 }
 function heading(d,drill){
- return drill?(d.i+d.offset)*tau/(bodies[d.id]?.sectors||64)+Math.PI:Math.atan2(d.ty-d.y,d.tx-d.x)
+ if(!drill)return Math.atan2(d.ty-d.y,d.tx-d.x)
+ const b=bodies[d.id],slot=b.kind?outerMiningSlot(d)+.5:d.i+d.offset
+ return slot*tau/b.sectors+b.spin+Math.PI
 }
 function drone(d,r,effects){
  const tint=d.home&&s.perks.gate?'#ce98ff':colors[d.k]
@@ -1875,11 +1908,13 @@ function draw(dt){
  }
  if(b.rogue&&b.left)glow(76,'#ff9656b0')
  if(b.kind==='Planet'&&b.left)glow(r*.95,b.palette[1]+'66')
- c.drawImage(b.art,-r,-r,r*2,r*2)
- if(b.kind){
- drawOuterDetail(b,r)
- if(!scanning)drawWormholeArrival(b,r,wormholeProgress(b))
- }
+ if(b.spinPeriod){
+  c.save();c.rotate(b.spin)
+  c.drawImage(b.art,-r,-r,r*2,r*2)
+  if(b.kind)drawOuterDetail(b,r)
+  c.restore()
+ }else c.drawImage(b.art,-r,-r,r*2,r*2)
+ if(b.kind&&!scanning)drawWormholeArrival(b,r,wormholeProgress(b))
  if(b.id===selected){
  for(let i=0;i<4;i++){
  let a=phase*.12+i*tau/4
