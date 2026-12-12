@@ -1626,8 +1626,10 @@ function earth(){
  arc(dockRadius+16,a,a+.6,'#82deff88',1)
  }
  orbitArt()
- if(art.terra.naturalWidth)c.drawImage(art.terra,-radius,-radius,radius*2,radius*2)
- else {c.beginPath();c.arc(0,0,48*earthScale,0,tau);c.fillStyle='#1267af';c.fill()}
+ if(!drawRotatingTerra(radius)){
+  if(art.terra.naturalWidth)c.drawImage(art.terra,-radius,-radius,radius*2,radius*2)
+  else {c.beginPath();c.arc(0,0,48*earthScale,0,tau);c.fillStyle='#1267af';c.fill()}
+ }
  drawIndustry();orbitalDocks()
  if(delivery>0)arc(dockRadius+12+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
  c.scale(1/scale,1/scale);c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
