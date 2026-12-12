@@ -194,8 +194,8 @@ function enterOrbit(old){
  dirty=reroute=true
 }
 function departOrbit(){
- const planet=bodies.pop()
  if(s.mothership.site===rogueId)orderMothershipHome()
+ const planet=bodies.pop()
  if(s.fleetTarget===rogueId)s.fleetTarget=null
  for(let d of ships){
  if(d.pin===rogueId)d.pin=-1
@@ -685,6 +685,7 @@ function save(){
 }
 function world(){
  resetMaterialFlow()
+ shipHandoffs.length=0
  followIndex=0
  refreshModels()
  output.fill(0);unitSeconds.fill(0)
@@ -781,10 +782,11 @@ function arrivalTime(d,b){
 }
 function replenishmentTime(b){
  const remaining=Math.max(0,respawnDelay()-b.state.delay)
- if(!b.state.n)return remaining
+ const loose=siteLooseOre(b)
+ if(!loose)return remaining
  // Allow time for the last cargo to clear before respawn can begin.
  const collectionRate=(b.cargoRate||0)+10*s.builds[2]
- return built(6)?remaining:collectionRate?remaining+b.state.n/collectionRate:Infinity
+ return built(6)&&!shipPickup(b)?remaining:collectionRate?remaining+loose/collectionRate:Infinity
 }
 function canStageAt(d,b){
  return b&&!b.rogue&&!b.left&&unlocked(b)&&!b.state.off&&inMiningRegion(b)&&
@@ -840,9 +842,11 @@ function rebalance(redirect=false){
 function dispatch(capacity){
  let best=0,id=-1
  for(let b of bodies){
- let pending=b.state.n-b.hauling*capacity
+ const cargo=shipPickup(b),ore=b.state.n+(cargo?.n||0)
+ let pending=ore-b.hauling*capacity
  if(pending<=0)continue
- let score=pending*b.state.priority*b.supply/b.r
+ const valueWeight=s.industry.route===2?(b.state.cash+(cargo?.cash||0))/ore:1
+ let score=pending*b.state.priority*b.supply*valueWeight/b.r
  if(score>best){best=score;id=b.id}
  }
  return id
@@ -862,8 +866,9 @@ function step(dt){
  b.extractedSinceSample=b.collectedSinceSample=0
  }
  let priority=0
- for(let m=0;m<10;m++)if(b.state.ores?.[m])priority=Math.max(priority,urgency[m])
- b.supply=(priority||1)*(s.industry.route===2?b.state.cash/(b.state.n||1):1)
+ const pickup=shipPickup(b)
+ for(let m=0;m<10;m++)if(b.state.ores?.[m]||pickup?.ores[m])priority=Math.max(priority,urgency[m])
+ b.supply=priority||1
  if((s.builds[2]||built(6))&&b.state.n){
  let st=b.state;st.pull=built(6)?st.n:(st.pull||0)+dt*10*s.builds[2]
  let n=Math.min(st.n,Math.floor(st.pull))
@@ -874,7 +879,7 @@ function step(dt){
  b.driftX=b.x-previousX;b.driftY=b.y-previousY
  b.hauling=b.assigned=b.staged=b.extractors=b.holdSlots=0
  b.sectorFleet.fill(0)
- if(!b.rogue&&!b.left&&!b.state.n){
+ if(!b.rogue&&!b.left&&!siteLooseOre(b)){
  b.state.delay+=dt
  if(b.state.delay>=respawnDelay()){
  let state={...b.state,depth:null,gen:b.state.gen+1,shipFracture:false,shipScanned:false,shipPocket:null}
@@ -911,14 +916,14 @@ function step(dt){
  if(d.pin>=0){
  let fixed=bodies[d.pin]
  // A reserved hauler may rescue a stranded final load when its own depot is empty.
- let rescue=!fixed.state.n&&bodies.find(q=>!q.available&&q.state.n&&(!q.hauling||q===b))
+ let rescue=!siteLooseOre(fixed)&&bodies.find(q=>!q.available&&siteLooseOre(q)&&(!q.hauling||q===b))
  route(d,rescue?rescue.id:d.pin);b=bodies[d.id]
  }
- else if(!b||!b.state.n){
+ else if(!b||!siteLooseOre(b)){
  if(b)b.hauling--
  let id=dispatch(capacity);route(d,id);b=bodies[id];if(b)b.hauling++
  }
- if(b&&b.state.n)active++
+ if(b&&siteLooseOre(b))active++
  }else{
  if(!keepsTarget(d)&&(!d.retryRoute||s.clock>=d.retryRoute)){
  const previous=b
@@ -939,6 +944,7 @@ function step(dt){
  }
  }}
  let returning=d.home||!b
+ const shipCargo=k===1&&!returning?shipPickup(b):null
  if(returning){
  let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
@@ -948,6 +954,9 @@ function step(dt){
  if((d.x-px)**2+(d.y-py)**2<(d.x-d.tx)**2+(d.y-d.ty)**2){d.tx=px;d.ty=py}
  }
  if(d.home&&k===1)active++
+ }else if(shipCargo){
+ const angle=d.offset*tau,r=16+d.hover*.4
+ d.tx=s.mothership.x+Math.cos(angle)*r;d.ty=s.mothership.y+Math.sin(angle)*r
  }else if(k===1){
  let angle=(d.i+d.offset)*tau/b.sectors,r=b.size+d.hover+4
  d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
@@ -987,7 +996,7 @@ function step(dt){
  }
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
- if(l>move+(k===1&&!returning?reach+(b===beaconSite?40:0):0)){
+ if(l>move+(shipCargo?5:k===1&&!returning?reach+(b===beaconSite?40:0):0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
  if(returning){
@@ -995,11 +1004,15 @@ function step(dt){
  continue}
  if(k!==1&&!mineable(b))continue
  if(k===1){
- let st=b.state
+ const st=shipCargo||b.state
  if(!st.n)continue
  d.t+=dt
  if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=(b===beaconSite?3:6)){
  d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0
+ if(shipCargo){
+  markShipHandoff(d,+Object.keys(d.bag)[0]||0)
+  if(!st.n)s.mothership.pickup=null
+ }
  b.collectedSinceSample=(b.collectedSinceSample||0)+d.n
  if((known('remote')&&rnd()<.2)||s.industry.mk[1]>=5&&rnd()<(s.industry.mk[1]===7?.5:.25)){
  output[1]+=d.n;deliver(d.load,d.n,d.bag);d.bag=null;d.load=d.n=0;d.home=false;route(d,-1)
@@ -1009,7 +1022,7 @@ function step(dt){
  if((d.t+=dt)>=timings[k]*drillEffort(b))extract(b,d)
  }
  }
- for(let b of bodies)loose+=b.state.n
+ for(let b of bodies)loose+=siteLooseOre(b)
  if((elapsed+=dt)>=1){
  history.push([mined,delivered,elapsed,dropped,output.slice(),unitSeconds.slice()])
  output.fill(0);unitSeconds.fill(0)
@@ -1101,20 +1114,21 @@ function reserve(k,add){
 }
 function siteHud(){
  let b=bodies[selected],st=b.state
+ const loose=siteLooseOre(b)
  $('sector').textContent='Terra orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
  $('fleetTargetBadge').hidden=s.fleetTarget!==selected
  const navName=$('siteNavName')
  if(navName.textContent!==b.name)navName.textContent=b.name
  $('bar').value=1-b.left/st.total;$('percent').textContent=(b.left?label(b):'Depleted')+' · '+Math.floor(100*(1-b.left/st.total))+'%'
- $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):st.n?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
+ $('left').textContent=!unlocked(b)?'Out of range':b.left?(b.available?fmt(b.available)+' mineable · '+fmt(b.left-b.available)+' locked':'Needs '+fmt(nextPower(b))+' power'):loose?'Collecting cargo':(b.staged?'Holding for respawn · ':b.kind?'New '+b.kind.toLowerCase()+' in ':'New rock in ')+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.rogue)$('left').textContent=Math.ceil(s.nextEvent)+'s left · '+fmt(b.available)+' mineable'
  if(unlocked(b)&&wormholeProgress(b)>0)$('left').textContent='Wormhole arrival · '+Math.ceil(respawnDelay()-st.delay)+'s'
  if(b.kind&&unlocked(b)&&b.left&&!b.rim.length)$('left').textContent='Upgrade drill power to clear the surface'
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
- $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power in Colony':'')
+ $('siteInfo').textContent=b.available+' mineable · '+loose+' awaiting pickup'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power in Colony':'')
  $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value()*(i===6&&won(3)?1.1:1),1)+' · '+fmt(hp)+' hardness<br>'+(req>sitePower(b)?'🔒 Needs '+fmt(req)+' power':cycles(i,b)+' cycle'+(cycles(i,b)===1?'':'s')+' per ore')+'</p></div>').join('')
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
@@ -1190,7 +1204,7 @@ parentSkill.beacon='offline'
 const shipPrestigePaths=[
  ['Cargo','#ffcf83',[
   ['shipBays','Expanded Bays',1,'Permanently add 24 ore to the mothership hold.',1],
-  ['shipDepot','Orbital Depot',3,'Enable Auto handoff in the Ship panel. Full loads go into the local hauler pickup pool, and the ship keeps mining as the queue clears.',1]
+  ['shipDepot','Orbital Depot',3,'Enable Auto handoff in the Ship panel. Haulers fly to the mothership to collect queued loads while it keeps mining.',1]
  ]],
  ['Prospecting','#74efd3',[
   ['shipProspect','Prospector',1,'Mothership cargo earns 25% more credits and new survey pockets contain 50% more ore.',1],
@@ -1456,7 +1470,7 @@ function glow(r,color){
 }
 const arrivalWindow=4.5
 function wormholeProgress(b){
- if(!b.kind||b.left||b.state.n)return 0
+ if(!b.kind||b.left||siteLooseOre(b))return 0
  return Math.max(0,Math.min(1,1-(respawnDelay()-b.state.delay)/arrivalWindow))
 }
 function drawWormholeArrival(b,r,progress){
@@ -1874,6 +1888,7 @@ function draw(dt){
  arc(r,0,tau,'#71ebcf50',1)
  }
  if(b.state.n)drawLooseOre(b,r)
+ if(b.left&&b.state.shipFracture)arc(r+4/scale,-2.45,-.72,'#b99aff70',1.5)
  if((scale>.34||b.id===selected||b.rogue)&&(unlocked(b)||b.id===selected||zoom<.94))tag(b.name,unlocked(b)?(b.available?label(b):b.left?'PWR '+fmt(nextPower(b)):'Empty'):'Locked',r+17/scale,b.id===selected)
  c.restore()
  }

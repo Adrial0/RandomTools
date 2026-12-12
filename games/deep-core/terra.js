@@ -4,6 +4,7 @@ terraSurface.src='terra-surface.png'
 const terraDisk=document.createElement('canvas')
 const terraContext=terraDisk.getContext('2d')
 let terraColor,terraLight,terraLightKey,terraProjection,terraFrame,terraLastTurn=-1
+let terraReadbackUnavailable=false
 const terraCities=[
  [.32,.43,-.6],[.40,.39,-.2],[.25,.26,.7],[.45,.17,-.4],[.79,.39,.7],
  [.84,.56,-.6],[.40,.69,.25],[.54,.70,-.3],[.60,.79,.2],[.74,.51,.5],
@@ -84,17 +85,27 @@ function renderTerra(turn){
  terraLastTurn=turn
 }
 function drawRotatingTerra(radius){
- if(!terraSurface.naturalWidth)return false
+ if(terraReadbackUnavailable||!terraSurface.naturalWidth)return false
  const projected=radius*scale
  if(Math.abs(x*scale)>W/2+projected||Math.abs(y*scale)>H/2+projected)return true
  if(!terraColor){
   const map=document.createElement('canvas')
   map.width=terraSurface.naturalWidth;map.height=terraSurface.naturalHeight
-  const g=map.getContext('2d')
-  g.drawImage(terraSurface,0,0)
-  terraColor=g.getImageData(0,0,map.width,map.height).data
+  const g=map.getContext('2d',{willReadFrequently:true})
+  try{
+   g.drawImage(terraSurface,0,0)
+   const pixels=g.getImageData(0,0,map.width,map.height).data
+   // A blocked or blank canvas read must never replace the visible globe.
+   let valid=false
+   for(let i=0;i<32;i++){
+    const p=Math.floor((.14+i/44)*map.width*map.height)*4
+    if(pixels[p+3]>200&&Math.max(pixels[p],pixels[p+1],pixels[p+2])>30){valid=true;break}
+   }
+   if(!valid){terraReadbackUnavailable=true;return false}
+   terraColor=pixels
+  }catch{terraReadbackUnavailable=true;return false}
  }
- terraCityMap()
+ try{terraCityMap()}catch{terraReadbackUnavailable=true;return false}
  const size=projected<70?128:projected<140?224:projected<260?384:640
  if(terraDisk.width!==size||!terraProjection)projectTerra(size)
  const turn=Math.floor(((phase/180+.84)%1)*terraSurface.naturalWidth)

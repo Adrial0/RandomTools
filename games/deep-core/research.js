@@ -32,7 +32,7 @@ const disciplines=[
  ['Mothership','#65efcb',[
  ['shipScan','Deep Scanner',20,60,{0:20},[],'Survey a nearby site for hidden ore pockets, 15 data and 25% more mothership cargo value until it respawns.'],
  ['shipFracture','Fracture Drill',90,180,{11:8},['shipScan'],'Expose the next mineral tier at a nearby site for the entire fleet until the site respawns.'],
- ['shipTransfer','Orbital Transfer',120,240,{10:10,11:10},['shipScan','haul'],'Hand off mothership cargo to the local hauler pickup pool without returning to Terra.']
+ ['shipTransfer','Orbital Transfer',120,240,{10:10,11:10},['shipScan','haul'],'Queue cargo for haulers to collect directly from the mothership without returning to Terra.']
  ]]
 ]
 const projectMap=Object.fromEntries(disciplines.flatMap(b=>b[2].map(p=>[p[0],p])))

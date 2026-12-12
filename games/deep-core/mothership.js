@@ -40,29 +40,50 @@ let piloting=false
 function orderMothershipSite(b){
  if(real||!b||!unlocked(b)||b.state.off)return false
  const d=s.mothership
- if(d.site!==b.id){d.sector=null;d.t=0}
+ if(d.site!==b.id){releaseShipPickup();d.sector=null;d.t=0}
  d.site=b.id;d.mode='site';d.mining=false
  return true
 }
 function orderMothershipHome(){
  const d=s.mothership
  if(d.mode==='docked')return false
+ releaseShipPickup()
  d.mode='home';d.mining=false;d.site=null;d.sector=null;d.t=0
  return true
 }
 function clearShipCargo(d){d.n=0;d.load=0;d.bag={}}
+function shipPickup(b){
+ const cargo=s.mothership.pickup
+ return cargo?.n&&b&&cargo.site===b.id?cargo:null
+}
+const siteLooseOre=b=>b.state.n+(shipPickup(b)?.n||0)
 function queueShipCargo(d,b){
- const st=b.state
- st.ores??=Array(10).fill(0)
- for(const [ore,count] of Object.entries(d.bag))st.ores[ore]+=count
- st.n+=d.n;st.cash+=d.load;dropped+=d.n
+ const cargo=d.pickup??={site:b.id,n:0,cash:0,ores:Array(10).fill(0)}
+ for(const [ore,count] of Object.entries(d.bag))cargo.ores[ore]+=count
+ cargo.n+=d.n;cargo.cash+=d.load;dropped+=d.n
  clearShipCargo(d)
+}
+function releaseShipPickup(){
+ const d=s.mothership,cargo=d.pickup
+ if(!cargo)return
+ const st=bodies[cargo.site]?.state
+ if(st&&cargo.n){
+  st.ores??=Array(10).fill(0)
+  cargo.ores.forEach((n,i)=>{st.ores[i]+=n})
+  st.n+=cargo.n;st.cash+=cargo.cash
+ }
+ d.pickup=null
+}
+const shipHandoffs=[]
+function markShipHandoff(drone,ore){
+ if(!graphics.effects||offlineFactory||shipHandoffs.length>=16)return
+ shipHandoffs.push({x:drone.x,y:drone.y,start:s.clock,ore})
 }
 function handleFullShip(d,b){
  if(d.n<shipCapacity())return
  if(s.perks.shipDepot&&d.autoDepot&&s.units[1]&&shipNearby(b)&&!b.state.off&&
   ships.some(ship=>ship.k===1&&(ship.pin<0||ship.pin===b.id))){
-  if(b.state.n<=Math.max(hold()*2,d.n))queueShipCargo(d,b)
+  if((shipPickup(b)?.n||0)<=Math.max(hold()*2,d.n))queueShipCargo(d,b)
   return
  }
  if(d.returnOnFull)orderMothershipHome()
@@ -178,7 +199,7 @@ function shipAction(action){
   notify('Fracture opened · '+b.name+' now supports '+fmt(sitePower(b))+' drill power')
  }
  if(action==='transfer'&&known('shipTransfer')&&s.units[1]&&shipNearby(b)&&d.n){
-  queueShipCargo(d,b);notify('Cargo awaiting haulers at '+b.name)
+  queueShipCargo(d,b);notify('Haulers can collect cargo from the mothership')
  }
  menu();save()
  if(action==='pilot'&&piloting&&matchMedia('(max-width:800px)').matches)sky.scrollIntoView({block:'start'})
@@ -233,6 +254,7 @@ function mothershipHud(){
   const pocket=b?.state.shipPocket
   if(pocket?.left)$('shipStatus').textContent+=' · Hidden pocket '+fmt(pocket.left)+' '+minerals[pocket.mineral][0]
   if(mothershipBeaconSite())$('shipStatus').textContent+=' · Logistics Beacon active'
+  if(d.pickup?.n)$('shipStatus').textContent+=' · '+fmt(d.pickup.n)+' ore queued for haulers'
   $('shipCargo').max=shipCapacity();$('shipCargo').value=d.n
   const abilities=[['scan','shipScan','Scan deposits',b?.left&&!b.state.shipScanned],['fracture','shipFracture',s.perks.shipVeins?'Open deep veins':'Fracture the surface',canFracture(b)],['transfer','shipTransfer','Transfer cargo to haulers',s.units[1]&&d.n]]
   const panel=$('shipAbilities')
@@ -286,6 +308,20 @@ function drawMothership(){
  if(real)return
  const d=s.mothership,size=Math.max(1,Math.min(38,16/scale))
  mothershipArt??=paintMothership()
+ if(mothershipBeaconSite()){
+  const radius=Math.max(22/scale,size*1.65)
+  arcAtShip(radius,'#87eacf48',1)
+  arcAtShip(radius*(1.12+.16*(.5+.5*Math.sin(phase*1.6))),'#87eacf20',1)
+ }
+ for(let i=shipHandoffs.length-1;i>=0;i--){
+  const event=shipHandoffs[i],elapsed=(s.clock-event.start)/.65
+  if(elapsed>=1||elapsed<0){shipHandoffs.splice(i,1);continue}
+  c.save();c.globalAlpha=1-elapsed;c.strokeStyle='#ffdda7';c.lineWidth=1/scale
+  c.beginPath();c.moveTo(d.x,d.y);c.lineTo(event.x,event.y);c.stroke()
+  const width=7/scale
+  c.drawImage(oreFragment(event.ore),d.x+(event.x-d.x)*elapsed-width/2,d.y+(event.y-d.y)*elapsed-width/2,width,width)
+  c.restore()
+ }
  c.save();c.translate(d.x,d.y);c.rotate(d.heading);c.scale(size,size)
  if(d.mode!=='docked'&&!d.mining&&graphics.effects){
   const exhaust=c.createLinearGradient(-1.85,0,-.94,0)
@@ -297,6 +333,11 @@ function drawMothership(){
   }
  }
  c.drawImage(mothershipArt,-1.2,-.8,2.4,1.6)
+ c.restore()
+}
+function arcAtShip(radius,color,width){
+ c.save();c.translate(s.mothership.x,s.mothership.y)
+ arc(radius,0,tau,color,width)
  c.restore()
 }
 document.addEventListener('click',e=>{
