@@ -160,17 +160,54 @@ function mothershipHud(){
   button.disabled=s.cash<shipUpgradePrice(i)||!enough(shipUpgradeOre(i))
  })
 }
+let mothershipArt
+function paintMothership(){
+ const hull=document.createElement('canvas')
+ hull.width=288;hull.height=192
+ const g=hull.getContext('2d')
+ g.translate(144,96);g.scale(120,120)
+ const plate=(points,fill,edge)=>{
+  g.beginPath();g.moveTo(...points[0])
+  for(const point of points.slice(1))g.lineTo(...point)
+  g.closePath();g.fillStyle=fill;g.fill()
+  if(edge){g.strokeStyle=edge;g.lineWidth=.018;g.stroke()}
+ }
+ const armor=g.createLinearGradient(0,-.58,0,.58)
+ armor.addColorStop(0,'#b7c8d7');armor.addColorStop(.27,'#667f96')
+ armor.addColorStop(.51,'#283b52');armor.addColorStop(.78,'#405972');armor.addColorStop(1,'#283147')
+ plate([[1.11,0],[.46,-.3],[.18,-.53],[-.68,-.65],[-.96,-.47],[-.91,.47],[-.68,.65],[.18,.53],[.46,.3]],armor,'#8aa9bd')
+ for(const side of [-1,1]){
+  g.save();g.scale(1,side)
+  plate([[-1.01,.27],[-.91,.57],[-.62,.69],[-.18,.61],[.09,.44],[-.46,.27]],'#253951','#7896ac')
+  plate([[-.79,.35],[-.75,.55],[-.57,.61],[-.22,.55],[-.36,.39]],'#526d83')
+  g.fillStyle='#142436'
+  for(let i=0;i<4;i++)g.fillRect(-.72+i*.08,.43,.038,.095)
+  g.fillStyle='#66e9df';g.fillRect(-1,.34,.048,.15)
+  g.fillStyle=side<0?'#ffc176':'#8df5ff';g.fillRect(-.56,.627,.16,.032)
+  g.restore()
+ }
+ plate([[.97,0],[.26,-.245],[-.59,-.21],[-.83,0],[-.59,.21],[.26,.245]],'#314d66','#7d9eb2')
+ plate([[.81,0],[.29,-.125],[.02,-.095],[-.04,0],[.02,.095],[.29,.125]],'#10465d','#6ce8e5')
+ plate([[.72,-.011],[.29,-.084],[.09,-.062],[.29,-.039]],'#c5fff1')
+ g.fillStyle='#e0b572'
+ for(let i=0;i<3;i++)g.fillRect(-.63+i*.105,-.035,.058,.07)
+ return hull
+}
 function drawMothership(){
  if(real)return
- const d=s.mothership,size=Math.max(1,Math.min(32,13/scale))
+ const d=s.mothership,size=Math.max(1,Math.min(38,16/scale))
+ mothershipArt??=paintMothership()
  c.save();c.translate(d.x,d.y);c.rotate(d.heading);c.scale(size,size)
- if(d.mode!=='docked'){
-  c.fillStyle='#6affdc88';c.beginPath();c.moveTo(-.8,-.25);c.lineTo(-1.6,0);c.lineTo(-.8,.25);c.fill()
+ if(d.mode!=='docked'&&!d.mining&&graphics.effects){
+  const exhaust=c.createLinearGradient(-1.85,0,-.94,0)
+  exhaust.addColorStop(0,'#44dddb00');exhaust.addColorStop(1,'#a1fff1cc')
+  c.fillStyle=exhaust
+  for(const side of [-1,1]){
+   const y=side*.42
+   c.beginPath();c.moveTo(-1.85,y);c.lineTo(-.94,y-.1);c.lineTo(-.94,y+.1);c.fill()
+  }
  }
- c.fillStyle='#17364c';c.strokeStyle='#8ed9dd';c.lineWidth=.075
- c.beginPath();c.moveTo(1.14,0);c.lineTo(.36,-.52);c.lineTo(-.74,-.67);c.lineTo(-.58,-.3);c.lineTo(-.94,-.24);c.lineTo(-.94,.24);c.lineTo(-.58,.3);c.lineTo(-.74,.67);c.lineTo(.36,.52);c.closePath();c.fill();c.stroke()
- c.fillStyle='#c6f1ef';c.beginPath();c.moveTo(.86,0);c.lineTo(.15,-.2);c.lineTo(-.55,-.13);c.lineTo(-.55,.13);c.lineTo(.15,.2);c.closePath();c.fill()
- c.fillStyle='#f4c878';c.fillRect(-.76,-.48,.3,.1);c.fillRect(-.76,.38,.3,.1)
+ c.drawImage(mothershipArt,-1.2,-.8,2.4,1.6)
  c.restore()
 }
 document.addEventListener('click',e=>{
