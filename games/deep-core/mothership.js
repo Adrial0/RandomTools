@@ -45,6 +45,47 @@ function orderMothershipHome(){
  return true
 }
 function clearShipCargo(d){d.n=0;d.load=0;d.bag={}}
+const soundButton=document.getElementById('gameSound')
+const soundKey='deep-core-sound'
+let soundMuted=false,dockingAudio
+try{soundMuted=localStorage.getItem(soundKey)==='muted'}catch{}
+function showSoundSetting(){
+ soundButton.textContent='Sound effects · '+(soundMuted?'Off':'On')
+}
+function enableSound(){
+ if(soundMuted)return
+ const Audio=window.AudioContext||window.webkitAudioContext
+ if(!Audio)return
+ try{
+  dockingAudio??=new Audio()
+  if(dockingAudio.state!=='running')dockingAudio.resume().catch(()=>{})
+ }catch{}
+}
+showSoundSetting()
+document.addEventListener('pointerup',enableSound)
+document.addEventListener('keydown',enableSound)
+soundButton.onclick=()=>{
+ soundMuted=!soundMuted
+ try{localStorage.setItem(soundKey,soundMuted?'muted':'on')}catch{}
+ if(soundMuted&&dockingAudio?.state==='running')dockingAudio.suspend().catch(()=>{})
+ else enableSound()
+ showSoundSetting()
+}
+function playDockingChime(){
+ const audio=dockingAudio
+ if(soundMuted||audio?.state!=='running')return
+ const start=audio.currentTime
+ for(const [i,frequency] of [440,554.37,659.25].entries()){
+  const at=start+i*.115
+  const note=audio.createOscillator(),volume=audio.createGain()
+  note.type='sine';note.frequency.value=frequency
+  volume.gain.setValueAtTime(.001,at)
+  volume.gain.exponentialRampToValueAtTime(.115,at+.022)
+  volume.gain.exponentialRampToValueAtTime(.001,at+.34)
+  note.connect(volume);volume.connect(audio.destination)
+  note.start(at);note.stop(at+.35)
+ }
+}
 function moveMothership(d,tx,ty,dt){
  const dx=tx-d.x,dy=ty-d.y,dist=Math.hypot(dx,dy),travel=shipSpeed()*dt
  if(dist>1)d.heading=Math.atan2(dy,dx)
@@ -63,6 +104,7 @@ function stepMothership(dt){
   if(moveMothership(d,dockRadius*Math.cos(angle),dockRadius*Math.sin(angle),dt)){
    if(d.n){const n=d.n;deliver(d.load,n,d.bag);clearShipCargo(d);notify('Mothership unloaded '+fmt(n)+' ore')}
    d.mode='docked'
+   playDockingChime()
   }
   return
  }
