@@ -7,10 +7,13 @@ const shipUpgrades=[
  ['Impulse engines','Fly 20% faster per level.',55,1.95],
  ['Drill array','Drill 20% faster and increase strike strength per level.',65,2]
 ]
-const shipCapacity=()=>24+12*s.mothership.levels[0]
-const shipSpeed=()=>28*1.2**s.mothership.levels[1]*(during(1)?2:1)
-const shipDrill=()=>2*1.25**s.mothership.levels[2]
-const shipCycle=()=>1.25/(1.2**s.mothership.levels[2]*techFactor(1))
+const cargoFactor=level=>1+.5*level
+const speedUpgradeFactor=level=>1.2**level
+const strikeFactor=level=>1.25**level
+const shipCapacity=()=>24*cargoFactor(s.mothership.levels[0])
+const shipSpeed=()=>28*speedUpgradeFactor(s.mothership.levels[1])*(during(1)?2:1)
+const shipDrill=()=>2*strikeFactor(s.mothership.levels[2])
+const shipCycle=()=>1.25/(speedUpgradeFactor(s.mothership.levels[2])*techFactor(1))
 const shipYield=b=>(b.state.shipScanned?1.25:1)*(s.perks.shipProspect?1.25:1)
 const shipUpgradePrice=i=>Math.ceil(shipUpgrades[i][2]*shipUpgrades[i][3]**s.mothership.levels[i])
 const shipUpgradeOre=i=>({0:5+5*s.mothership.levels[i]})
@@ -123,6 +126,15 @@ function buyShipUpgrade(i){
  s.cash-=price;spend(ore);s.mothership.levels[i]++
  menu();save()
 }
+function shipUpgradeTotals(i,level){
+ const stats=[
+  [['Cargo capacity',cargoFactor]],
+  [['Flight speed',speedUpgradeFactor]],
+  [['Drill speed',speedUpgradeFactor],['Strike strength',strikeFactor]]
+ ]
+ const percent=factor=>'+'+((factor-1)*100).toLocaleString('en',{maximumFractionDigits:2})+'%'
+ return stats[i].map(([label,factor])=>'<p>'+label+' <strong>'+percent(factor(level))+'</strong> → '+percent(factor(level+1))+' next level</p>').join('')
+}
 function mothershipPanel(){
  const d=s.mothership
  return '<article class="shipCockpit"><b>Mothership</b><p id="shipStatus"></p><progress id="shipCargo" aria-label="Mothership cargo"></progress>'+
@@ -132,7 +144,7 @@ function mothershipPanel(){
   '<button id="shipFollow" aria-pressed="false">Follow mothership</button>'+
   '<label class="shipCheck"><input type="checkbox" id="shipAuto" '+(d.returnOnFull?'checked':'')+'> Return when full</label>'+
   '<div id="shipAbilities"></div></article>'+
-  '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name,detail],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p>'+detail+'</p>'+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
+  '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name,detail],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p>'+detail+'</p>'+shipUpgradeTotals(i,d.levels[i])+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
   '<button data-study="shipScan">Mothership research ↗</button><button class="pathLink" data-path="shipProspect">Mothership prestige perks ↗</button>'
 }
 function mothershipHud(){
