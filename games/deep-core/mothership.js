@@ -7,10 +7,17 @@ const shipUpgrades=[
  ['Impulse engines',55,1.95],
  ['Drill array',65,2]
 ]
-const cargoFactor=level=>1+.5*level
+const cargoCapacityByLevel=[24]
+function regularShipCapacity(level){
+ while(cargoCapacityByLevel.length<=level){
+  const previous=cargoCapacityByLevel.at(-1)
+  cargoCapacityByLevel.push(previous+Math.max(12,Math.ceil(previous*.15)))
+ }
+ return cargoCapacityByLevel[level]
+}
 const speedUpgradeFactor=level=>1.2**level
 const strikeFactor=level=>1.25**level
-const shipCapacity=(extra=0)=>24*cargoFactor(s.mothership.levels[0]+extra)+(s.perks.shipBays?24:0)
+const shipCapacity=(extra=0)=>regularShipCapacity(s.mothership.levels[0]+extra)+(s.perks.shipBays?24:0)
 const shipSpeed=(extra=0)=>28*speedUpgradeFactor(s.mothership.levels[1]+extra)*(during(1)?2:1)
 const shipDrill=(extra=0)=>2*strikeFactor(s.mothership.levels[2]+extra)
 const shipCycle=(b,extra=0)=>1.25*Math.sqrt(b?drillEffort(b):1)/(speedUpgradeFactor(s.mothership.levels[2]+extra)*techFactor(1))
@@ -218,7 +225,7 @@ function shipActualStats(b){
  const preview=(stat,unit)=>number(stat(0))+' → <strong class="upgradeNext">'+number(stat(1))+'</strong> '+unit
  const damage=extra=>(b?sitePower(b):power())*shipDrill(extra)
  return [
-  'Hold · '+preview(shipCapacity,'ore'),
+  'Hold · '+preview(shipCapacity,'ore')+(s.perks.shipBays?' · Includes +24 from Expanded Bays':''),
   'Flight · '+preview(shipSpeed,'km/s')+(during(1)?' · Solar flare':''),
   'Cycle'+(b?' at '+b.name:' at asteroids')+' · '+preview(extra=>shipCycle(b,extra),'s'),
   'Drill damage · '+preview(damage,'per strike')
