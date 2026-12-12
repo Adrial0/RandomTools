@@ -144,7 +144,7 @@ function milestones(){
  }).join('')
 }
 function inventory(){
- return '<article><b>Earth stockpile</b><p>Delivered ore earns credits and stays here for construction.</p>'+minerals.map(([name,,,price,hue,sat],i)=>'<div class="material"><span style="color:hsl('+hue+' '+sat+'% 74%)">◆ '+name+'</span><b>'+s.stock[i].toLocaleString()+'</b></div>').join('')+'</article>'
+ return '<article><b>Terra stockpile</b><p>Delivered ore earns credits and stays here for construction.</p>'+minerals.map(([name,,,price,hue,sat],i)=>'<div class="material"><span style="color:hsl('+hue+' '+sat+'% 74%)">◆ '+name+'</span><b>'+s.stock[i].toLocaleString()+'</b></div>').join('')+'</article>'
 }
 function loadOre(st,n){
  const bag={}
@@ -1077,13 +1077,13 @@ function sitePanel(){
   (miningFleet||targeted?'<button id="fleetOrder" '+(validFleetTarget(b)?'':'disabled')+'>'+(targeted?'Resume auto routing':'Send miners here')+'</button>':'')+
   (activeSite&&!targeted?'<p>Fleet target · '+activeSite.name+'</p>':'')+
   (!validFleetTarget(b)?'<p>'+(unlocked(b)?'Enable mining at this site first.':'This site is out of range.')+'</p>':'')+'</div>'
- if(!real&&validFleetTarget(b))html+='<div class="shipSite"><button '+(miningFleet?'':'class="shipLaunch" ')+'data-ship="mine">Mine with mothership</button><button data-ship="home">Return to Earth</button></div>'
+ if(!real&&validFleetTarget(b))html+='<div class="shipSite"><button '+(miningFleet?'':'class="shipLaunch" ')+'data-ship="mine">Mine with mothership</button><button data-ship="home">Return to Terra</button></div>'
  html+='<select id="site" aria-label="Mining site">'+bodies.map(q=>'<option value="'+q.id+'" '+(q===b?'selected':'')+'>'+q.name+' · '+(q.kind?q.kind+' · ':'')+(q.left?label(q):'Depleted')+(q.id===s.fleetTarget?' · Fleet target':'')+(unlocked(q)?'':' 🔒')+'</option>').join('')+'</select>'
  if(b.rogue)html+='<p>Use + to reserve drones. Loaded cargo returns safely. Collect loose ore before departure.</p>'
  html+='<article><b>'+(b.kind?b.kind+' · ':'')+Math.round(b.r)+' km · Drill power '+fmt(sitePower(b))+'</b>'
  if(b.kind)html+='<p>'+drillEffort(b)+'× drilling time per cycle at this site</p>'
  html+='<p id="siteInfo"></p>'+(b.rogue?'':'<div id="deposits"></div>')+'</article>'
- if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' on Earth.</p>'
+ if(!unlocked(b))return html+'<p>Upgrade Communications to level '+(b.tier+1)+' in Colony.</p>'
  if(!b.left&&!b.rogue)return html
  html+='<div class="row">Priority<select id="priority" class="push">'+['Low','Normal','High'].map((a,i)=>'<option value="'+[.5,1,2][i]+'" '+(st.priority===[.5,1,2][i]?'selected':'')+'>'+a+'</option>').join('')+'</select></div><article><small>Reserved / routed</small>'
  for(let k=0;k<8;k++)if(s.units[k])html+='<div class="row assign">'+names[k]+'<strong class="push" id="assigned'+k+'"></strong><button data-remove="'+k+'">−</button><button data-add="'+k+'">+</button></div>'
@@ -1100,7 +1100,7 @@ function reserve(k,add){
 }
 function siteHud(){
  let b=bodies[selected],st=b.state
- $('sector').textContent='Earth orbit · '+bodies.filter(unlocked).length+' in range'
+ $('sector').textContent='Terra orbit · '+bodies.filter(unlocked).length+' in range'
  $('target').textContent=b.name
  $('fleetTargetBadge').hidden=s.fleetTarget!==selected
  const navName=$('siteNavName')
@@ -1113,7 +1113,7 @@ function siteHud(){
  if(!$('siteInfo'))return
  let pins=Array(8).fill(0),routed=Array(8).fill(0),free=Array(8).fill(0)
  for(let d of ships){if(d.pin===selected)pins[d.k]++;if(d.id===selected)routed[d.k]++;if(d.pin<0)free[d.k]++}
- $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power on Earth':'')
+ $('siteInfo').textContent=b.available+' mineable · '+st.n+' loose'+(b.available?' · ~'+Math.round(cycle(b))+'s per trip':b.left?' · Upgrade drill power in Colony':'')
  $('deposits').innerHTML=minerals.map(([name,hp,req,price,hue,sat],i)=>!b.counts[i]?'':'<div style="margin-top:10px"><b style="color:hsl('+hue+' '+sat+'% 73%)">◆ '+name+'</b> · '+b.counts[i]+' left<p>₡'+fmt(price*value()*(i===6&&won(3)?1.1:1),1)+' · '+fmt(hp)+' hardness<br>'+(req>sitePower(b)?'🔒 Needs '+fmt(req)+' power':cycles(i,b)+' cycle'+(cycles(i,b)===1?'':'s')+' per ore')+'</p></div>').join('')
  document.querySelectorAll('[data-add]').forEach(el=>{
  let k=+el.dataset.add;$('assigned'+k).textContent=pins[k]+' / '+routed[k];el.disabled=!free[k]||st.off;el.previousElementSibling.disabled=!pins[k]})
@@ -1157,7 +1157,7 @@ const perks=[
  ['convoy','Launch convoy',1,'Start each run with four miners and a hauler in drop mode. Adds four miners and a hauler now.'],
  ['yield','Ore premium',1,'Add 20% to the base value of newly mined ore.',true],
  ['lab','Research archive',2,'Keep the research lab open from the start of every run.'],
- ['gate','Return gate',3,'Loaded miners and haulers fly back to Earth at four times their normal speed.'],
+ ['gate','Return gate',3,'Loaded miners and haulers fly back to Terra at four times their normal speed.'],
  ['beacon','Asteroid beacon',2,'Call in another asteroid 15 seconds after the last pickup instead of waiting 90 seconds.']
 ]
 // The same prerequisite graph drives the view and purchase checks.
@@ -1190,8 +1190,8 @@ const industrialPaths=[
  ['Mothership',[['shipProspect','Prospector',1,'Mothership cargo earns 25% more credits and new survey pockets contain 50% more ore.',1],['shipCommand','Fleet Commander',2,'Drones at the site your mothership is mining deal 20% more drill damage.',1]]],
  ['Research',[['archive','Blueprint archive',2,'Keep your first two completed projects per level after prestige, in completion order.',10],['campus','Permanent campus',3,'Retain one Research Center level after prestige per level.',8]]],
  ['Production',[['industry','Industrial expertise',1,'+10% factory production per level.',20],['recycle','Recycling',2,'+2% chance per batch to recover its inputs per level.',15],['temporal','Temporal processing',2,'+10% offline factory throughput per level.',10]]],
- ['Construction',[['assembly','Efficient assembly',1,'−2% drone materials per level, rounded per unit. Minimum one of each input.',20],['engineering','Mega engineering',2,'−2% stage materials per level.',15],['inherit','Industrial inheritance',3,'Keep one additional level of each Earth upgrade after prestige per level.',10]]],
- ['Fleet control',[['logistics','Advanced logistics',1,'+15% hauler capacity per level.',15],['smart','Smart manufacturing',2,'Set output limits in Earth factories.',1],['shipyard','Automated shipyards',3,'Select drone classes in Retrofits. Build one per selected class every five seconds when affordable.',1]]]
+ ['Construction',[['assembly','Efficient assembly',1,'−2% drone materials per level, rounded per unit. Minimum one of each input.',20],['engineering','Mega engineering',2,'−2% stage materials per level.',15],['inherit','Industrial inheritance',3,'Keep one additional level of each Colony upgrade after prestige per level.',10]]],
+ ['Fleet control',[['logistics','Advanced logistics',1,'+15% hauler capacity per level.',15],['smart','Smart manufacturing',2,'Set output limits in Terra factories.',1],['shipyard','Automated shipyards',3,'Select drone classes in Retrofits. Build one per selected class every five seconds when affordable.',1]]]
 ]
 for(const [,path] of industrialPaths)path.forEach(([id,name,price,info,max],i)=>{
  perks.push([id,name,price,info,max>1,max])
@@ -1252,7 +1252,7 @@ function prestigeProgressHud(){
  button.textContent='Prestige for '+fmt(earned)+' core'+(earned===1?'':'s')
 }
 function prestigePanel(){
- let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p id="coreMining"></p><progress id="coreProgress" max="1" aria-label="Progress toward the next core"></progress><p id="coreNext"></p><p>Mine 38,400 ore for 0.18 cores of progress. Fully clearing a site adds 0.02. Prestige awards whole cores.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Earth upgrade. Keep cores, stock, factories, structures and achievements. Research resets except for the first '+(2*perkLevel('archive'))+' projects and '+perkLevel('campus')+' center levels. Data and active projects reset.</p><button id="reset"></button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p id="coreMining"></p><progress id="coreProgress" max="1" aria-label="Progress toward the next core"></progress><p id="coreNext"></p><p>Mine 38,400 ore for 0.18 cores of progress. Fully clearing a site adds 0.02. Prestige awards whole cores.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Colony upgrade. Keep cores, stock, factories, structures and achievements. Research resets except for the first '+(2*perkLevel('archive'))+' projects and '+perkLevel('campus')+' center levels. Data and active projects reset.</p><button id="reset"></button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
  for(const [name,path] of industrialPaths)html+='<button class="pathLink" data-path="'+path[0][0]+'" style="--path:#f8c679"><b>'+name+'</b><span>Industry ↗</span></button>'
  for(const [name,root,classes,color] of branches){
  html+='<button class="pathLink" data-path="'+root+'" style="--path:'+color+'"><b>'+name+'</b><span>'+classes.map(k=>names[k]).join(' · ')+' ↗</span></button>'
@@ -1273,7 +1273,7 @@ function unlockPerk(id){
 }
 function prestige(){
  let gain=reward()
- if(real||!gain||!confirm('Prestige for '+gain+' core(s)? Reset drones, credits, cargo, asteroids, Earth upgrades, data and active projects. Keep archived blueprints and permanent campus levels. Factory levels, retrofits, stock, structures, inherited levels and unused cores carry over.'))return
+ if(real||!gain||!confirm('Prestige for '+gain+' core(s)? Reset drones, credits, cargo, asteroids, Colony upgrades, data and active projects. Keep archived blueprints and permanent campus levels. Factory levels, retrofits, stock, structures, inherited levels and unused cores carry over.'))return
  const previous=s
  s={...fresh(),research:retainResearch(previous.research),industry:s.industry,stock:s.stock,builds:s.builds,awards:s.awards,cleared:s.cleared,diamonds:s.diamonds,cores:s.cores+gain,perks:{...s.perks}}
  s.miningRegion=previous.miningRegion
@@ -1314,7 +1314,7 @@ function fleetStats(){
  }
 }
 function menu(){
- const panels=real?[['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]]:[['Ship',7],['Fleet',0],['Earth',1],['Sites',2],['Prestige',3]]
+ const panels=real?[['Fleet',0],['Colony',1],['Sites',2],['Prestige',3]]:[['Ship',7],['Fleet',0],['Colony',1],['Sites',2],['Prestige',3]]
  $('tabs').style.gridTemplateColumns='repeat('+panels.length+',minmax(0,1fr))'
  $('tabs').innerHTML=panels.map(([name,i])=>'<button class="'+(tab===i?'on':'')+'" aria-pressed="'+(tab===i)+'" data-tab="'+i+'">'+name+'</button>').join('')
  $('dispatchControls').hidden=tab!==0&&tab!==2
@@ -1328,7 +1328,7 @@ function menu(){
  html+='<article class="unit" style="--accent:'+colors[i]+'"><div class="row"><div class="ship" style="background-position:'+((i%4)*100/3)+'% '+(i<4?0:100)+'%"></div><div><b>'+names[i]+' · Mk '+(1+s.industry.mk[i])+'</b><p>'+info[i]+'</p></div><strong class="push">'+s.units[i]+'</strong></div>'
  if(available(i)||s.units[i])html+='<div id="work'+i+'"></div>'
  if(i===1)html+=haulSelect()
- if(!i)html+='<button id="mode" '+(s.units[1]?'':'disabled')+'>Cargo · '+(s.drop?'Drop for haulers':'Deliver to Earth')+' ⇄</button><p>'+(s.units[1]?'Switch delivery mode for new ore.':'Build a hauler to enable ore drops.')+'</p>'
+ if(!i)html+='<button id="mode" '+(s.units[1]?'':'disabled')+'>Cargo · '+(s.drop?'Drop for haulers':'Deliver to Terra')+' ⇄</button><p>'+(s.units[1]?'Switch delivery mode for new ore.':'Build a hauler to enable ore drops.')+'</p>'
  html+=available(i)?'<div id="parts'+i+'"></div><button data-buy="'+i+'"></button></article>':'<button data-study="'+droneTech[i]+'">Research · '+projectMap[droneTech[i]][1]+' ↗</button></article>'
  }}
  if(tab===1){
@@ -1340,7 +1340,7 @@ function menu(){
  html+='<article><b>Drill power · '+fmt(power())+'</b><p>'+(next?'Upgrade to '+fmt(next[2])+' power to mine '+next[0]+'. Each drilling cycle removes your power from block hardness.':'All minerals unlocked.')+'</p>'+(next?'<div id="need6"></div><button data-buy="6"></button>':'')+'</article>'
  continue}
  const bonus=extra=>'+'+((techFactor(i,extra)-1)*100).toLocaleString('en',{maximumFractionDigits:2})+'%'
- const totals=i<3?'<p>Total bonus <strong>'+bonus(0)+'</strong> → '+bonus(1)+' next level</p>':''
+ const totals=i<3?'<p>Total bonus '+bonus(0)+' → <strong class="upgradeNext">'+bonus(1)+'</strong></p>':''
  html+='<article><b>'+projects[i]+' · Lv. '+(level(i)+(i===5?1:0))+'</b><p>'+details[i]+'</p>'+totals+'<div id="need'+i+'"></div><button data-buy="'+i+'"></button></article>'
  }}
  if(tab===2)html=sitePanel()
@@ -1378,7 +1378,7 @@ function hud(){
  let i=+el.dataset.buy,p=tab?upgrade(i):cost(i,batch),full=tab?(i===3&&cap()===50000||i===5&&s.range===maxRange):count()+batch>cap()
  if(!tab&&$('parts'+i))$('parts'+i).innerHTML=requirements(droneParts(i,batch))
  if(tab===1&&$('need'+i))$('need'+i).innerHTML=requirements(oreCost(i))
- el.disabled=full||s.cash<p||!enough(tab?oreCost(i):droneParts(i,batch));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks on Earth'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
+ el.disabled=full||s.cash<p||!enough(tab?oreCost(i):droneParts(i,batch));el.textContent=i===6&&tab===1&&p===0?'Emergency copper research · Free':full&&i===5?'All orbits unlocked':full?(cap()===50000?'Maximum fleet':'Expand docks in Colony'):(tab?'Upgrade':'Build ×'+batch)+' · ₡ '+fmt(p)})
  let capacity=s.units[1]*hold()*flight()*speedFactor(1)/((1+1/returnSpeed())*(bodies.filter(unlocked).reduce((n,b)=>n+b.r,0)/bodies.filter(unlocked).length-dockRadius))
  let deficit=demand-capacity
  $('metrics').innerHTML='<small>Logistics</small>'+[['Extraction',extraction.toFixed(2)+'/s'],['Haul capacity ≈',capacity.toFixed(2)+'/s'],['Delivered',collection.toFixed(2)+'/s'],['Loose ore',fmt(loose)],['Haulers busy',s.units[1]?Math.round(active/s.units[1]*100)+'%':'—'],['Miners active',s.units[0]?Math.round(working/s.units[0]*100)+'%':'—']].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(loose&&deficit>0?'<em>Shortfall ≈ '+deficit.toFixed(2)+'/s</em>':'')
@@ -1628,7 +1628,7 @@ function earth(){
  drawIndustry();orbitalDocks()
  if(delivery>0)arc(dockRadius+12+26*(1-delivery),0,tau,'rgba(111,255,212,'+delivery+')',1.5)
  c.scale(1/scale,1/scale);c.fillStyle='#d8f0ff';c.font='bold 11px monospace';c.textAlign='center'
- if(scale*54*earthScale>18)c.fillText('E A R T H',0,74*scale*earthScale+16)
+ if(scale*54*earthScale>18)c.fillText('T E R R A',0,74*scale*earthScale+16)
  c.restore()
 }
 const graphicsKey='deep-core-graphics'

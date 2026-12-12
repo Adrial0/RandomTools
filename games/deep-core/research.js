@@ -13,7 +13,7 @@ const disciplines=[
  ['cargo','Expanded racks',120,240,{10:15},['haul'],'Increase cargo capacity by 25%.'],
  ['routing','Advanced routing',350,420,{11:40},['cargo'],'Increase hauler flight speed by 20%.'],
  ['gravity','Gravity control',3000,1200,{13:100,14:50},['routing','support'],'Unlock gravity drones.'],
- ['remote','Remote unloading',4500,1500,{16:80},['gravity'],'Relay 20% of collected loads directly to Earth.']
+ ['remote','Remote unloading',4500,1500,{16:80},['gravity'],'Relay 20% of collected loads directly to Terra.']
  ]],
  ['Industry','#ffcf7e',[
  ['recipes','Advanced recipes',100,300,{11:10},[],'Enable construction of processor works and cryogenic plants.'],
@@ -32,7 +32,7 @@ const disciplines=[
  ['Mothership','#65efcb',[
  ['shipScan','Deep Scanner',20,60,{0:20},[],'Survey a nearby site for hidden ore pockets, 15 data and 25% more mothership cargo value until it respawns.'],
  ['shipFracture','Fracture Drill',90,180,{11:8},['shipScan'],'Expose the next mineral tier at a nearby site for the entire fleet until the site respawns.'],
- ['shipTransfer','Orbital Transfer',120,240,{10:10,11:10},['shipScan','haul'],'Hand off mothership cargo to the local hauler pickup pool without returning to Earth.']
+ ['shipTransfer','Orbital Transfer',120,240,{10:10,11:10},['shipScan','haul'],'Hand off mothership cargo to the local hauler pickup pool without returning to Terra.']
  ]]
 ]
 const projectMap=Object.fromEntries(disciplines.flatMap(b=>b[2].map(p=>[p[0],p])))
@@ -130,7 +130,7 @@ function selectStudy(id){
 function studyPanel(){
  const r=s.research,p=projectMap[focusTech],i=droneTech.indexOf(focusTech)
  const centerCost=labPrices[r.level]
- $('techMap').innerHTML='<div class="treeIntro"><div><small>EARTH &nbsp; / &nbsp; SCIENCE</small><h2>Research Center</h2></div><strong>'+r.done.length+' / '+Object.keys(projectMap).length+' complete</strong></div><div class="lanes">'+disciplines.map(([name,color,projects])=>
+ $('techMap').innerHTML='<div class="treeIntro"><div><small>TERRA &nbsp; / &nbsp; SCIENCE</small><h2>Research Center</h2></div><strong>'+r.done.length+' / '+Object.keys(projectMap).length+' complete</strong></div><div class="lanes">'+disciplines.map(([name,color,projects])=>
  '<div style="--branch:'+color+'"><h3>'+name+'</h3>'+projects.map(([id,title,price,,,parents],index)=>{
  const k=droneTech.indexOf(id)
  const cross=parents.filter(t=>projects[index-1]?.[0]!==t)

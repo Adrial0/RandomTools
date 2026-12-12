@@ -173,7 +173,7 @@ function buyShipUpgrade(i){
 }
 function shipActualStats(b){
  const number=value=>value.toLocaleString('en',{maximumFractionDigits:3})
- const preview=(stat,unit)=>number(stat(0))+' → '+number(stat(1))+' '+unit
+ const preview=(stat,unit)=>number(stat(0))+' → <strong class="upgradeNext">'+number(stat(1))+'</strong> '+unit
  const damage=extra=>(b?sitePower(b):power())*shipDrill(extra)
  return [
   'Hold · '+preview(shipCapacity,'ore'),
@@ -186,8 +186,8 @@ function mothershipPanel(){
  const d=s.mothership
  return '<article class="shipCockpit"><b>Mothership</b><p id="shipStatus"></p><progress id="shipCargo" aria-label="Mothership cargo"></progress>'+
   '<button id="shipPilot" data-ship="pilot" aria-pressed="'+piloting+'">'+(piloting?'Exit pilot controls':'Pilot from map')+'</button>'+
-  '<p>In pilot mode, select a site to mine or click Earth to unload.</p>'+
-  '<button data-ship="home">Return to Earth</button>'+
+  '<p>In pilot mode, select a site to mine or click Terra to unload.</p>'+
+  '<button data-ship="home">Return to Terra</button>'+
   '<button id="shipFollow" aria-pressed="false">Follow mothership</button>'+
   '<label class="shipCheck"><input type="checkbox" id="shipAuto" '+(d.returnOnFull?'checked':'')+'> Return when full</label>'+
   '<div id="shipAbilities"></div></article>'+
@@ -196,14 +196,14 @@ function mothershipPanel(){
 }
 function mothershipHud(){
  const d=s.mothership,b=bodies[d.site]
- const status=d.mode==='docked'?'Docked at Earth':d.mode==='home'?'Returning to Earth':d.n>=shipCapacity()?'Cargo hold full':d.mining?'Mining '+b?.name:'En route or holding at '+(b?.name||'site')
+ const status=d.mode==='docked'?'Docked at Terra':d.mode==='home'?'Returning to Terra':d.n>=shipCapacity()?'Cargo hold full':d.mining?'Mining '+b?.name:'En route or holding at '+(b?.name||'site')
  const cargo=fmt(d.n)+' / '+fmt(shipCapacity())+' ore'
  $('shipMapStatus').hidden=!!real||(!piloting&&d.mode==='docked')
  $('shipMapStatus').textContent=(piloting?'Pilot · ':'Ship · ')+cargo
  if($('shipStatus')){
   shipActualStats(b).forEach((label,i)=>{
    const stat=$('shipActual'+i)
-   if(stat.textContent!==label)stat.textContent=label
+   if(stat.innerHTML!==label)stat.innerHTML=label
   })
   const follow=$('shipFollow')
   const followLabel=followingMothership?'Stop following mothership':'Follow mothership'

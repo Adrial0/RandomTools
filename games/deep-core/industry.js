@@ -166,32 +166,30 @@ function autoBuild(dt){
  if(changed){syncFleet();dirty=true}
 }
 function haulSelect(depot=false){
- return '<label class="haul">Hauling <select id="'+(depot?'haulDepot':'haulMode')+'">'+haulModes.map((name,i)=>'<option value="'+i+'" '+(s.industry.route===i?'selected':'')+'>'+name+'</option>').join('')+'</select></label><p>'+['Prioritize stalled inputs, then supplies under one and five minutes.','Prefer active factory inputs.','Prioritize high-value ore.','Clear large nearby piles first.','Set ore weights in Earth → Depot.'][s.industry.route]+'</p>'
+ return '<label class="haul">Hauling <select id="'+(depot?'haulDepot':'haulMode')+'">'+haulModes.map((name,i)=>'<option value="'+i+'" '+(s.industry.route===i?'selected':'')+'>'+name+'</option>').join('')+'</select></label><p>'+['Prioritize stalled inputs, then supplies under one and five minutes.','Prefer active factory inputs.','Prioritize high-value ore.','Clear large nearby piles first.','Set ore weights in Colony → Depot.'][s.industry.route]+'</p>'
 }
 function age(){
  const n=s.industry.levels.filter(Boolean).length,b=s.builds.filter(v=>v===10).length
  return b===7?6:b>=3?5:n===10?4:n>=8?3:n>=5?2:n>=2?1:0
 }
 const eras=['Frontier','Industrial','Manufacturing','Advanced','Fusion','Planetary','Interstellar']
-function surfaceLink(){return '<button data-land="1">Visit Earth · Industry ↗</button>'}
+function surfaceLink(){return '<button data-land="1">Visit Terra · Industry ↗</button>'}
 let districtTab=0
+const isSurfaceHash=()=>location.hash==='#terra'||location.hash==='#earth'
 function openSurface(){
- if(location.hash!=='#earth')historyToEarth()
+ if(!isSurfaceHash())window.history.pushState({earth:true},'','#terra')
  if(!$('surface').open)$('surface').showModal()
  districtTab=0
  showDistrict()
 }
-function historyToEarth(){
- window.history.pushState({earth:true},'','#earth')
-}
 function syncSurface(){
- if(location.hash==='#earth')openSurface()
+ if(isSurfaceHash())openSurface()
  else if($('surface').open)$('surface').close()
 }
 window.addEventListener('hashchange',syncSurface)
 window.addEventListener('DOMContentLoaded',syncSurface)
 document.getElementById('surface').onclose=()=>{
- if(location.hash==='#earth'){
+ if(isSurfaceHash()){
  if(window.history.state?.earth)window.history.back()
  else window.history.replaceState(null,'',location.pathname+location.search)
  }
@@ -219,7 +217,7 @@ function showDistrict(){
  let h=''
  if(districtTab===4)h=studyPanel()
  else if(!districtTab){
- h='<small>Production lines · Permanent</small><p>Unlock copper and iron with Drill power in the Earth tab, then mine Nyx and Vesta. Lines use stock automatically, even offline. Keep steel and electronics ahead of demand. Pause processors and alloys when saving for upgrades.</p>'
+ h='<small>Production lines · Permanent</small><p>Unlock copper and iron with Drill power in the Colony tab, then mine Nyx and Vesta. Lines use stock automatically, even offline. Keep steel and electronics ahead of demand. Pause processors and alloys when saving for upgrades.</p>'
  h+=mills.map(([name,out,recipe],i)=>{
  const level=a.levels[i]
  return '<article id="mill'+i+'"><b>'+name+'</b><strong class="push">Lv. '+level+'</strong><p>'+Object.entries(recipe).map(([m,n])=>n+' '+materialName(m)).join(' + ')+' → 1 '+out+'</p>'+

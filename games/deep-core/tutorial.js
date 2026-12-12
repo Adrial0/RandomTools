@@ -34,14 +34,14 @@ function tutorialHints(){
  }
  if(!hintDone('shipUnload')&&!earth){
   if(s.total>0)completeHint('shipUnload')
-  else if(s.mothership.n>=3&&s.mothership.mode==='site')hint('shipUnload','Unload at Earth','Return with at least three ore to afford a miner, or wait for the hold to fill.',tab===7||tab===2?'[data-ship="home"]':tabButton(7))
+  else if(s.mothership.n>=3&&s.mothership.mode==='site')hint('shipUnload','Unload at Terra','Return with at least three ore to afford a miner, or wait for the hold to fill.',tab===7||tab===2?'[data-ship="home"]':tabButton(7))
  }
  if(!hintDone('site')){
   if(tab===2)completeHint('site')
   else if(!earth&&s.units[0]&&!piloting)hint('site','Watch your first miners','Select an asteroid to inspect its deposits.','@asteroid')
  }
  if(!earth&&!hintDone('delivery')&&s.total>0)
-  hint('delivery','Your first delivery','Unloading ore at Earth adds credits and construction materials.','#money',true)
+  hint('delivery','Your first delivery','Unloading ore at Terra adds credits and construction materials.','#money',true)
  if(!hintDone('miner')){
   if(s.units[0])completeHint('miner')
   else if(!earth&&s.cash>=cost(0,1)&&count()<cap())
@@ -60,7 +60,7 @@ function tutorialHints(){
  if(!hintDone('earth')){
   if(earth||s.research.level)completeHint('earth')
   else if(s.stock[0]>=20||hintDone('miner'))
-   hint('earth','Visit Earth','Earth is home to factories and the Research Center. '+(piloting?'Open the Earth tab to land while pilot controls are active.':'Click Earth or open its panel.'),tab===1?'[data-land]':piloting?tabButton(1):'@earth')
+   hint('earth','Visit Terra','Terra is home to factories and the Research Center. '+(piloting?'Open the Colony tab to land while pilot controls are active.':'Click Terra or open its panel.'),tab===1?'[data-land]':piloting?tabButton(1):'@earth')
  }
  if(!hintDone('center')){
   if(s.research.level)completeHint('center')

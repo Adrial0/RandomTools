@@ -31,6 +31,7 @@ header{z-index:6}
 .fleetOrder:empty{display:none}
 .shipSite .shipLaunch{width:auto;margin-top:0}
 .shipHeading{font-size:15px}
+.upgradeNext{color:#86e9a6}
 .shipCheck{display:flex;align-items:center;gap:6px;margin-top:10px;color:#a9bdd0}
 .shipCheck input{accent-color:var(--mint)}
 .shipLaunch{width:100%;margin-top:10px;background:#163933;color:#a2ffe6}
