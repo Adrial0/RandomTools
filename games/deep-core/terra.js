@@ -216,7 +216,7 @@ function renderTerra(turn){
  terraLastTurn=turn
 }
 function drawRotatingTerra(radius){
- if(!terraSurface.naturalWidth)return false
+ if(!terraSurface.complete||!terraSurface.naturalWidth)return false
  const projected=radius*scale
  if(Math.abs(x*scale)>W/2+projected||Math.abs(y*scale)>H/2+projected)return true
  const size=projected<70?128:projected<140?224:projected<260?384:640
