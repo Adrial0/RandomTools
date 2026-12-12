@@ -267,7 +267,7 @@ const mixes=[
  [3,3,4,6,8,10,12,14,27,13],[2,2,3,4,6,8,10,12,20,33]]
 const powerPrices=[15,90,450,1800,6500,22000,80000,300000,1200000]
 const power=()=>minerals[s.powerLevel][2]
-const sitePower=b=>b.state.shipFracture?minerals[Math.min(9,s.powerLevel+1)][2]:power()
+const sitePower=b=>minerals[Math.min(9,s.powerLevel+Number(b.state.shipFracture||0))][2]
 const cycles=(m,b)=>Math.ceil(minerals[m][1]/(b?sitePower(b):power()))
 function mineralAt(b,i,j){
  // Deterministic patches survive reloads and change on respawn.
@@ -882,6 +882,7 @@ function step(dt){
  }}
  }
  if(!offlineFactory)stepMothership(dt)
+ const beaconSite=mothershipBeaconSite()
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
  for(let d of ships)if(d.id>=0){
  const b=bodies[d.id]
@@ -986,7 +987,7 @@ function step(dt){
  }
  }
  let dx=d.tx-d.x,dy=d.ty-d.y,l=Math.sqrt(dx*dx+dy*dy),move=travel[k]*(d.home?back:1)
- if(l>move+(k===1&&!returning?reach:0)){
+ if(l>move+(k===1&&!returning?reach+(b===beaconSite?40:0):0)){
  d.x+=dx*move/l;d.y+=dy*move/l;continue}
  if(l<=move){d.x=d.tx;d.y=d.ty}
  if(returning){
@@ -997,7 +998,7 @@ function step(dt){
  let st=b.state
  if(!st.n)continue
  d.t+=dt
- if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=6){
+ if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=(b===beaconSite?3:6)){
  d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0
  b.collectedSinceSample=(b.collectedSinceSample||0)+d.n
  if((known('remote')&&rnd()<.2)||s.industry.mk[1]>=5&&rnd()<(s.industry.mk[1]===7?.5:.25)){
@@ -1186,14 +1187,27 @@ for(const [,root,classes] of branches)for(const k of classes){
 }
 parentSkill.gate='convoy'
 parentSkill.beacon='offline'
+const shipPrestigePaths=[
+ ['Cargo','#ffcf83',[
+  ['shipBays','Expanded Bays',1,'Permanently add 24 ore to the mothership hold.',1],
+  ['shipDepot','Orbital Depot',3,'Enable Auto handoff in the Ship panel. Full loads go into the local hauler pickup pool, and the ship keeps mining as the queue clears.',1]
+ ]],
+ ['Prospecting','#74efd3',[
+  ['shipProspect','Prospector',1,'Mothership cargo earns 25% more credits and new survey pockets contain 50% more ore.',1],
+  ['shipVeins','Deep Veins',3,'After Fracture Drill research, expose up to two higher mineral tiers at a nearby site. The fleet can keep mining them after you leave, until the site respawns.',1]
+ ]],
+ ['Fleet Support','#c6a7ff',[
+  ['shipCommand','Fleet Commander',1,'Drones at the site your mothership is mining deal 20% more drill damage.',1],
+  ['shipBeacon','Logistics Beacon',3,'While the mothership is near its assigned site, haulers there get +40 km pickup reach and a 3-second partial-load wait instead of 6 seconds.',1]
+ ]]
+]
 const industrialPaths=[
- ['Mothership',[['shipProspect','Prospector',1,'Mothership cargo earns 25% more credits and new survey pockets contain 50% more ore.',1],['shipCommand','Fleet Commander',2,'Drones at the site your mothership is mining deal 20% more drill damage.',1]]],
  ['Research',[['archive','Blueprint archive',2,'Keep your first two completed projects per level after prestige, in completion order.',10],['campus','Permanent campus',3,'Retain one Research Center level after prestige per level.',8]]],
  ['Production',[['industry','Industrial expertise',1,'+10% factory production per level.',20],['recycle','Recycling',2,'+2% chance per batch to recover its inputs per level.',15],['temporal','Temporal processing',2,'+10% offline factory throughput per level.',10]]],
  ['Construction',[['assembly','Efficient assembly',1,'−2% drone materials per level, rounded per unit. Minimum one of each input.',20],['engineering','Mega engineering',2,'−2% stage materials per level.',15],['inherit','Industrial inheritance',3,'Keep one additional level of each Colony upgrade after prestige per level.',10]]],
  ['Fleet control',[['logistics','Advanced logistics',1,'+15% hauler capacity per level.',15],['smart','Smart manufacturing',2,'Set output limits in Terra factories.',1],['shipyard','Automated shipyards',3,'Select drone classes in Retrofits. Build one per selected class every five seconds when affordable.',1]]]
 ]
-for(const [,path] of industrialPaths)path.forEach(([id,name,price,info,max],i)=>{
+for(const path of [...shipPrestigePaths.map(([, ,path])=>path),...industrialPaths.map(([,path])=>path)])path.forEach(([id,name,price,info,max],i)=>{
  perks.push([id,name,price,info,max>1,max])
  if(i)parentSkill[id]=path[i-1][0]
 })
@@ -1214,6 +1228,7 @@ function showTree(){
  '<div class="lane"><div class="emblem" style="background-position:'+((k%4)*100/3)+'% '+(k<4?0:100)+'%"></div><b>'+names[k]+'</b>'+paths[k].map(p=>node(p[0])).join('')+'</div>').join('')+'</div>'+(extra?'<div class="sideSkill"><small>Also from '+skill(root)[1]+'</small>'+node(extra)+'</div>':'')+'</div>'
  }).join('')
  tree.insertAdjacentHTML('afterbegin',industrialPaths.map(([name,path])=>'<div class="branch" style="--path:#f8c679"><h3>'+name+'</h3>'+path.map(([id])=>node(id)).join('')).map(h=>h+'</div>').join(''))
+ tree.insertAdjacentHTML('afterbegin','<div class="branch"><h3>Mothership</h3><div class="shipPrestigePaths">'+shipPrestigePaths.map(([name,color,path])=>'<div class="lane" style="--path:'+color+'"><b>'+name+'</b>'+path.map(([id])=>node(id)).join('')+'</div>').join('')+'</div></div>')
  tree.scrollTop=y
  const [id,title,price,info,repeat]=skill(inspecting),owned=maxed(id),need=parentSkill[id]
  const buy=$('learn')
@@ -1253,6 +1268,7 @@ function prestigeProgressHud(){
 }
 function prestigePanel(){
  let html='<article class="core"><small>Available cores</small><h1>✧ '+fmt(balance())+'</h1><p id="coreMining"></p><progress id="coreProgress" max="1" aria-label="Progress toward the next core"></progress><p id="coreNext"></p><p>Mine 38,400 ore for 0.18 cores of progress. Fully clearing a site adds 0.02. Prestige awards whole cores.</p><p>Reset your fleet, credits and sites. Keep up to '+perkLevel('inherit')+' levels per Colony upgrade. Keep cores, stock, factories, structures and achievements. Research resets except for the first '+(2*perkLevel('archive'))+' projects and '+perkLevel('campus')+' center levels. Data and active projects reset.</p><button id="reset"></button></article><button id="openTree">✧ Open skill tree</button><p>'+perks.filter(([id])=>s.perks[id]).length+' / '+perks.length+' skills learned · Permanent across resets</p>'
+ html+='<button class="pathLink" data-path="shipBays" style="--path:#74efd3"><b>Mothership</b><span>Cargo · Prospecting · Support ↗</span></button>'
  for(const [name,path] of industrialPaths)html+='<button class="pathLink" data-path="'+path[0][0]+'" style="--path:#f8c679"><b>'+name+'</b><span>Industry ↗</span></button>'
  for(const [name,root,classes,color] of branches){
  html+='<button class="pathLink" data-path="'+root+'" style="--path:'+color+'"><b>'+name+'</b><span>'+classes.map(k=>names[k]).join(' · ')+' ↗</span></button>'

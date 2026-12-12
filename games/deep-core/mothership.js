@@ -10,7 +10,7 @@ const shipUpgrades=[
 const cargoFactor=level=>1+.5*level
 const speedUpgradeFactor=level=>1.2**level
 const strikeFactor=level=>1.25**level
-const shipCapacity=(extra=0)=>24*cargoFactor(s.mothership.levels[0]+extra)
+const shipCapacity=(extra=0)=>24*cargoFactor(s.mothership.levels[0]+extra)+(s.perks.shipBays?24:0)
 const shipSpeed=(extra=0)=>28*speedUpgradeFactor(s.mothership.levels[1]+extra)*(during(1)?2:1)
 const shipDrill=(extra=0)=>2*strikeFactor(s.mothership.levels[2]+extra)
 const shipCycle=(b,extra=0)=>1.25*Math.sqrt(b?drillEffort(b):1)/(speedUpgradeFactor(s.mothership.levels[2]+extra)*techFactor(1))
@@ -21,6 +21,12 @@ const shipUpgradePrice=i=>{
 }
 const shipUpgradeOre=i=>({0:5+5*s.mothership.levels[i]})
 const shipNearby=b=>b&&unlocked(b)&&Math.hypot(s.mothership.x-b.x,s.mothership.y-b.y)<=b.size+105
+const fractureDepth=()=>s.perks.shipVeins?2:1
+const canFracture=b=>b?.left>b?.available&&Number(b.state.shipFracture||0)<fractureDepth()&&s.powerLevel<9
+function mothershipBeaconSite(){
+ const d=s.mothership,b=bodies[d.site]
+ return s.perks.shipBeacon&&d.mode==='site'&&shipNearby(b)?b:null
+}
 function recoverSurveyOre(b,d){
  const pocket=b.state.shipPocket
  if(!pocket?.left||d.n>=shipCapacity()||++pocket.strikes%4)return
@@ -45,6 +51,22 @@ function orderMothershipHome(){
  return true
 }
 function clearShipCargo(d){d.n=0;d.load=0;d.bag={}}
+function queueShipCargo(d,b){
+ const st=b.state
+ st.ores??=Array(10).fill(0)
+ for(const [ore,count] of Object.entries(d.bag))st.ores[ore]+=count
+ st.n+=d.n;st.cash+=d.load;dropped+=d.n
+ clearShipCargo(d)
+}
+function handleFullShip(d,b){
+ if(d.n<shipCapacity())return
+ if(s.perks.shipDepot&&d.autoDepot&&s.units[1]&&shipNearby(b)&&!b.state.off&&
+  ships.some(ship=>ship.k===1&&(ship.pin<0||ship.pin===b.id))){
+  if(b.state.n<=Math.max(hold()*2,d.n))queueShipCargo(d,b)
+  return
+ }
+ if(d.returnOnFull)orderMothershipHome()
+}
 const soundButton=document.getElementById('gameSound')
 const soundKey='deep-core-sound'
 let soundMuted=false,dockingAudio
@@ -98,7 +120,7 @@ function stepMothership(dt){
  const d=s.mothership
  d.mining=false
  if(d.mode==='docked')return
- if(d.mode==='site'&&d.returnOnFull&&d.n>=shipCapacity())orderMothershipHome()
+ if(d.mode==='site')handleFullShip(d,bodies[d.site])
  if(d.mode==='home'){
   const angle=Math.atan2(d.y,d.x)
   if(moveMothership(d,dockRadius*Math.cos(angle),dockRadius*Math.sin(angle),dt)){
@@ -131,7 +153,7 @@ function stepMothership(dt){
   extract(b,d,true)
   if(d.n>cargo)recoverSurveyOre(b,d)
  }
- if(d.n>=shipCapacity()&&d.returnOnFull)orderMothershipHome()
+ handleFullShip(d,b)
 }
 function shipAction(action){
  if(real)return
@@ -140,6 +162,7 @@ function shipAction(action){
  if(action==='home')orderMothershipHome()
  if(action==='pilot')piloting=!piloting
  if(action==='auto')d.returnOnFull=!d.returnOnFull
+ if(action==='depot'&&s.perks.shipDepot)d.autoDepot=!d.autoDepot
  if(action==='drop'&&s.units[1])s.drop=true
  if(action==='scan'&&known('shipScan')&&shipNearby(b)&&b.left&&!b.state.shipScanned){
   b.state.shipScanned=true;s.research.data+=15
@@ -150,16 +173,12 @@ function shipAction(action){
    notify('Hidden pocket · '+fmt(left)+' '+minerals[mineral][0]+' · +15 data')
   }else notify('Survey of '+b.name+' · +15 data')
  }
- if(action==='fracture'&&known('shipFracture')&&shipNearby(b)&&b.left&&b.left>b.available&&!b.state.shipFracture&&s.powerLevel<9){
-  b.state.shipFracture=true;survey(b);rebalance()
+ if(action==='fracture'&&known('shipFracture')&&shipNearby(b)&&canFracture(b)){
+  b.state.shipFracture=fractureDepth();survey(b);rebalance()
   notify('Fracture opened · '+b.name+' now supports '+fmt(sitePower(b))+' drill power')
  }
  if(action==='transfer'&&known('shipTransfer')&&s.units[1]&&shipNearby(b)&&d.n){
-  const st=b.state
-  st.ores??=Array(10).fill(0)
-  for(const [ore,count] of Object.entries(d.bag))st.ores[ore]+=count
-  st.n+=d.n;st.cash+=d.load;dropped+=d.n
-  clearShipCargo(d);notify('Cargo awaiting haulers at '+b.name)
+  queueShipCargo(d,b);notify('Cargo awaiting haulers at '+b.name)
  }
  menu();save()
  if(action==='pilot'&&piloting&&matchMedia('(max-width:800px)').matches)sky.scrollIntoView({block:'start'})
@@ -190,9 +209,10 @@ function mothershipPanel(){
   '<button data-ship="home">Return to Terra</button>'+
   '<button id="shipFollow" aria-pressed="false">Follow mothership</button>'+
   '<label class="shipCheck"><input type="checkbox" id="shipAuto" '+(d.returnOnFull?'checked':'')+'> Return when full</label>'+
+  (s.perks.shipDepot?'<label class="shipCheck"><input type="checkbox" id="shipDepot" '+(d.autoDepot?'checked':'')+'> Auto handoff to haulers</label>':'')+
   '<div id="shipAbilities"></div></article>'+
   '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p id="shipActual'+i+'"></p>'+(i===2?'<p id="shipActual3"></p>':'')+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
-  '<button data-study="shipScan">Mothership research ↗</button><button class="pathLink" data-path="shipProspect">Mothership prestige perks ↗</button>'
+  '<button data-study="shipScan">Mothership research ↗</button><button class="pathLink" data-path="shipBays">Mothership prestige perks ↗</button>'
 }
 function mothershipHud(){
  const d=s.mothership,b=bodies[d.site]
@@ -212,8 +232,9 @@ function mothershipHud(){
   $('shipStatus').textContent=status+' · '+cargo
   const pocket=b?.state.shipPocket
   if(pocket?.left)$('shipStatus').textContent+=' · Hidden pocket '+fmt(pocket.left)+' '+minerals[pocket.mineral][0]
+  if(mothershipBeaconSite())$('shipStatus').textContent+=' · Logistics Beacon active'
   $('shipCargo').max=shipCapacity();$('shipCargo').value=d.n
-  const abilities=[['scan','shipScan','Scan deposits',b?.left&&!b.state.shipScanned],['fracture','shipFracture','Fracture the surface',b?.left>b?.available&&!b.state.shipFracture&&s.powerLevel<9],['transfer','shipTransfer','Transfer cargo to haulers',s.units[1]&&d.n]]
+  const abilities=[['scan','shipScan','Scan deposits',b?.left&&!b.state.shipScanned],['fracture','shipFracture',s.perks.shipVeins?'Open deep veins':'Fracture the surface',canFracture(b)],['transfer','shipTransfer','Transfer cargo to haulers',s.units[1]&&d.n]]
   const panel=$('shipAbilities')
   for(const [action,tech,label,ready] of abilities){
    let button=panel.querySelector('[data-ship="'+action+'"]')
@@ -284,4 +305,7 @@ document.addEventListener('click',e=>{
  if(button?.dataset.ship)shipAction(button.dataset.ship)
  if(button?.dataset.shipUpgrade!=null)buyShipUpgrade(+button.dataset.shipUpgrade)
 })
-document.addEventListener('change',e=>{if(e.target.id==='shipAuto')shipAction('auto')})
+document.addEventListener('change',e=>{
+ if(e.target.id==='shipAuto')shipAction('auto')
+ if(e.target.id==='shipDepot')shipAction('depot')
+})
