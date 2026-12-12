@@ -392,7 +392,7 @@ function hit(b,d,mothership=false){
  else if(!d.k&&!s.drop){d.bag??={};d.bag[m]=(d.bag[m]||0)+1;d.n++;d.load+=price;d.home=true}
  else if(s.builds[6]&&(st.share=(st.share||0)+s.builds[6])>=10){st.share-=10;deliver(price,1,{[m]:1})}
  else{st.ores??=Array(10).fill(0);st.ores[m]++;st.n++;st.cash+=price;dropped++}
- if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65})
+ if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65,ore:m})
 }
 function extract(b,d,mothership=false){
  d.t=0
@@ -1477,6 +1477,40 @@ function drawWormholeArrival(b,r,progress){
  arc(aperture*.91,.2,Math.PI-.15,'#c3a1ff',1.25)
  c.restore()
 }
+const oreFragments=[]
+function oreFragment(ore){
+ if(oreFragments[ore])return oreFragments[ore]
+ const sprite=document.createElement('canvas')
+ sprite.width=sprite.height=32
+ const g=sprite.getContext('2d'),[,,,,hue,saturation]=minerals[ore]
+ function facet(points,light){
+  g.beginPath();g.moveTo(...points[0])
+  for(const point of points.slice(1))g.lineTo(...point)
+  g.closePath()
+  g.fillStyle='hsl('+hue+' '+Math.max(saturation,30)+'% '+light+'%)';g.fill()
+ }
+ facet([[3,16],[11,5],[21,3],[29,13],[25,24],[16,29],[6,24]],30)
+ facet([[3,16],[11,5],[21,3],[17,15]],75)
+ facet([[21,3],[29,13],[25,24],[17,15]],49)
+ facet([[3,16],[17,15],[25,24],[16,29],[6,24]],39)
+ facet([[11,5],[21,3],[17,8],[8,12]],91)
+ return oreFragments[ore]=sprite
+}
+function drawLooseOre(b,r){
+ const stock=b.state.ores,count=Math.min(25,b.state.n)
+ const size=Math.min(11/scale,Math.max(3.5,5/scale))
+ let ore=0,through=stock?.[0]||0
+ for(let i=0;i<count;i++){
+  const unit=Math.floor((i+.5)*b.state.n/count)
+  while(ore<9&&unit>=through)through+=stock?.[++ore]||0
+  const angle=i*2.4+phase*.06
+  const distance=r*(.89+(i%5)*.045)+Math.sin(i+phase*.9)*size*.7
+  const width=size*(.78+(i%4)*.16)
+  c.save();c.translate(Math.cos(angle)*distance,Math.sin(angle)*distance);c.rotate(i*1.7+phase*.35)
+  c.drawImage(oreFragment(unit<through?ore:0),-width/2,-width/2,width,width)
+  c.restore()
+ }
+}
 function tag(name,ore,offset,highlight){
  c.save();c.scale(1/scale,1/scale);c.translate(0,offset*scale)
  c.font='600 12px system-ui';c.textAlign='center'
@@ -1818,7 +1852,7 @@ function draw(dt){
  }
  arc(r,0,tau,'#71ebcf50',1)
  }
- if(b.state.n){c.fillStyle='#ffcf74';for(let i=0;i<Math.min(25,b.state.n);i++)c.fillRect(Math.cos(i*2.4+phase*.06)*r,Math.sin(i*2.4+phase*.06)*r,3,3)}
+ if(b.state.n)drawLooseOre(b,r)
  if((scale>.34||b.id===selected||b.rogue)&&(unlocked(b)||b.id===selected||zoom<.94))tag(b.name,unlocked(b)?(b.available?label(b):b.left?'PWR '+fmt(nextPower(b)):'Empty'):'Locked',r+17/scale,b.id===selected)
  c.restore()
  }
@@ -1827,8 +1861,14 @@ function draw(dt){
  eventArt(true)
  renderFleet()
  drawMothership()
-  c.fillStyle='#ffce86'
- for(let p of dust){p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt;if(graphics.effects)c.fillRect(p.x,p.y,1.5/scale,1.5/scale)}
+ for(let p of dust){
+  p.x+=p.u*dt;p.y+=p.v*dt;p.t-=dt
+  if(!graphics.effects||p.t<=0)continue
+  const width=(2+2*p.t/.65)/scale
+  c.globalAlpha=p.t/.65
+  c.drawImage(oreFragment(p.ore??0),p.x-width/2,p.y-width/2,width,width)
+ }
+ c.globalAlpha=1
  dust=dust.filter(p=>p.t>0)
  if(pulse>0)arc(60+110*(1-pulse),0,tau,'rgba(119,255,223,'+pulse+')',2)
  c.restore()
