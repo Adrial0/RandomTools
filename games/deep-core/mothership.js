@@ -10,10 +10,10 @@ const shipUpgrades=[
 const cargoFactor=level=>1+.5*level
 const speedUpgradeFactor=level=>1.2**level
 const strikeFactor=level=>1.25**level
-const shipCapacity=()=>24*cargoFactor(s.mothership.levels[0])
-const shipSpeed=()=>28*speedUpgradeFactor(s.mothership.levels[1])*(during(1)?2:1)
-const shipDrill=()=>2*strikeFactor(s.mothership.levels[2])
-const shipCycle=()=>1.25/(speedUpgradeFactor(s.mothership.levels[2])*techFactor(1))
+const shipCapacity=(extra=0)=>24*cargoFactor(s.mothership.levels[0]+extra)
+const shipSpeed=(extra=0)=>28*speedUpgradeFactor(s.mothership.levels[1]+extra)*(during(1)?2:1)
+const shipDrill=(extra=0)=>2*strikeFactor(s.mothership.levels[2]+extra)
+const shipCycle=(b,extra=0)=>1.25*Math.sqrt(b?drillEffort(b):1)/(speedUpgradeFactor(s.mothership.levels[2]+extra)*techFactor(1))
 const shipYield=b=>(b.state.shipScanned?1.25:1)*(s.perks.shipProspect?1.25:1)
 const shipUpgradePrice=i=>Math.ceil(shipUpgrades[i][2]*shipUpgrades[i][3]**s.mothership.levels[i])
 const shipUpgradeOre=i=>({0:5+5*s.mothership.levels[i]})
@@ -80,7 +80,7 @@ function stepMothership(dt){
  d.mining=true
  d.heading=angle+Math.PI
  d.t+=dt
- if(d.t>=shipCycle()*Math.sqrt(drillEffort(b))){
+ if(d.t>=shipCycle(b)){
   d.i=d.sector
   const cargo=d.n
   extract(b,d,true)
@@ -135,6 +135,17 @@ function shipUpgradeTotals(i,level){
  const percent=factor=>'+'+((factor-1)*100).toLocaleString('en',{maximumFractionDigits:2})+'%'
  return stats[i].map(([label,factor])=>'<p>'+label+' <strong>'+percent(factor(level))+'</strong> → '+percent(factor(level+1))+' next level</p>').join('')
 }
+function shipActualStats(b){
+ const number=value=>value.toLocaleString('en',{maximumFractionDigits:3})
+ const preview=(stat,unit)=>number(stat(0))+' → '+number(stat(1))+' '+unit
+ const damage=extra=>(b?sitePower(b):power())*shipDrill(extra)
+ return [
+  'Hold · '+preview(shipCapacity,'ore'),
+  'Flight · '+preview(shipSpeed,'km/s')+(during(1)?' · Solar flare':''),
+  'Cycle'+(b?' at '+b.name:' at asteroids')+' · '+preview(extra=>shipCycle(b,extra),'s'),
+  'Drill damage · '+preview(damage,'per strike')
+ ]
+}
 function mothershipPanel(){
  const d=s.mothership
  return '<article class="shipCockpit"><b>Mothership</b><p id="shipStatus"></p><progress id="shipCargo" aria-label="Mothership cargo"></progress>'+
@@ -144,7 +155,7 @@ function mothershipPanel(){
   '<button id="shipFollow" aria-pressed="false">Follow mothership</button>'+
   '<label class="shipCheck"><input type="checkbox" id="shipAuto" '+(d.returnOnFull?'checked':'')+'> Return when full</label>'+
   '<div id="shipAbilities"></div></article>'+
-  '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name,detail],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p>'+detail+'</p>'+shipUpgradeTotals(i,d.levels[i])+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
+  '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name,detail],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p>'+detail+'</p><p id="shipActual'+i+'"></p>'+(i===2?'<p id="shipActual3"></p>':'')+shipUpgradeTotals(i,d.levels[i])+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
   '<button data-study="shipScan">Mothership research ↗</button><button class="pathLink" data-path="shipProspect">Mothership prestige perks ↗</button>'
 }
 function mothershipHud(){
@@ -154,6 +165,10 @@ function mothershipHud(){
  $('shipMapStatus').hidden=!!real||(!piloting&&d.mode==='docked')
  $('shipMapStatus').textContent=(piloting?'Pilot · ':'Ship · ')+cargo
  if($('shipStatus')){
+  shipActualStats(b).forEach((label,i)=>{
+   const stat=$('shipActual'+i)
+   if(stat.textContent!==label)stat.textContent=label
+  })
   const follow=$('shipFollow')
   const followLabel=followingMothership?'Stop following mothership':'Follow mothership'
   if(follow.textContent!==followLabel)follow.textContent=followLabel
