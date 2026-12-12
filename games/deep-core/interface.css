@@ -32,6 +32,9 @@ header{z-index:6}
 .shipSite .shipLaunch{width:auto;margin-top:0}
 .shipHeading{font-size:15px}
 .upgradeNext{color:#86e9a6}
+.nodeMeta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px}
+.node .nodeCost{color:var(--path,#e7d9ff);font:750 16px/1.15 system-ui,sans-serif;white-space:nowrap}
+.node .nodeCost span{color:inherit}
 .shipPrestigePaths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .shipPrestigePaths .lane:before{display:none}
 .shipPrestigePaths .lane .node:first-of-type:before{display:none}

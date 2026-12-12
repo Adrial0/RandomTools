@@ -1260,8 +1260,10 @@ const readySkill=id=>!parentSkill[id]||!!s.perks[parentSkill[id]]
 let inspecting='yield'
 function node(id){
  const [,title,cost,,repeat]=skill(id),n=s.perks[id]||0
- const status=maxed(id)?'✓ Max':n?(repeat?'Level '+n:'✓ Owned'):readySkill(id)?'✧ '+cost:'Locked · '+cost
- return '<button class="node '+(n?'learned':readySkill(id)?'readyNode':'')+'" data-skill="'+id+'" aria-pressed="'+(id===inspecting)+'">'+title+'<small>'+status+'</small></button>'
+ const owned=maxed(id),ready=readySkill(id)
+ const status=owned?(repeat?'✓ Max':'✓ Owned'):n?'Level '+n:ready?'':'Locked'
+ const price=owned?'':'<strong class="nodeCost" aria-label="'+cost+' '+(cost===1?'core':'cores')+'"><span aria-hidden="true">✧ </span>'+cost+'</strong>'
+ return '<button class="node '+(n?'learned':ready?'readyNode':'')+'" data-skill="'+id+'" aria-pressed="'+(id===inspecting)+'">'+title+'<span class="nodeMeta">'+price+(status?'<small>'+status+'</small>':'')+'</span></button>'
 }
 function showTree(){
  const tree=$('skillMap'),y=tree.scrollTop
