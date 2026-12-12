@@ -73,11 +73,10 @@ function queueShipCargo(d,b){
 function releaseShipPickup(){
  const d=s.mothership,cargo=d.pickup
  if(!cargo)return
- const st=bodies[cargo.site]?.state
- if(st&&cargo.n){
-  st.ores??=Array(10).fill(0)
-  cargo.ores.forEach((n,i)=>{st.ores[i]+=n})
-  st.n+=cargo.n;st.cash+=cargo.cash
+ const b=bodies[cargo.site]
+ if(b&&cargo.n){
+  const sector=surfaceSector(b,Math.atan2(d.y-b.y,d.x-b.x))
+  dropSiteOre(b,d.x,d.y,sector,cargo.n,cargo.cash,cargo.ores)
  }
  d.pickup=null
 }

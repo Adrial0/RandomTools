@@ -391,7 +391,7 @@ function hit(b,d,mothership=false){
  }else if(!d.k&&s.industry.mk[0]>=4&&rnd()<.2)deliver(price,1,{[m]:1})
  else if(!d.k&&!s.drop){d.bag??={};d.bag[m]=(d.bag[m]||0)+1;d.n++;d.load+=price;d.home=true}
  else if(s.builds[6]&&(st.share=(st.share||0)+s.builds[6])>=10){st.share-=10;deliver(price,1,{[m]:1})}
- else{st.ores??=Array(10).fill(0);st.ores[m]++;st.n++;st.cash+=price;dropped++}
+ else{dropMinedOre(b,d,m,price);dropped++}
  if(dust.length<450)dust.push({x:d.x,y:d.y,u:rnd()*36-18,v:rnd()*36-18,t:.65,ore:m})
 }
 function extract(b,d,mothership=false){
@@ -491,7 +491,8 @@ function spawn(id,old){
  b.grid=state.depth.map((n,i)=>Array.from({length:n},(_,j)=>mineralAt(b,i,j)))
  b.target=[];survey(b)
  b.art.width=b.art.height=b.kind?480:240
- position(b);return b
+ b.orePileClaims=new Uint32Array(legacyOrePile+1)
+ position(b);restoreSiteOrePiles(b);return b
 }
 function paint(b){
  let g=b.art.getContext('2d'),a=b.state.depth
@@ -768,6 +769,7 @@ function syncFleet(){
 function route(d,id){
  if(d.id===id)return
  d.id=id;d.t=0
+ d.orePile=-1
  d.attached=null
  d.nextSectorSearch=0
  d.retryRoute=0
@@ -895,12 +897,13 @@ function step(dt){
  if((s.builds[2]||built(6))&&b.state.n){
  let st=b.state;st.pull=built(6)?st.n:(st.pull||0)+dt*10*s.builds[2]
  let n=Math.min(st.n,Math.floor(st.pull))
- if(n){let cash=st.cash*n/st.n;deliver(cash,n,loadOre(st,n));st.cash-=cash;st.n-=n;st.pull-=n;if(!st.n)st.pull=0}
+ if(n){pullSiteOre(b,n);st.pull-=n;if(!st.n)st.pull=0}
  }
  const previousX=b.x,previousY=b.y
  position(b)
  b.driftX=b.x-previousX;b.driftY=b.y-previousY
  b.hauling=b.assigned=b.staged=b.extractors=b.holdSlots=0
+ b.orePileClaims.fill(0)
  b.sectorFleet.fill(0)
  if(!b.rogue&&!b.left&&!siteLooseOre(b)){
  b.state.delay+=dt
@@ -914,7 +917,12 @@ function step(dt){
  if(reroute){rebalance();for(let b of bodies)b.assigned=0}
  for(let d of ships)if(d.id>=0){
  const b=bodies[d.id]
- if(d.k===1){if(!d.home)b.hauling++}
+ if(d.k===1){
+  if(!d.home){
+   b.hauling++
+   if(b.state.orePiles?.[d.orePile]?.n)b.orePileClaims[d.orePile]++
+  }
+ }
  else if(!d.home&&!mineable(b)&&(b.id===s.fleetTarget||!b.left&&canStageAt(d,b)))d.holdSlot=b.holdSlots++
  else if(mineable(b)){
  // The staging slot already spreads the fleet around this orbit. Start
@@ -972,6 +980,7 @@ function step(dt){
   else d.attached=null
  }
  const shipCargo=k===1&&!returning?shipPickup(b):null
+ let surfaceCargo
  if(returning){
  let f=dockRadius/Math.max(dockRadius,Math.sqrt(d.x*d.x+d.y*d.y))
  d.tx=d.x*f;d.ty=d.y*f
@@ -982,11 +991,18 @@ function step(dt){
  }
  if(d.home&&k===1)active++
  }else if(shipCargo){
+ if(d.orePile>=0){d.orePile=-1;d.t=0}
  const angle=d.offset*tau,r=16+d.hover*.4
  d.tx=s.mothership.x+Math.cos(angle)*r;d.ty=s.mothership.y+Math.sin(angle)*r
  }else if(k===1){
- let angle=(d.i+d.offset)*tau/b.sectors+b.spin,r=b.size+d.hover+4
- d.tx=b.x+Math.cos(angle)*r;d.ty=b.y+Math.sin(angle)*r
+ if(!b.state.orePiles?.[d.orePile]?.n){
+  d.orePile=chooseOrePile(b,d,capacity);d.t=0
+  if(d.orePile>=0)b.orePileClaims[d.orePile]++
+ }
+ surfaceCargo=b.state.orePiles?.[d.orePile]
+ if(!surfaceCargo)continue
+ const point=orePilePosition(b,d.orePile)
+ d.tx=point.x;d.ty=point.y
  }else if(!mineable(b)){
  // Stage this fleet close to the cleared orbit, outside the replacement body.
  const slots=Math.max(1,b.holdSlots||0)
@@ -1033,14 +1049,19 @@ function step(dt){
  if(k!==1&&!mineable(b))continue
  if(k!==1&&b.spinPeriod)d.attached=b
  if(k===1){
- const st=shipCargo||b.state
+ const st=shipCargo||surfaceCargo
  if(!st.n)continue
  d.t+=dt
  if((b.rogue&&s.nextEvent<12)||built(1)||evolved(1)||st.n>=capacity||!b.available||d.t>=(b===beaconSite?3:6)){
- d.n=Math.min(capacity,st.n);d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load;d.home=true;d.t=0
+ d.n=Math.min(capacity,st.n);d.home=true;d.t=0
  if(shipCargo){
+  d.bag=loadOre(st,d.n);d.load=st.cash*d.n/st.n;st.n-=d.n;st.cash-=d.load
   markShipHandoff(d,+Object.keys(d.bag)[0]||0)
   if(!st.n)s.mothership.pickup=null
+ }else{
+  const {cash,bag}=takeSiteOre(b,d.orePile,d.n)
+  d.bag=bag;d.load=cash
+  b.orePileClaims[d.orePile]--;d.orePile=-1
  }
  b.collectedSinceSample=(b.collectedSinceSample||0)+d.n
  if((known('remote')&&rnd()<.2)||s.industry.mk[1]>=5&&rnd()<(s.industry.mk[1]===7?.5:.25)){
@@ -1562,20 +1583,31 @@ function oreFragment(ore){
  return oreFragments[ore]=sprite
 }
 function drawLooseOre(b,r){
- const stock=b.state.ores,count=Math.min(25,b.state.n)
  const detail=Math.min(1,r*scale/110)
  const closeSize=Math.min(11,Math.max(3.5*scale,5))
  const size=(1.4+(closeSize-1.4)*detail*detail*(3-2*detail))/scale
- let ore=0,through=stock?.[0]||0
- for(let i=0;i<count;i++){
-  const unit=Math.floor((i+.5)*b.state.n/count)
-  while(ore<9&&unit>=through)through+=stock?.[++ore]||0
-  const angle=i*2.4+phase*.06
-  const distance=r*(.89+(i%5)*.045)+Math.sin(i+phase*.9)*size*.7
-  const width=size*(.78+(i%4)*.16)
-  c.save();c.translate(Math.cos(angle)*distance,Math.sin(angle)*distance);c.rotate(i*1.7+phase*.35)
-  c.drawImage(oreFragment(unit<through?ore:0),-width/2,-width/2,width,width)
-  c.restore()
+ const piles=b.state.orePiles||[]
+ for(let index=0;index<piles.length;index++){
+  const pile=piles[index]
+  if(!pile?.n)continue
+  const point=orePilePosition(b,index)
+  if(Math.abs((point.x+x)*scale)>W/2+32||Math.abs((point.y+y)*scale)>H/2+32)continue
+  const count=Math.min(pile.n,detail>.65?5:detail>.25?3:1)
+  const spread=Math.min(19,Math.max(5,size*2))
+  let ore=0,through=pile.ores[0]
+  for(let i=0;i<count;i++){
+   const unit=Math.floor((i+.5)*pile.n/count)
+   while(ore<9&&unit>=through)through+=pile.ores[++ore]
+   const angle=i*2.4+index*.7+b.spin
+   const distance=i?spread*Math.sqrt(i/count):0
+   const floatX=Math.sin(index+i+phase*.8)*spread*.17
+   const floatY=Math.cos(index+i+phase*.7)*spread*.17
+   const width=size*(.78+(i%4)*.16)
+   c.save();c.translate(point.x-b.x+Math.cos(angle)*distance+floatX,point.y-b.y+Math.sin(angle)*distance+floatY)
+   c.rotate(i*1.7+phase*.35)
+   c.drawImage(oreFragment(ore),-width/2,-width/2,width,width)
+   c.restore()
+  }
  }
 }
 function tag(name,ore,offset,highlight){
@@ -2010,7 +2042,7 @@ $('droneForward').onclick=()=>cycleFollowedDrone(1)
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
  const ratio=next/zoom
- if(!tracking){
+ if(!tracking&&!followingMothership&&!followedSite){
  x+=(px-W/2)*(1/ratio-1)/scale
  y+=(py-H/2)*(1/ratio-1)/scale
  }
@@ -2034,7 +2066,7 @@ sky.onpointermove=e=>{
  contacts.set(e.pointerId,[e.offsetX,e.offsetY])
  if(contacts.size>=2){
  let next=touchPair()
- if(!tracking){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
+ if(!tracking&&!followingMothership&&!followedSite){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
  magnify(next[0]/pinch[0],next[1],next[2]);pinch=next;return
  }
  if(!drag)return
