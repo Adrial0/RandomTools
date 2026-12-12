@@ -145,7 +145,7 @@ function mothershipHud(){
   const follow=$('shipFollow')
   const followLabel=followingMothership?'Stop following mothership':'Follow mothership'
   if(follow.textContent!==followLabel)follow.textContent=followLabel
-  follow.setAttribute('aria-pressed',String(followingMothership))
+  follow.setAttribute('aria-pressed',String(!!followingMothership))
   $('shipStatus').textContent=status+' · '+cargo
   const pocket=b?.state.shipPocket
   if(pocket?.left)$('shipStatus').textContent+=' · Hidden pocket '+fmt(pocket.left)+' '+minerals[pocket.mineral][0]

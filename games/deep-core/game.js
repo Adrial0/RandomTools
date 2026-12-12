@@ -1022,12 +1022,14 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 let followedSite=null
-let followingMothership=false
+let followingMothership=null
 function toggleMothershipFollow(){
- followingMothership=!followingMothership
- if(followingMothership){
+ if(followingMothership)followingMothership=null
+ else{
+  const {x:shipX,y:shipY}=s.mothership
+  followingMothership={x:shipX,y:shipY}
   tracking=false;followedSite=null
-  x=-s.mothership.x;y=-s.mothership.y
+  x=-shipX;y=-shipY
   if(matchMedia('(max-width:800px)').matches)sky.scrollIntoView({block:'start'})
  }
  hud()
@@ -1773,7 +1775,11 @@ function draw(dt){
  }
  const nowArt=performance.now()
  scale=orbitalScale()*zoom
- if(followingMothership){x=-s.mothership.x;y=-s.mothership.y}
+ if(followingMothership){
+ const ship=s.mothership
+ x+=followingMothership.x-ship.x;y+=followingMothership.y-ship.y
+ followingMothership.x=ship.x;followingMothership.y=ship.y
+ }
  else if(tracking&&trackedDrone()){const drone=trackedDrone();x=-drone.x;y=-drone.y}
  else if(followedSite){
  const site=bodies[followedSite.id]
@@ -1889,7 +1895,7 @@ $('droneForward').onclick=()=>cycleFollowedDrone(1)
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
  const ratio=next/zoom
- if(!tracking&&!followingMothership){
+ if(!tracking){
  x+=(px-W/2)*(1/ratio-1)/scale
  y+=(py-H/2)*(1/ratio-1)/scale
  }
@@ -1913,13 +1919,13 @@ sky.onpointermove=e=>{
  contacts.set(e.pointerId,[e.offsetX,e.offsetY])
  if(contacts.size>=2){
  let next=touchPair()
- if(!tracking&&!followingMothership){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
+ if(!tracking){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
  magnify(next[0]/pinch[0],next[1],next[2]);pinch=next;return
  }
  if(!drag)return
  let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
  if(drag[2]||Math.hypot(dx,dy)>4){
- tracking=followingMothership=false
+ tracking=false
  x+=dx/scale;y+=dy/scale
  drag=[e.clientX,e.clientY,true]
  }}

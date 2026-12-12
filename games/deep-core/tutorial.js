@@ -22,7 +22,7 @@ function initTutorial(){
 }
 function tutorialHints(){
  const earth=$('surface').open
- const tabButton=i=>'[data-tab="'+i+'"]'
+ const tabButton=i=>'#tabs [data-tab="'+i+'"]'
  const earthControl=earth?'#depart':tab===1?'[data-land]':tabButton(1)
  const scienceControl=earth?(districtTab===4?'[data-study="haul"]':'#groundNav [data-district="4"]'):
   tab===0?'#scienceLink':tabButton(0)
@@ -41,16 +41,26 @@ function tutorialHints(){
   else if(!earth&&s.units[0]&&!piloting)hint('site','Watch your first miners','Select an asteroid to inspect its deposits.','@asteroid')
  }
  if(!earth&&!hintDone('delivery')&&s.total>0)
-  hint('delivery','Your first delivery','Ore adds credits and materials when a drone delivers it to Earth.','#money',true)
+  hint('delivery','Your first delivery','Unloading ore at Earth adds credits and construction materials.','#money',true)
  if(!hintDone('miner')){
   if(s.units[0])completeHint('miner')
   else if(!earth&&s.cash>=cost(0,1)&&count()<cap())
    hint('miner','Build your first miner','Use your delivery credits to launch a drone that mines automatically.',tab===0?'[data-buy="0"]':tabButton(0))
  }
+ if(!hintDone('followShip')){
+  if(followingMothership)completeHint('followShip')
+  else if(!earth&&tab===7&&s.mothership.mode==='site')
+   hint('followShip','Follow your mothership','Lock the camera to the ship. Zoom in or drag ahead to watch where it’s going while staying locked on.','#shipFollow')
+ }
+ if(!hintDone('fleetOrder')){
+  if(s.fleetTarget!=null)completeHint('fleetOrder')
+  else if(!earth&&tab===2&&s.units[0]&&$('fleetOrder')&&!$('fleetOrder').disabled)
+   hint('fleetOrder','Send your fleet to this site','Miners stay here through respawns. Use Resume auto routing to give control back to the dispatcher.','#fleetOrder')
+ }
  if(!hintDone('earth')){
   if(earth||s.research.level)completeHint('earth')
   else if(s.stock[0]>=20||hintDone('miner'))
-   hint('earth','Visit Earth','Earth is home to factories and the Research Center. Click Earth or open its panel.',tab===1?'[data-land]':'@earth')
+   hint('earth','Visit Earth','Earth is home to factories and the Research Center. '+(piloting?'Open the Earth tab to land while pilot controls are active.':'Click Earth or open its panel.'),tab===1?'[data-land]':piloting?tabButton(1):'@earth')
  }
  if(!hintDone('center')){
   if(s.research.level)completeHint('center')
@@ -65,7 +75,7 @@ function tutorialHints(){
  if(!hintDone('haul')){
   if(known('haul'))completeHint('haul')
   else if(!missingProject('haul'))
-   hint('haul','Research cargo transport','Start this project to unlock haulers.',earth&&districtTab===4&&focusTech==='haul'?'#beginStudy':scienceControl)
+   hint('haul','Research cargo transport','With six miners and a Research Center, spend 5 data to unlock haulers in 35 seconds.',earth&&districtTab===4&&focusTech==='haul'?'#beginStudy':scienceControl)
  }
  if(!hintDone('buildHauler')){
   if(s.units[1])completeHint('buildHauler')
@@ -75,6 +85,19 @@ function tutorialHints(){
  if(!hintDone('drop')){
   if(s.drop)completeHint('drop')
   else if(s.units[1])hint('drop','Let your hauler collect','Choose Let haulers collect ore to keep miners at their deposits.',earth?'#depart':tab===0?'[data-ship="drop"]':tabButton(0))
+ }
+ if(!hintDone('shipUpgrade')){
+  if(s.mothership.levels.some(Boolean))completeHint('shipUpgrade')
+  else if(!earth&&tab===7&&s.units[0]){
+   const availableUpgrade=shipUpgrades.findIndex((_,i)=>s.cash>=shipUpgradePrice(i)&&enough(shipUpgradeOre(i)))
+   if(availableUpgrade>=0)hint('shipUpgrade','Upgrade your mothership','Spend credits and Stone on cargo capacity, flight speed, or drilling.','[data-ship-upgrade="'+availableUpgrade+'"]')
+  }
+ }
+ if(!hintDone('shipScan')){
+  const b=bodies[s.mothership.site]
+  if(b?.state.shipScanned)completeHint('shipScan')
+  else if(!earth&&tab===7&&known('shipScan')&&shipNearby(b)&&b.left)
+   hint('shipScan','Scan for hidden ore','Scan this nearby site to reveal an ore pocket and earn Research Data.','[data-ship="scan"]')
  }
  if(!hintDone('drill')){
   if(s.powerLevel>=2)completeHint('drill')
@@ -134,7 +157,7 @@ function guideTarget(){
  const px=map.left+map.width/2+(body.x+x)*scale
  const py=map.top+map.height/2+(body.y+y)*scale
  if(!Number.isFinite(px)||px<map.left||px>map.right||py<map.top||py>map.bottom)
-  return document.querySelector('[data-tab="'+(target==='@asteroid'?2:1)+'"]')?.getBoundingClientRect()
+  return document.querySelector('#tabs [data-tab="'+(target==='@asteroid'?2:1)+'"]')?.getBoundingClientRect()
  return {left:px-12,right:px+12,top:py-12,bottom:py+12,width:24,height:24}
 }
 function placeTutorial(){
