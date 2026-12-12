@@ -355,9 +355,9 @@ function orbitalPanel(width,height,color){
  for(let col=0;col<2;col++)c.fillRect(-width/2+.7+col*width/2,-height/2+.7+row*height/4,width/2-1.3,height/4-1.1)
  }
 }
-// District positions follow the land visible in the Earth sprite.
-const earthDistricts=[[-13,-16,-.4],[-22,-14,1],[-6,-13,-.3],[-1,11,.9],
- [5,24,1.1],[-17,-9,.45],[-19,-23,.5],[-9,-20,.35],[7,19,.8],[-4,5,1]]
+// District positions follow Terra's continents and archipelagos.
+const earthDistricts=[[23,-5,-.6],[33,-11,1],[26,0,-.4],[12,13,-.7],
+ [27,14,-.8],[-26,-8,.6],[-12,-27,-.6],[-10,-1,.35],[-4,16,-.2],[38,10,-.7]]
 let earthLights,earthLightsKey
 function drawEarthLights(){
  const levels=s.industry.levels
@@ -390,7 +390,7 @@ function drawEarthLights(){
  light.arc(Math.cos(a)*radius,Math.sin(a)*radius*.57,j%7===0?.24:.13,0,Math.PI*2)
  light.fill()
  }
- // A cool white hub remains visible against the existing gold Earth texture.
+ // Cool white hubs distinguish industrial districts from the gold city lights.
  light.strokeStyle='#82e2ffc9';light.lineWidth=.17
  light.beginPath();light.ellipse(0,0,spread*.32,spread*.2,0,0,Math.PI*2);light.stroke()
  light.fillStyle='#e3fbff'
