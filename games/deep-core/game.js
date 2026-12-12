@@ -1982,8 +1982,13 @@ sky.onpointerup=e=>{
  let b=bodies.find(b=>Math.hypot(u-b.x,v-b.y)<Math.max(b.size*1.4,17/scale))
  if(b){
   selected=b.id;if(followedSite)lockSite(b)
-  if(piloting&&!real){orderMothershipSite(b);save()}else tab=2
-  menu();$('scroll').scrollTop=0
+  if(piloting&&!real){
+   orderMothershipSite(b);save()
+   if(tab===2)menu()
+   else hud()
+  }else{
+   tab=2;menu();$('scroll').scrollTop=0
+  }
  }else if(Math.hypot(u,v)<62*earthScale){
   if(piloting&&!real){orderMothershipHome();save();hud()}else openSurface()
  }
