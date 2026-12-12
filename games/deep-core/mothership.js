@@ -129,6 +129,7 @@ function mothershipPanel(){
   '<button id="shipPilot" data-ship="pilot" aria-pressed="'+piloting+'">'+(piloting?'Exit pilot controls':'Pilot from map')+'</button>'+
   '<p>In pilot mode, select a site to mine or click Earth to unload.</p>'+
   '<button data-ship="home">Return to Earth</button>'+
+  '<button id="shipFollow" aria-pressed="false">Follow mothership</button>'+
   '<label class="shipCheck"><input type="checkbox" id="shipAuto" '+(d.returnOnFull?'checked':'')+'> Return when full</label>'+
   '<div id="shipAbilities"></div></article>'+
   '<h2 class="shipHeading">Ship upgrades</h2>'+shipUpgrades.map(([name,detail],i)=>'<article><b>'+name+' · Lv. '+d.levels[i]+'</b><p>'+detail+'</p>'+requirements(shipUpgradeOre(i))+'<button data-ship-upgrade="'+i+'">Upgrade · ₡ '+fmt(shipUpgradePrice(i))+'</button></article>').join('')+
@@ -141,6 +142,10 @@ function mothershipHud(){
  $('shipMapStatus').hidden=!!real||(!piloting&&d.mode==='docked')
  $('shipMapStatus').textContent=(piloting?'Pilot · ':'Ship · ')+cargo
  if($('shipStatus')){
+  const follow=$('shipFollow')
+  const followLabel=followingMothership?'Stop following mothership':'Follow mothership'
+  if(follow.textContent!==followLabel)follow.textContent=followLabel
+  follow.setAttribute('aria-pressed',String(followingMothership))
   $('shipStatus').textContent=status+' · '+cargo
   const pocket=b?.state.shipPocket
   if(pocket?.left)$('shipStatus').textContent+=' · Hidden pocket '+fmt(pocket.left)+' '+minerals[pocket.mineral][0]
@@ -212,6 +217,7 @@ function drawMothership(){
 }
 document.addEventListener('click',e=>{
  const button=e.target.closest('button')
+ if(button?.id==='shipFollow')toggleMothershipFollow()
  if(button?.dataset.ship)shipAction(button.dataset.ship)
  if(button?.dataset.shipUpgrade!=null)buyShipUpgrade(+button.dataset.shipUpgrade)
 })

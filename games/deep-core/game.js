@@ -1022,6 +1022,16 @@ function step(dt){
  if(dirty){dirty=false;menu()}
 }
 let followedSite=null
+let followingMothership=false
+function toggleMothershipFollow(){
+ followingMothership=!followingMothership
+ if(followingMothership){
+  tracking=false;followedSite=null
+  x=-s.mothership.x;y=-s.mothership.y
+  if(matchMedia('(max-width:800px)').matches)sky.scrollIntoView({block:'start'})
+ }
+ hud()
+}
 let followIndex=0
 function trackedDrone(){return ships[followIndex]||ships[0]}
 function cycleFollowedDrone(direction){
@@ -1030,9 +1040,9 @@ function cycleFollowedDrone(direction){
  hud()
 }
 let siteLockEnabled=true
-function fit(){tracking=false;followedSite=null;x=y=0;zoom=1}
+function fit(){tracking=followingMothership=false;followedSite=null;x=y=0;zoom=1}
 function lockSite(site){
- tracking=false
+ tracking=followingMothership=false
  followedSite={id:site.id,x:site.x,y:site.y}
 }
 function focusSite(id){
@@ -1763,7 +1773,8 @@ function draw(dt){
  }
  const nowArt=performance.now()
  scale=orbitalScale()*zoom
- if(tracking&&trackedDrone()){const drone=trackedDrone();x=-drone.x;y=-drone.y}
+ if(followingMothership){x=-s.mothership.x;y=-s.mothership.y}
+ else if(tracking&&trackedDrone()){const drone=trackedDrone();x=-drone.x;y=-drone.y}
  else if(followedSite){
  const site=bodies[followedSite.id]
  if(site){
@@ -1872,13 +1883,13 @@ $('siteLock').onchange=e=>{
  if(siteLockEnabled&&bodies[selected])lockSite(bodies[selected])
  else followedSite=null
 }
-$('follow').onclick=()=>{if(tracking)fit();else{followedSite=null;tracking=true;zoom=Math.max(zoom,8)}}
+$('follow').onclick=()=>{if(tracking)fit();else{followedSite=null;followingMothership=false;tracking=true;zoom=Math.max(zoom,8)}}
 $('droneBack').onclick=()=>cycleFollowedDrone(-1)
 $('droneForward').onclick=()=>cycleFollowedDrone(1)
 function magnify(f,px=W/2,py=H/2){
  const next=Math.max(.12,Math.min(256,zoom*f))
  const ratio=next/zoom
- if(!tracking){
+ if(!tracking&&!followingMothership){
  x+=(px-W/2)*(1/ratio-1)/scale
  y+=(py-H/2)*(1/ratio-1)/scale
  }
@@ -1902,13 +1913,13 @@ sky.onpointermove=e=>{
  contacts.set(e.pointerId,[e.offsetX,e.offsetY])
  if(contacts.size>=2){
  let next=touchPair()
- if(!tracking){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
+ if(!tracking&&!followingMothership){x+=(next[1]-pinch[1])/scale;y+=(next[2]-pinch[2])/scale}
  magnify(next[0]/pinch[0],next[1],next[2]);pinch=next;return
  }
  if(!drag)return
  let dx=e.clientX-drag[0],dy=e.clientY-drag[1]
  if(drag[2]||Math.hypot(dx,dy)>4){
- tracking=false
+ tracking=followingMothership=false
  x+=dx/scale;y+=dy/scale
  drag=[e.clientX,e.clientY,true]
  }}
