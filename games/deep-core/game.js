@@ -1563,7 +1563,9 @@ function oreFragment(ore){
 }
 function drawLooseOre(b,r){
  const stock=b.state.ores,count=Math.min(25,b.state.n)
- const size=Math.min(11/scale,Math.max(3.5,5/scale))
+ const detail=Math.min(1,r*scale/110)
+ const closeSize=Math.min(11,Math.max(3.5*scale,5))
+ const size=(1.4+(closeSize-1.4)*detail*detail*(3-2*detail))/scale
  let ore=0,through=stock?.[0]||0
  for(let i=0;i<count;i++){
   const unit=Math.floor((i+.5)*b.state.n/count)
